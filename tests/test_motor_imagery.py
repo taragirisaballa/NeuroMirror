@@ -1,0 +1,90 @@
+import mne
+import numpy as np
+import pytest
+
+from neuromirror.decoding import (
+    across_subjects,
+    csp_lda,
+    gradient_boosting,
+    summarize,
+    within_subjects,
+)
+from neuromirror.features import BANDS, band_features, standardize
+from neuromirror.motor_imagery import load_trials
+
+
+def make_run(folder, name, rate=160.0, seconds=30):
+    n = int(rate * seconds)
+    info = mne.create_info(["C3", "C4", "Cz"], rate, "eeg")
+    data = np.random.default_rng(0).normal(0, 1e-5, (3, n))
+    raw = mne.io.RawArray(data, info, verbose="error")
+    raw.set_annotations(
+        mne.Annotations([0, 4, 8, 12, 29], [4] * 5, ["T0", "T1", "T2", "T1", "T2"])
+    )
+    path = folder / f"{name}_eeg.fif"
+    raw.save(path, verbose="error")
+    return path
+
+
+def test_trials_are_cut_from_left_and_right_cues(tmp_path):
+    trials, labels, channels, rate = load_trials([make_run(tmp_path, "a")])
+    assert trials.shape == (3, 3, 480)
+    assert labels.tolist() == [0, 1, 0]
+    assert channels == ["C3", "C4", "Cz"]
+    np.testing.assert_allclose(trials.mean(axis=1), 0, atol=1e-12)
+
+
+def test_mixed_sampling_rates_are_rejected(tmp_path):
+    paths = [make_run(tmp_path, "a"), make_run(tmp_path, "b", rate=128.0)]
+    with pytest.raises(ValueError, match="128"):
+        load_trials(paths)
+
+
+def test_band_features_find_the_right_rhythm():
+    rate = 160
+    t = np.arange(rate * 3) / rate
+    trials = np.stack([np.sin(2 * np.pi * 10 * t), np.sin(2 * np.pi * 25 * t)])[None]
+    features, names = band_features(trials, rate, ["A", "B"])
+    assert len(names) == features.shape[1] == 2 * len(BANDS) * 2
+    values = dict(zip(names, features[0]))
+    assert max(BANDS, key=lambda b: values[f"A/{b}/log_power"]) == "mu"
+    assert max(BANDS, key=lambda b: values[f"B/{b}/log_power"]) == "high_beta"
+    assert values["A/mu/relative_power"] > 0.9
+
+
+def test_standardize_handles_constant_columns():
+    features = np.array([[1.0, 5.0], [3.0, 5.0]])
+    result = standardize(features)
+    np.testing.assert_allclose(result, [[-1, 0], [1, 0]])
+
+
+def separable_features(subjects=6, trials=40, seed=0):
+    rng = np.random.default_rng(seed)
+    y = np.tile([0, 1], subjects * trials // 2)
+    X = rng.normal(size=(y.size, 30))
+    X[:, 3] += 3 * y
+    return X, y, np.repeat(np.arange(subjects), trials)
+
+
+def test_gradient_boosting_learns_across_and_within_subjects():
+    X, y, subjects = separable_features()
+    across = summarize(across_subjects(gradient_boosting(), X, y, subjects, folds=3))
+    within = summarize(within_subjects(gradient_boosting(), X, y, subjects))
+    assert across["subjects"] == 6
+    assert across["mean"] > 0.9
+    assert within["mean"] > 0.85
+    assert across["ci95"][0] <= across["mean"] <= across["ci95"][1]
+
+
+def test_csp_finds_variance_differences():
+    rng = np.random.default_rng(1)
+    y = np.tile([0, 1], 40)
+    X = rng.normal(size=(80, 4, 200))
+    X[y == 0, 0] *= 4
+    X[y == 1, 1] *= 4
+    subjects = np.repeat([0, 1], 40)
+    assert summarize(within_subjects(csp_lda(2), X, y, subjects))["mean"] > 0.9
+
+
+def test_summary_of_identical_scores_has_no_spread():
+    assert summarize({1: 0.8, 2: 0.8})["ci95"] == (0.8, 0.8)
