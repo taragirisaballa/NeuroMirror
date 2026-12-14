@@ -21,6 +21,13 @@ def test_values_survive_chunked_reading(tmp_path):
     assert recording.duration == 2.0
 
 
+def test_data_units_describe_what_read_returns(tmp_path):
+    info = mne.create_info(["C3", "STI"], 100.0, ["eeg", "stim"])
+    path = tmp_path / "mixed_eeg.fif"
+    mne.io.RawArray(np.zeros((2, 50)), info, verbose="error").save(path, verbose="error")
+    assert open_recording(path).data_units() == ["V", None]
+
+
 def test_names_are_cleaned_and_originals_kept(tmp_path):
     path, _ = make_recording(tmp_path)
     channels = open_recording(path).channels

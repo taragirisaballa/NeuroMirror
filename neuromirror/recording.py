@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import mne
+from mne.io.constants import FIFF
 
 READERS = {
     ".edf": mne.io.read_raw_edf,
@@ -48,6 +49,14 @@ class Recording:
     @property
     def duration(self):
         return self.n_samples / self.sampling_rate
+
+    def data_units(self):
+        return [
+            "V" if channel["unit"] == FIFF.FIFF_UNIT_V and kind != "stim" else None
+            for channel, kind in zip(
+                self._raw.info["chs"], self._raw.get_channel_types()
+            )
+        ]
 
     def read(self, start, stop):
         if not 0 <= start < stop <= self.n_samples:

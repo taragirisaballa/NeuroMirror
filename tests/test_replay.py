@@ -1,0 +1,85 @@
+import threading
+import time
+
+import mne
+import numpy as np
+import pytest
+
+from neuromirror import open_recording
+from neuromirror.receiver import compare, receive
+from neuromirror.replay import Replay, ReplayError
+
+
+def make_recording(folder, seconds=2.0, rate=100.0):
+    n = int(seconds * rate)
+    rng = np.random.default_rng(0)
+    info = mne.create_info(["C3", "C4", "Cz"], rate, "eeg")
+    raw = mne.io.RawArray(rng.normal(0, 2e-5, (3, n)), info, verbose="error")
+    raw.set_annotations(mne.Annotations([0.5, 1.234], [0.1, 0.1], ["left", "right"]))
+    path = folder / "test_eeg.fif"
+    raw.save(path, fmt="double", verbose="error")
+    return open_recording(path)
+
+
+def stream(recording, name, **options):
+    replay = Replay(recording, name=name, linger=0.5, **options)
+    replay.start(wait_for_receiver=10)
+    received = receive(name, timeout=10, idle=1.0)
+    log = replay.join()
+    return replay, received, log
+
+
+def test_replay_delivers_every_sample_exactly_and_never_early(tmp_path):
+    recording = make_recording(tmp_path)
+    replay, received, log = stream(recording, "nm-test-exact")
+    report = compare(recording, received)
+    assert replay.state == "finished"
+    assert report["values_exact"]
+    assert report["names_match"]
+    assert report["timestamp_gaps"] == 0
+    assert report["early_samples"] == 0
+    assert report["events_received"] == 2
+    assert report["early_events"] == 0
+    assert [label for _, _, label in received.events] == ["left", "right"]
+    assert log.stops[-1] == recording.n_samples
+    assert np.all(log.lateness >= 0)
+    assert report["delay_ms"]["max"] < 200
+
+
+def test_pause_keeps_every_sample(tmp_path):
+    recording = make_recording(tmp_path)
+    replay = Replay(recording, name="nm-test-pause", linger=0.5)
+    replay.start(wait_for_receiver=10)
+
+    def pause_mid_run():
+        while replay.state != "running":
+            time.sleep(0.01)
+        time.sleep(0.5)
+        replay.pause()
+        time.sleep(0.6)
+        replay.resume()
+
+    threading.Thread(target=pause_mid_run, daemon=True).start()
+    received = receive("nm-test-pause", timeout=10, idle=1.0)
+    replay.join()
+    report = compare(recording, received)
+    assert report["values_exact"]
+    assert report["early_samples"] == 0
+    assert report["timestamp_gaps"] == 1
+    assert np.max(np.diff(received.timestamps)) > 0.5
+
+
+def test_recording_without_events_streams_without_waiting(tmp_path):
+    recording = make_recording(tmp_path)
+    recording.events = []
+    _, received, _ = stream(recording, "nm-test-no-events")
+    report = compare(recording, received)
+    assert report["values_exact"]
+    assert report["events_received"] == 0
+    assert report["delay_ms"]["max"] < 200
+
+
+def test_replay_fails_clearly_without_receiver(tmp_path):
+    recording = make_recording(tmp_path)
+    with pytest.raises(ReplayError, match="no receiver"):
+        Replay(recording, name="nm-test-nobody").run(wait_for_receiver=0.5)
