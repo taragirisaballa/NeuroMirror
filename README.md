@@ -61,6 +61,22 @@ The decoder is a gradient boosting model on the top 10 band-power features, with
 
 Individual subjects range from 29% to 96%. The features chosen most often are mu and beta power over C3, C4, CP3 and CP4, the sensorimotor areas you'd expect for hand imagery.
 
+### Causal filtering (step 2)
+
+Same 4th-order Butterworth band-pass, run forward and backward (offline) or forward only (live). Everything else is unchanged, so the only difference is whether the filter can see the future. A test confirms the causal filter's output never changes when future samples do. Across subjects, from `experiments/filter_comparison.py`:
+
+| | Gradient boosting | CSP + LDA |
+|---|---|---|
+| MNE default FIR (step 1) | 58.6% | 60.4% |
+| Butterworth, zero-phase | 59.8% | 61.7% |
+| Butterworth, causal | 59.9% | 61.7% |
+| Causal minus zero-phase, all 106 subjects | +0.1% (95% CI -1.1 to +1.3) | -0.0% (95% CI -1.2 to +1.1) |
+| Same, subjects above chance with both filters | -0.2% (95% CI -2.5 to +2.0, 33 subjects) | -0.8% (95% CI -2.8 to +1.3, 38 subjects) |
+
+Going causal costs nothing measurable. These features are band power over 3-second windows, and a causal Butterworth only shifts timing by tens of milliseconds without changing how much power is in each band.
+
+The above-chance subgroup is chosen by each subject's average over both filters. Choosing it by the zero-phase score alone made the gap look like -1.7% and -2.2%, but that was selection bias: subjects picked for a high score in one condition tend to score lower in any other, whatever the filter.
+
 ## Getting started
 
 Needs Python 3.10 or newer.

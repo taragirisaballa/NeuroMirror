@@ -88,3 +88,34 @@ def test_csp_finds_variance_differences():
 
 def test_summary_of_identical_scores_has_no_spread():
     assert summarize({1: 0.8, 2: 0.8})["ci95"] == (0.8, 0.8)
+
+
+def test_causal_filter_never_uses_future_samples():
+    from neuromirror.motor_imagery import bandpass
+
+    rng = np.random.default_rng(2)
+    signal = rng.normal(size=(2, 1600))
+    changed = signal.copy()
+    changed[:, 800:] = rng.normal(size=(2, 800))
+    for method, uses_future in (("causal", False), ("zero_phase", True), ("fir", True)):
+        before = bandpass(signal, 160.0, (1.0, 40.0), method)[:, :800]
+        after = bandpass(changed, 160.0, (1.0, 40.0), method)[:, :800]
+        assert (not np.array_equal(before, after)) == uses_future, method
+
+
+def test_zero_phase_and_causal_share_the_same_filter():
+    from neuromirror.motor_imagery import bandpass
+
+    t = np.arange(1600) / 160.0
+    tone = np.sin(2 * np.pi * 10 * t)[None]
+    causal = bandpass(tone, 160.0, (8.0, 13.0), "causal")[:, 800:]
+    zero_phase = bandpass(tone, 160.0, (8.0, 13.0), "zero_phase")[:, 800:]
+    assert np.abs(zero_phase).max() > 0.9
+    assert np.abs(causal).max() > 0.9
+
+
+def test_unknown_filter_is_rejected():
+    from neuromirror.motor_imagery import bandpass
+
+    with pytest.raises(ValueError, match="unknown filter"):
+        bandpass(np.zeros((1, 100)), 160.0, (1.0, 40.0), "magic")

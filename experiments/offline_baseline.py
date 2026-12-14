@@ -14,31 +14,7 @@ from neuromirror.decoding import (
     within_subjects,
 )
 from neuromirror.features import band_features, standardize
-from neuromirror.motor_imagery import load_trials, subject_files
-from neuromirror.recording import RecordingError
-
-
-def load_all(band):
-    trials, labels, subjects, skipped = [], [], [], {}
-    names = None
-    for subject in range(1, 110):
-        paths = subject_files(subject)
-        if not all(path.is_file() for path in paths):
-            skipped[subject] = "files missing"
-            continue
-        try:
-            X, y, channels, rate = load_trials(paths, band=band)
-        except (RecordingError, ValueError) as error:
-            skipped[subject] = str(error)
-            continue
-        if rate != 160.0:
-            skipped[subject] = f"sampled at {rate} Hz"
-            continue
-        trials.append(X)
-        labels.append(y)
-        subjects.append(np.full(len(y), subject))
-        names = channels
-    return trials, labels, subjects, names, skipped
+from neuromirror.motor_imagery import load_dataset
 
 
 def top_features(X, y, subjects, names, folds=10, k=10):
@@ -59,7 +35,7 @@ def show(title, summary):
 
 def main():
     mne.set_log_level("error")
-    trials, labels, subjects, channels, skipped = load_all((1.0, 40.0))
+    trials, labels, subjects, channels, skipped = load_dataset((1.0, 40.0))
     for subject, reason in skipped.items():
         print(f"skipped subject {subject}: {reason}")
     rate = 160.0
@@ -73,7 +49,7 @@ def main():
     show("Gradient boosting, across subjects", summarize(across_subjects(gradient_boosting(), X, y, groups)))
     show("Gradient boosting, within subjects", summarize(within_subjects(gradient_boosting(), X, y, groups)))
 
-    csp_trials, csp_labels, csp_subjects, _, _ = load_all((8.0, 30.0))
+    csp_trials, csp_labels, csp_subjects, _, _ = load_dataset((8.0, 30.0))
     T = np.concatenate(csp_trials)
     show("CSP + LDA, across subjects", summarize(across_subjects(csp_lda(), T, np.concatenate(csp_labels), np.concatenate(csp_subjects))))
     show("CSP + LDA, within subjects", summarize(within_subjects(csp_lda(), T, np.concatenate(csp_labels), np.concatenate(csp_subjects))))
