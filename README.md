@@ -50,6 +50,17 @@ Each change is measured on its own, on the same subjects:
 
 The decoder is a gradient boosting model on the top 10 band-power features, with CSP + LDA as a reference. It's evaluated leave-subjects-out on the PhysioNet motor imagery dataset. The offline baseline (step 1) is in `experiments/offline_baseline.py`.
 
+### Offline baseline (step 1)
+
+106 subjects, 4,768 left/right imagery trials. Subjects 88, 92 and 100 are left out because they were recorded at 128 Hz with different trial timing. Chance is 50%.
+
+| Decoder | Across subjects (10-fold, unseen subjects) | Within subjects (5-fold) |
+|---|---|---|
+| Gradient boosting, top 10 features | 58.6% (95% CI 56.5-60.7%) | 56.6% (95% CI 54.4-58.8%) |
+| CSP + LDA | 60.4% (95% CI 58.0-62.9%) | 59.3% (95% CI 56.2-62.4%) |
+
+Individual subjects range from 29% to 96%. The features chosen most often are mu and beta power over C3, C4, CP3 and CP4, the sensorimotor areas you'd expect for hand imagery.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
