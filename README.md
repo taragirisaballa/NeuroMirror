@@ -102,6 +102,28 @@ An early peak is a warning sign for motor imagery. In this dataset the target ap
 
 So the cue does leak in: in the first second, eye channels decode about as well as motor channels for gradient boosting (which also uses slow theta activity, where eye movements show up), and visual channels are slightly above chance. But the motor channels carry the most information at every window, and they stay above chance long after the eye and visual channels fall to roughly chance. The decoders are mostly reading motor imagery, with some contamination from the cue in the first second.
 
+From here on the main measurement uses the 21 sensorimotor channels (FC, C and CP rows), with all 64 as a comparison.
+
+### Running normalization (step 4)
+
+Gradient boosting's features were z-scored per subject using all of that subject's trials, including ones that wouldn't exist yet in a live session. `experiments/running_normalization.py` compares three versions on the same test trials, with the scaling done inside each cross-validation fold:
+
+- whole session: stats from all of a subject's trials (the offline advantage)
+- running: trial n uses only trials 1 to n-1; the first 5 trials use stats from the training subjects
+- none: no per-subject scaling
+
+Sensorimotor channels, causal filter, 0.5-3.5 s window:
+
+| Scaling | All trials | Trials 1-5 | 6-15 | 16-30 | 31-45 |
+|---|---|---|---|---|---|
+| Whole session | 59.9% | 55.7% | 61.2% | 58.4% | 61.9% |
+| Running | 60.0% | 55.3% | 62.2% | 59.4% | 60.6% |
+| None | 55.8% | 54.7% | 55.4% | 55.3% | 57.0% |
+
+Running minus whole session is +0.1% (95% CI -1.3% to +1.5%): the offline advantage was worth nothing, and a few past trials are enough. Dropping per-subject scaling altogether costs 4.1 points (CI -6.0% to -2.2%), so it matters, it just doesn't need the future. The first 5 trials are weak in every version, so that dip is partly the start of the session itself, not only the missing history. CSP + LDA on the same channels gets 60.8% (all 64: 61.7%).
+
+With all 64 channels the whole-session and running rows are identical. That's not a bug: in every fold, the 10 features gradient boosting keeps are all sensorimotor ones, so it builds the same model either way. Without scaling it picks some other channels and gets 56.1%.
+
 ## Getting started
 
 Needs Python 3.10 or newer.

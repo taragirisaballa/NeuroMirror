@@ -27,3 +27,14 @@ def standardize(features):
     std = features.std(axis=0)
     std[std == 0] = 1.0
     return (features - features.mean(axis=0)) / std
+
+
+def running_standardize(features, prior_mean, prior_std, warmup=5):
+    scaled = np.empty_like(features, dtype=float)
+    for i, row in enumerate(features):
+        if i < warmup:
+            mean, std = prior_mean, prior_std
+        else:
+            mean, std = features[:i].mean(axis=0), features[:i].std(axis=0)
+        scaled[i] = (row - mean) / np.where(std == 0, 1.0, std)
+    return scaled

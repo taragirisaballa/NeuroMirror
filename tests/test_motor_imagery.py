@@ -4,12 +4,14 @@ import pytest
 
 from neuromirror.decoding import (
     across_subjects,
+    across_subjects_predictions,
     csp_lda,
     gradient_boosting,
+    subject_scores,
     summarize,
     within_subjects,
 )
-from neuromirror.features import BANDS, band_features, standardize
+from neuromirror.features import BANDS, band_features, running_standardize, standardize
 from neuromirror.motor_imagery import load_trials
 
 
@@ -156,3 +158,33 @@ def test_crop_takes_the_right_samples():
         crop(trials, 160.0, start=0.0, length=1.0, trial_start=0.5)
     with pytest.raises(ValueError, match="past the end"):
         crop(trials, 160.0, start=3.6, length=1.0, trial_start=0.5)
+
+
+def test_running_standardize_never_looks_ahead():
+    features = np.random.default_rng(0).normal(5, 2, (20, 3))
+    scaled = running_standardize(features, np.zeros(3), np.ones(3), warmup=5)
+    changed = features.copy()
+    changed[10:] += 100
+    np.testing.assert_array_equal(running_standardize(changed, np.zeros(3), np.ones(3), 5)[:10], scaled[:10])
+    np.testing.assert_array_equal(scaled[:5], features[:5])
+    past = features[:7]
+    np.testing.assert_allclose(scaled[7], (features[7] - past.mean(0)) / past.std(0))
+
+
+def test_predictions_prepare_sees_only_training_rows():
+    rng = np.random.default_rng(0)
+    subjects = np.repeat(np.arange(10), 20)
+    y = np.tile([0, 1], 100)
+    X = rng.normal(size=(200, 2)) + 3 * y[:, None]
+    seen = []
+
+    def prepare(data, train):
+        seen.append(set(subjects[train]))
+        return data
+
+    predictions = across_subjects_predictions(gradient_boosting(k=2), X, y, subjects, prepare, folds=5)
+    assert len(seen) == 5 and all(len(s) == 8 for s in seen)
+    scores = subject_scores(predictions, y, subjects)
+    assert len(scores) == 10 and np.mean(list(scores.values())) > 0.7
+    early = subject_scores(predictions, y, subjects, np.tile(np.arange(20) < 5, 10))
+    assert set(early) == set(range(10))

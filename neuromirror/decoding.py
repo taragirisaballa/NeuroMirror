@@ -74,3 +74,20 @@ def across_subjects_by_position(model, windows, y, subjects, folds=10):
                     np.mean(predictions[mask] == y[test][mask])
                 )
     return scores
+
+
+def across_subjects_predictions(model, X, y, subjects, prepare=None, folds=10):
+    predictions = np.empty_like(y)
+    for train, test in GroupKFold(folds).split(X, y, subjects):
+        data = X if prepare is None else prepare(X, train)
+        model.fit(data[train], y[train])
+        predictions[test] = model.predict(data[test])
+    return predictions
+
+
+def subject_scores(predictions, y, subjects, mask=None):
+    keep = np.ones(len(y), bool) if mask is None else mask
+    return {
+        int(s): float(np.mean(predictions[keep & (subjects == s)] == y[keep & (subjects == s)]))
+        for s in np.unique(subjects[keep])
+    }
