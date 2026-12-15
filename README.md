@@ -242,6 +242,7 @@ neuromirror/
   features.py       band-power features
   decoding.py       decoders and evaluation
   online.py         live decoding: streaming filter, ring buffer, running stats
+  asr.py            artifact subspace reconstruction (causal or with lookahead)
 experiments/        runnable analyses
 tests/
 ```

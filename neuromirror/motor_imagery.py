@@ -28,7 +28,8 @@ def bandpass(data, rate, band, method="fir"):
     raise ValueError(f"unknown filter '{method}' (choose from {', '.join(FILTERS)})")
 
 
-def load_trials(paths, tmin=0.5, tmax=3.5, band=(1.0, 40.0), method="fir", scenarios=None):
+def load_trials(paths, tmin=0.5, tmax=3.5, band=(1.0, 40.0), method="fir", scenarios=None,
+                cleaner=None):
     trials, labels, channels, rate = [], [], None, None
     for path in paths:
         recording = open_recording(path)
@@ -41,6 +42,8 @@ def load_trials(paths, tmin=0.5, tmax=3.5, band=(1.0, 40.0), method="fir", scena
         for scenario in scenarios(recording) if scenarios else ():
             data = scenario.transform(data, 0)
         data = bandpass(data, rate, band, method)
+        if cleaner is not None:
+            data = cleaner(data)
         data = data - data.mean(axis=0)
         length = round((tmax - tmin) * rate)
         for event in recording.events:
