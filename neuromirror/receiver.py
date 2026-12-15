@@ -45,8 +45,7 @@ def receive(name="NeuroMirror", timeout=30.0, idle=3.0, events=True):
             break
         else:
             time.sleep(0.0005)
-    for inlet in inlets:
-        inlet.close_stream()
+    del inlets
     n_channels = info.n_channels
     return Received(
         np.vstack(data) if data else np.empty((0, n_channels)),

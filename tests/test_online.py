@@ -1,0 +1,102 @@
+import mne
+import numpy as np
+import pytest
+
+from neuromirror import open_recording
+
+from neuromirror.features import band_features
+from neuromirror.motor_imagery import bandpass, load_trials
+from neuromirror.features import running_standardize
+from neuromirror.online import LiveDecoder, RingBuffer, RunningStats, StreamingBandpass
+
+
+@pytest.mark.parametrize("size", [1, 7, 10, 33])
+def test_streaming_filter_matches_whole_run_exactly(size):
+    data = np.random.default_rng(0).normal(0, 1e-5, (4, 1000))
+    whole = bandpass(data, 160.0, (1.0, 40.0), "causal")
+    stream = StreamingBandpass(160.0, (1.0, 40.0), 4)
+    chunked = np.concatenate(
+        [stream.process(data[:, i : i + size]) for i in range(0, 1000, size)], axis=1
+    )
+    np.testing.assert_array_equal(chunked, whole)
+
+
+def test_features_do_not_depend_on_batch():
+    trials = np.random.default_rng(0).normal(size=(30, 5, 480))
+    names = [str(i) for i in range(5)]
+    batch = band_features(trials, 160.0, names)[0]
+    alone = np.vstack([band_features(t[None], 160.0, names)[0] for t in trials])
+    np.testing.assert_array_equal(batch, alone)
+
+
+def test_running_stats_match_numpy():
+    rows = np.random.default_rng(1).normal(3, 2, (50, 4))
+    stats = RunningStats(4)
+    for i, row in enumerate(rows, 1):
+        stats.update(row)
+        np.testing.assert_allclose(stats.mean, rows[:i].mean(0), rtol=1e-12)
+        np.testing.assert_allclose(stats.std, rows[:i].std(0), rtol=1e-12, atol=1e-12)
+
+
+def test_running_stats_stay_accurate_with_a_large_offset():
+    rows = 1e9 + np.random.default_rng(2).normal(0, 1, (1000, 1))
+    stats = RunningStats(1)
+    for row in rows:
+        stats.update(row)
+    np.testing.assert_allclose(stats.std, rows.std(0), rtol=1e-6)
+
+
+def test_ring_buffer_wraps_and_refuses_overwritten_samples():
+    ring = RingBuffer(2, 25)
+    data = np.arange(120.0).reshape(2, 60)
+    for i in range(0, 60, 7):
+        ring.write(data[:, i : i + 7], np.arange(i, min(i + 7, 60)) / 10)
+    values, stamps = ring.read(40, 60)
+    np.testing.assert_array_equal(values, data[:, 40:60])
+    np.testing.assert_array_equal(stamps, np.arange(40, 60) / 10)
+    assert ring.find(5.0) == 50 and ring.find(1.0) is None
+    with pytest.raises(IndexError):
+        ring.read(30, 40)
+    with pytest.raises(IndexError):
+        ring.read(50, 61)
+    with pytest.raises(ValueError):
+        ring.write(np.zeros((2, 26)), np.zeros(26))
+
+
+class Spy:
+    def __init__(self):
+        self.rows = []
+
+    def predict(self, X):
+        self.rows.append(X[0].copy())
+        return [len(self.rows) % 2]
+
+
+def test_live_decoder_matches_offline_pipeline_exactly(tmp_path):
+    names = ["C3", "Cz", "C4", "Pz"]
+    rng = np.random.default_rng(3)
+    info = mne.create_info(names, 160.0, "eeg")
+    raw = mne.io.RawArray(rng.normal(0, 1e-5, (4, 160 * 40)), info, verbose="error")
+    raw.set_annotations(mne.Annotations([1, 5, 9, 13, 17, 21, 37.5], [4] * 7,
+                                        ["T1", "T2", "T0", "T2", "T1", "T2", "T1"]))
+    path = tmp_path / "run_eeg.fif"
+    raw.save(path, verbose="error")
+    trials, labels, channels, rate = load_trials([path], method="causal")
+    picks = ["C3", "Cz", "C4"]
+    features = band_features(trials[:, :3], rate, picks)[0]
+    prior = (features.mean(0) + 1, features.std(0) * 2)
+    spy = Spy()
+    decoder = LiveDecoder(spy, *prior, channels, picks,
+                          lambda t: band_features(t, rate, picks)[0], rate, warmup=2)
+    recording = open_recording(path)
+    data, stamps = recording.read(0, recording.n_samples), 50 + np.arange(recording.n_samples) / rate
+    decoder.start_run()
+    cues = [(e.label, 50 + e.onset) for e in recording.events]
+    for i in range(0, recording.n_samples, 7):
+        due = [c for c in cues if c[1] <= stamps[i : i + 7][-1]]
+        cues = [c for c in cues if c not in due]
+        decoder.push_events([c[0] for c in due], [c[1] for c in due])
+        decoder.push_data(data[:, i : i + 7], stamps[i : i + 7], 0.0)
+    assert [d["label"] for d in decoder.decisions] == [("T1", "T2")[l] for l in labels]
+    assert len(labels) == 5
+    np.testing.assert_array_equal(np.array(spy.rows), running_standardize(features, *prior, warmup=2))

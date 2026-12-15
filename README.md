@@ -124,6 +124,44 @@ Running minus whole session is +0.1% (95% CI -1.3% to +1.5%): the offline advant
 
 With all 64 channels the whole-session and running rows are identical. That's not a bug: in every fold, the 10 features gradient boosting keeps are all sensorimotor ones, so it builds the same model either way. Without scaling it picks some other channels and gets 56.1%.
 
+### The decoder on a live stream (step 5)
+
+Steps 1-4 never touched the streaming engine. `experiments/live_decoding.py` does: for each subject, a separate sender process replays the three runs over LSL, and a `LiveDecoder` (`neuromirror/online.py`) decodes them using only what arrives:
+
+- a Butterworth filter run chunk by chunk with its state carried over (`StreamingBandpass`), bit-identical to filtering the whole file
+- common average reference per chunk, into a fixed-size ring buffer that refuses to return samples it has already overwritten
+- cue markers matched to their exact sample by timestamp
+- when a trial's last sample arrives: features, running z-scoring with Welford's algorithm, and the step-4 model for that subject's fold
+
+The test is differential: every live prediction must equal the offline one.
+
+| Run | Subjects | Decisions | Different from offline |
+|---|---|---|---|
+| Real time (1x) | 1, 42, 104 | 133 | 0 |
+| 10x speed | all 106 | 4,768 | 0 |
+
+The 1x and 10x predictions for subjects 1, 42 and 104 are also identical, so replay speed doesn't change anything. The offline reference itself reproduces step 4 (60.0%).
+
+Getting to exact took three fixes, each found by this test:
+
+- scipy's `welch` rounds slightly differently when given several trials at once (about 1e-15), so a trial's features depended on which other trials were in the batch. Live there's only ever one. `band_features` now computes each trial on its own, and step 4 reran with 0 of 3,392 scores changed.
+- `HistGradientBoostingClassifier` starts 11 threads for every predict call: 5.1 ms for one trial, versus 0.45 ms on one thread. Invisible offline, where everything is predicted at once. The live decoder runs single-threaded.
+- Closing LSL inlets before destroying them sets off liblsl's reconnect machinery (and can crash, per mne-lsl's own notes), so inlets are now destroyed without closing.
+
+Latency from a trial's last sample being due to the decision being made, in real time (1x):
+
+| Stage | Median | p99 | Max |
+|---|---|---|---|
+| Waiting for the chunk | 25.0 ms | 50.0 ms | 50.0 ms |
+| Transport | 1.1 ms | 10.5 ms | 24.2 ms |
+| Filter + reference | 0.26 ms | 0.49 ms | 0.59 ms |
+| Features | 1.6 ms | 9.0 ms | 35.2 ms |
+| Scaling | 0.03 ms | 0.10 ms | 0.11 ms |
+| Model | 2.4 ms | 6.9 ms | 7.5 ms |
+| Total | 30.4 ms | 63.1 ms | 79.1 ms |
+
+Most of the delay is the chunk size itself: 10 samples at 160 Hz is 62.5 ms, so the last sample of a trial waits on average half that for the rest of its chunk. Processing is about 4 ms. "Waiting for the chunk" counts from the trial's last sample to the newest sample in the pull that delivered it, so when the receiver falls behind and one pull returns several chunks (seen at 10x, max 99 ms) it includes that backlog too. The worst cases come from the sender: lateness is 0.002 ms at the median but occasionally stalls (max 111 ms at 1x, 155 ms at 10x), still an open issue.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -184,14 +222,16 @@ neuromirror/
   motor_imagery.py  PhysioNet trial loading
   features.py       band-power features
   decoding.py       decoders and evaluation
+  online.py         live decoding: streaming filter, ring buffer, running stats
 experiments/        runnable analyses
 tests/
 ```
 
 ## Roadmap
 
-- Phase 1: finish the offline-to-live comparison above
-- Stress scenarios: repeatable dropouts, bad channels and artifacts
+- Phase 1: stress scenarios on the live decoder (self-paced decoding, artifacts, dropouts, drift)
+- A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
+- A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did
 - Latency breakdown: how long each sample spends at each stage of a pipeline

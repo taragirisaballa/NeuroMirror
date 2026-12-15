@@ -1,6 +1,8 @@
 import numpy as np
 from scipy.signal import welch
 
+from .online import RunningStats
+
 BANDS = {
     "theta": (4, 8),
     "mu": (8, 13),
@@ -12,7 +14,8 @@ BANDS = {
 
 def band_features(trials, rate, channels):
     segment = min(int(rate), trials.shape[-1])
-    freqs, power = welch(trials, fs=rate, nperseg=segment, axis=-1)
+    spectra = [welch(trial, fs=rate, nperseg=segment, axis=-1) for trial in trials]
+    freqs, power = spectra[0][0], np.stack([spectrum for _, spectrum in spectra])
     total = power[..., (freqs >= 4) & (freqs < 40)].sum(axis=-1)
     columns, names = [], []
     for band, (low, high) in BANDS.items():
@@ -30,11 +33,13 @@ def standardize(features):
 
 
 def running_standardize(features, prior_mean, prior_std, warmup=5):
+    stats = RunningStats(features.shape[1])
     scaled = np.empty_like(features, dtype=float)
     for i, row in enumerate(features):
         if i < warmup:
             mean, std = prior_mean, prior_std
         else:
-            mean, std = features[:i].mean(axis=0), features[:i].std(axis=0)
+            mean, std = stats.mean, stats.std
         scaled[i] = (row - mean) / np.where(std == 0, 1.0, std)
+        stats.update(row)
     return scaled
