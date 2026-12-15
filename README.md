@@ -153,14 +153,16 @@ Latency from a trial's last sample being due to the decision being made, in real
 | Stage | Median | p99 | Max |
 |---|---|---|---|
 | Waiting for the chunk | 25.0 ms | 50.0 ms | 50.0 ms |
-| Transport | 1.1 ms | 10.5 ms | 24.2 ms |
-| Filter + reference | 0.26 ms | 0.49 ms | 0.59 ms |
-| Features | 1.6 ms | 9.0 ms | 35.2 ms |
-| Scaling | 0.03 ms | 0.10 ms | 0.11 ms |
-| Model | 2.4 ms | 6.9 ms | 7.5 ms |
-| Total | 30.4 ms | 63.1 ms | 79.1 ms |
+| Transport | 1.2 ms | 3.1 ms | 3.5 ms |
+| Filter + reference | 0.37 ms | 0.64 ms | 0.67 ms |
+| Features | 1.9 ms | 4.1 ms | 7.9 ms |
+| Scaling | 0.04 ms | 0.08 ms | 0.15 ms |
+| Model | 2.8 ms | 5.1 ms | 8.2 ms |
+| Total | 30.9 ms | 59.0 ms | 59.9 ms |
 
-Most of the delay is the chunk size itself: 10 samples at 160 Hz is 62.5 ms, so the last sample of a trial waits on average half that for the rest of its chunk. Processing is about 4 ms. "Waiting for the chunk" counts from the trial's last sample to the newest sample in the pull that delivered it, so when the receiver falls behind and one pull returns several chunks (seen at 10x, max 99 ms) it includes that backlog too. The worst cases came from the sender: lateness was 0.002 ms at the median but occasionally stalled (max 111 ms at 1x, 155 ms at 10x). That's fixed now (next section); the table above is from before the fix.
+Most of the delay is the chunk size itself: 10 samples at 160 Hz is 62.5 ms, so the last sample of a trial waits on average half that for the rest of its chunk. Processing is about 5 ms. "Waiting for the chunk" counts from the trial's last sample to the newest sample in the pull that delivered it, so if the receiver falls behind and one pull returns several chunks it includes that backlog too.
+
+The first run of this (before the fix in the next section) had the same medians but a worse tail: max 79 ms total, with transport up to 24 ms and features up to 35 ms, because the sender occasionally stalled (max 111 ms late at 1x, 155 ms at 10x). After the fix, sender lateness over the whole rerun was 0.007 ms at p99 at 1x (max under 0.05 ms) and 0.003 ms at p99 at 10x, with one 9.9 ms outlier in 84 minutes. The 10x run's total latency was 6.5 ms median, 11.9 ms p99.
 
 ### Sender stalls and real-time scheduling
 
