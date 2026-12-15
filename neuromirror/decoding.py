@@ -57,3 +57,20 @@ def summarize(scores):
         "min": float(values.min()),
         "max": float(values.max()),
     }
+
+
+def across_subjects_by_position(model, windows, y, subjects, folds=10):
+    scores = [{} for _ in windows]
+    for train, test in GroupKFold(folds).split(windows[0], y, subjects):
+        model.fit(
+            np.concatenate([w[train] for w in windows]),
+            np.tile(y[train], len(windows)),
+        )
+        for position, w in enumerate(windows):
+            predictions = model.predict(w[test])
+            for subject in np.unique(subjects[test]):
+                mask = subjects[test] == subject
+                scores[position][int(subject)] = float(
+                    np.mean(predictions[mask] == y[test][mask])
+                )
+    return scores

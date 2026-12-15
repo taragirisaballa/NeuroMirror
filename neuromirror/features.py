@@ -11,7 +11,8 @@ BANDS = {
 
 
 def band_features(trials, rate, channels):
-    freqs, power = welch(trials, fs=rate, nperseg=int(rate), axis=-1)
+    segment = min(int(rate), trials.shape[-1])
+    freqs, power = welch(trials, fs=rate, nperseg=segment, axis=-1)
     total = power[..., (freqs >= 4) & (freqs < 40)].sum(axis=-1)
     columns, names = [], []
     for band, (low, high) in BANDS.items():

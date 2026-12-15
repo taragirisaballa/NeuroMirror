@@ -50,7 +50,9 @@ def load_trials(paths, tmin=0.5, tmax=3.5, band=(1.0, 40.0), method="fir"):
     return np.array(trials), np.array(labels), channels, rate
 
 
-def load_dataset(band=(1.0, 40.0), method="fir", rate=160.0, root=DEFAULT_ROOT):
+def load_dataset(
+    band=(1.0, 40.0), method="fir", rate=160.0, root=DEFAULT_ROOT, tmin=0.5, tmax=3.5
+):
     trials, labels, subjects, skipped = [], [], [], {}
     channels = None
     for subject in range(1, 110):
@@ -59,7 +61,9 @@ def load_dataset(band=(1.0, 40.0), method="fir", rate=160.0, root=DEFAULT_ROOT):
             skipped[subject] = "files missing"
             continue
         try:
-            X, y, channels_here, rate_here = load_trials(paths, band=band, method=method)
+            X, y, channels_here, rate_here = load_trials(
+                paths, tmin=tmin, tmax=tmax, band=band, method=method
+            )
         except (RecordingError, ValueError) as error:
             skipped[subject] = str(error)
             continue
@@ -71,3 +75,13 @@ def load_dataset(band=(1.0, 40.0), method="fir", rate=160.0, root=DEFAULT_ROOT):
         subjects.append(np.full(len(y), subject))
         channels = channels_here
     return trials, labels, subjects, channels, skipped
+
+
+def crop(trials, rate, start, length, trial_start=0.0):
+    first = round((start - trial_start) * rate)
+    if first < 0:
+        raise ValueError(f"window starts before the trial ({start} < {trial_start})")
+    stop = first + round(length * rate)
+    if stop > trials.shape[-1]:
+        raise ValueError("window runs past the end of the trial")
+    return trials[..., first:stop]

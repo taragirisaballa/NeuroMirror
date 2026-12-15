@@ -119,3 +119,40 @@ def test_unknown_filter_is_rejected():
 
     with pytest.raises(ValueError, match="unknown filter"):
         bandpass(np.zeros((1, 100)), 160.0, (1.0, 40.0), "magic")
+
+
+def test_band_features_work_on_short_windows():
+    rate = 160
+    t = np.arange(rate // 2) / rate
+    trials = np.sin(2 * np.pi * 10 * t)[None, None]
+    features, names = band_features(trials, rate, ["A"])
+    values = dict(zip(names, features[0]))
+    assert np.all(np.isfinite(features))
+    assert max(BANDS, key=lambda b: values[f"A/{b}/log_power"]) == "mu"
+
+
+def test_position_scores_show_when_information_appears():
+    from neuromirror.decoding import across_subjects_by_position
+
+    X, y, subjects = separable_features()
+    noise = np.random.default_rng(3).normal(size=X.shape)
+    scores = across_subjects_by_position(
+        gradient_boosting(), [noise, X], y, subjects, folds=3
+    )
+    noise_score = summarize(scores[0])["mean"]
+    signal_score = summarize(scores[1])["mean"]
+    assert noise_score < 0.65
+    assert signal_score > 0.75
+    assert signal_score - noise_score > 0.2
+
+
+def test_crop_takes_the_right_samples():
+    from neuromirror.motor_imagery import crop
+
+    trials = np.arange(640)[None, None]
+    window = crop(trials, 160.0, start=1.5, length=1.0, trial_start=0.5)
+    assert window[0, 0, 0] == 160 and window.shape[-1] == 160
+    with pytest.raises(ValueError, match="before"):
+        crop(trials, 160.0, start=0.0, length=1.0, trial_start=0.5)
+    with pytest.raises(ValueError, match="past the end"):
+        crop(trials, 160.0, start=3.6, length=1.0, trial_start=0.5)

@@ -77,6 +77,31 @@ Going causal costs nothing measurable. These features are band power over 3-seco
 
 The above-chance subgroup is chosen by each subject's average over both filters. Choosing it by the zero-phase score alone made the gap look like -1.7% and -2.2%, but that was selection bias: subjects picked for a high score in one condition tend to score lower in any other, whatever the filter.
 
+### Shorter windows and timing (step 3)
+
+Causal filter throughout, from `experiments/window_length.py`. Every window starts 0.5 s after the cue and only the length changes, so the 3 s window is exactly step 2 (same 4,768 trials, same scores).
+
+| Window after the cue | Gradient boosting | CSP + LDA |
+|---|---|---|
+| 0.5-1.0 s | 55.9% (-4.0 vs 3 s) | 64.4% (+2.8) |
+| 0.5-1.5 s | 56.5% (-3.4) | 64.9% (+3.3) |
+| 0.5-2.5 s | 58.1% (-1.8) | 62.0% (+0.4) |
+| 0.5-3.5 s | 59.9% | 61.7% |
+
+Shorter windows cost gradient boosting a few points, but CSP does *better* on short early windows, because most of the left/right information is in the first 1.5 s after the cue and the later part dilutes it. A sliding 1 s window shows the same thing: CSP peaks at 64.1% for 0.5-1.5 s and falls to 56.7% by 3-4 s.
+
+An early peak is a warning sign for motor imagery. In this dataset the target appears on the left or right of the screen, so eye movements or visual responses to the cue could look like decodable "imagery". `experiments/channel_regions.py` decodes the same 1 s windows from three groups of 5 channels each:
+
+| Window | Eye area (Fp1, Fpz, Fp2, AF7, AF8) | Visual area (O1, Oz, O2, PO7, PO8) | Motor area (C3, Cz, C4, CP3, CP4) |
+|---|---|---|---|
+| CSP + LDA, 0-1 s | 55.3% | 55.7% | 61.1% |
+| CSP + LDA, 0.5-1.5 s | 51.8% | 54.8% | 64.5% |
+| CSP + LDA, 2-3 s | 51.8% | 49.9% | 57.5% |
+| Gradient boosting, 0-1 s | 58.1% | 54.4% | 57.5% |
+| Gradient boosting, 2-3 s | 53.5% | 51.9% | 55.3% |
+
+So the cue does leak in: in the first second, eye channels decode about as well as motor channels for gradient boosting (which also uses slow theta activity, where eye movements show up), and visual channels are slightly above chance. But the motor channels carry the most information at every window, and they stay above chance long after the eye and visual channels fall to roughly chance. The decoders are mostly reading motor imagery, with some contamination from the cue in the first second.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
