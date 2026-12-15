@@ -236,6 +236,7 @@ neuromirror/
   clock.py          replay schedule and precise waiting
   replay.py         streaming engine
   realtime.py       real-time thread scheduling
+  scenarios.py      reproducible stress scenarios (blinks, muscle, line noise, drift, bad channels)
   receiver.py       receiving and checking a stream
   motor_imagery.py  PhysioNet trial loading
   features.py       band-power features

@@ -39,6 +39,7 @@ class Replay:
         linger=1.0,
         start_delay=1.0,
         realtime=True,
+        scenarios=(),
     ):
         self.recording = recording
         self.chunk_size = chunk_size
@@ -57,6 +58,7 @@ class Replay:
         self.linger = linger
         self.start_delay = start_delay
         self.realtime = realtime
+        self.scenarios = list(scenarios)
         self.realtime_active = False
         self.block_size = chunk_size * max(1, round(recording.sampling_rate / chunk_size))
         self.state = "ready"
@@ -159,6 +161,11 @@ class Replay:
         desc.append_child_value(
             "events_stream", f"{self.name}-events" if self.events else "none"
         )
+        applied = desc.append_child("scenarios")
+        for scenario in self.scenarios:
+            entry = applied.append_child("scenario")
+            for key, value in scenario.describe().items():
+                entry.append_child_value(key, str(value))
         issues = desc.append_child("issues")
         for issue in recording.issues:
             issues.append_child_value("issue", issue)
@@ -181,7 +188,10 @@ class Replay:
                 period = self.block_size / (self.recording.sampling_rate * self.speed)
                 promote_current_thread(period, min(0.005, period / 2), period)
             for first, last in chunks(self.recording.n_samples, self.block_size):
-                block = self.recording.read(first, last).T
+                block = self.recording.read(first, last)
+                for scenario in self.scenarios:
+                    block = scenario.transform(block, first)
+                block = block.T
                 for start, stop in chunks(last - first, self.chunk_size):
                     data = np.ascontiguousarray(block[start:stop])
                     if not self._put(buffer, (first + start, first + stop, data)):

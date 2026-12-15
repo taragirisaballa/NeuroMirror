@@ -28,7 +28,7 @@ def bandpass(data, rate, band, method="fir"):
     raise ValueError(f"unknown filter '{method}' (choose from {', '.join(FILTERS)})")
 
 
-def load_trials(paths, tmin=0.5, tmax=3.5, band=(1.0, 40.0), method="fir"):
+def load_trials(paths, tmin=0.5, tmax=3.5, band=(1.0, 40.0), method="fir", scenarios=None):
     trials, labels, channels, rate = [], [], None, None
     for path in paths:
         recording = open_recording(path)
@@ -37,7 +37,10 @@ def load_trials(paths, tmin=0.5, tmax=3.5, band=(1.0, 40.0), method="fir"):
             channels = [c.name for c in recording.channels]
         elif recording.sampling_rate != rate:
             raise ValueError(f"{path.name} is sampled at {recording.sampling_rate} Hz, not {rate}")
-        data = bandpass(recording.read(0, recording.n_samples), rate, band, method)
+        data = recording.read(0, recording.n_samples)
+        for scenario in scenarios(recording) if scenarios else ():
+            data = scenario.transform(data, 0)
+        data = bandpass(data, rate, band, method)
         data = data - data.mean(axis=0)
         length = round((tmax - tmin) * rate)
         for event in recording.events:
@@ -51,7 +54,8 @@ def load_trials(paths, tmin=0.5, tmax=3.5, band=(1.0, 40.0), method="fir"):
 
 
 def load_dataset(
-    band=(1.0, 40.0), method="fir", rate=160.0, root=DEFAULT_ROOT, tmin=0.5, tmax=3.5
+    band=(1.0, 40.0), method="fir", rate=160.0, root=DEFAULT_ROOT, tmin=0.5, tmax=3.5,
+    scenarios=None,
 ):
     trials, labels, subjects, skipped = [], [], [], {}
     channels = None
@@ -62,7 +66,7 @@ def load_dataset(
             continue
         try:
             X, y, channels_here, rate_here = load_trials(
-                paths, tmin=tmin, tmax=tmax, band=band, method=method
+                paths, tmin=tmin, tmax=tmax, band=band, method=method, scenarios=scenarios
             )
         except (RecordingError, ValueError) as error:
             skipped[subject] = str(error)

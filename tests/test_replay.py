@@ -9,12 +9,13 @@ import pytest
 from neuromirror import open_recording
 from neuromirror.receiver import compare, receive
 from neuromirror.replay import Replay, ReplayError
+from neuromirror.scenarios import Blinks, LineNoise
 
 
-def make_recording(folder, seconds=2.0, rate=100.0):
+def make_recording(folder, seconds=2.0, rate=100.0, names=("C3", "C4", "Cz")):
     n = int(seconds * rate)
     rng = np.random.default_rng(0)
-    info = mne.create_info(["C3", "C4", "Cz"], rate, "eeg")
+    info = mne.create_info(list(names), rate, "eeg")
     raw = mne.io.RawArray(rng.normal(0, 2e-5, (3, n)), info, verbose="error")
     raw.set_annotations(mne.Annotations([0.5, 1.234], [0.1, 0.1], ["left", "right"]))
     path = folder / "test_eeg.fif"
@@ -94,3 +95,16 @@ def test_odd_chunk_size_is_exact_and_runs_in_real_time(tmp_path):
     assert report["early_samples"] == 0
     assert log.stops[-1] == recording.n_samples and np.all(np.diff(log.starts) == 7)
     assert replay.realtime_active == (sys.platform == "darwin")
+
+
+def test_scenarios_arrive_exactly_as_applied_offline(tmp_path):
+    recording = make_recording(tmp_path, seconds=20.0, names=("Fp1", "Fp2", "Cz"))
+    scenarios = [Blinks.from_recording(recording, per_minute=30, seed=4),
+                 LineNoise.from_recording(recording, frequency=10.0, seed=4)]
+    replay, received, log = stream(recording, "nm-test-scenarios", chunk_size=7, scenarios=scenarios)
+    expected = recording.read(0, recording.n_samples)
+    for scenario in scenarios:
+        expected = scenario.transform(expected, 0)
+    assert scenarios[0].events
+    np.testing.assert_array_equal(received.data, expected.T)
+    assert not np.array_equal(received.data, recording.read(0, recording.n_samples).T)
