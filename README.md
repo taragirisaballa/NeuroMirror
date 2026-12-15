@@ -160,7 +160,24 @@ Latency from a trial's last sample being due to the decision being made, in real
 | Model | 2.4 ms | 6.9 ms | 7.5 ms |
 | Total | 30.4 ms | 63.1 ms | 79.1 ms |
 
-Most of the delay is the chunk size itself: 10 samples at 160 Hz is 62.5 ms, so the last sample of a trial waits on average half that for the rest of its chunk. Processing is about 4 ms. "Waiting for the chunk" counts from the trial's last sample to the newest sample in the pull that delivered it, so when the receiver falls behind and one pull returns several chunks (seen at 10x, max 99 ms) it includes that backlog too. The worst cases come from the sender: lateness is 0.002 ms at the median but occasionally stalls (max 111 ms at 1x, 155 ms at 10x), still an open issue.
+Most of the delay is the chunk size itself: 10 samples at 160 Hz is 62.5 ms, so the last sample of a trial waits on average half that for the rest of its chunk. Processing is about 4 ms. "Waiting for the chunk" counts from the trial's last sample to the newest sample in the pull that delivered it, so when the receiver falls behind and one pull returns several chunks (seen at 10x, max 99 ms) it includes that backlog too. The worst cases came from the sender: lateness was 0.002 ms at the median but occasionally stalled (max 111 ms at 1x, 155 ms at 10x). That's fixed now (next section); the table above is from before the fix.
+
+### Sender stalls and real-time scheduling
+
+Instrumenting the sender showed the stalls weren't in NeuroMirror's code: in the same instant a 0.6 ms file read took 18 ms and a 0.3 ms sleep overshot by 16 ms, so the OS had paused the whole process. Saturating the CPU with 11 busy processes reproduced it (max 119 ms late at 10x).
+
+The fix is what audio software does. `neuromirror/realtime.py` puts the send thread on macOS's time-constraint scheduling policy (Mach `thread_policy_set`; `SCHED_FIFO` on Linux), declaring its period, computation and deadline so the scheduler runs it ahead of ordinary work. That alone cut the worst case to 29 ms, and the rest was priority inversion: the normal-priority read-ahead thread got paused while holding Python's interpreter lock, and the real-time sender had to wait for it. Promoting the reader as well, and having it read one-second blocks instead of every 10-sample chunk, removed it.
+
+Sender lateness with all 11 cores busy, S001R04:
+
+| | Max late | Chunks over 5 ms |
+|---|---|---|
+| Normal threads, 10x | 102.8 ms | 47 |
+| Real-time sender only, 10x | 28.6 ms | 8 |
+| Real-time sender and reader, 10x (two runs) | under 0.05 ms | 0 |
+| Real-time sender and reader, 1x | under 0.05 ms | 0 |
+
+`Replay(realtime=True)` is the default; if the OS refuses, it falls back to normal priority and `replay.realtime_active` says so.
 
 ## Getting started
 
@@ -218,6 +235,7 @@ neuromirror/
   recording.py      reader and common recording shape
   clock.py          replay schedule and precise waiting
   replay.py         streaming engine
+  realtime.py       real-time thread scheduling
   receiver.py       receiving and checking a stream
   motor_imagery.py  PhysioNet trial loading
   features.py       band-power features

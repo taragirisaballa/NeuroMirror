@@ -8,6 +8,7 @@ import numpy as np
 from mne_lsl.lsl import StreamInfo, StreamOutlet, local_clock
 
 from .clock import Schedule, chunks, wait_until
+from .realtime import promote_current_thread
 
 
 class ReplayError(Exception):
@@ -37,6 +38,7 @@ class Replay:
         read_ahead=1.0,
         linger=1.0,
         start_delay=1.0,
+        realtime=True,
     ):
         self.recording = recording
         self.chunk_size = chunk_size
@@ -54,6 +56,9 @@ class Replay:
         )
         self.linger = linger
         self.start_delay = start_delay
+        self.realtime = realtime
+        self.realtime_active = False
+        self.block_size = chunk_size * max(1, round(recording.sampling_rate / chunk_size))
         self.state = "ready"
         self.log = None
         self.error = None
@@ -172,10 +177,15 @@ class Replay:
 
     def _read_ahead(self, buffer):
         try:
-            for start, stop in chunks(self.recording.n_samples, self.chunk_size):
-                data = np.ascontiguousarray(self.recording.read(start, stop).T)
-                if not self._put(buffer, (start, stop, data)):
-                    return
+            if self.realtime:
+                period = self.block_size / (self.recording.sampling_rate * self.speed)
+                promote_current_thread(period, min(0.005, period / 2), period)
+            for first, last in chunks(self.recording.n_samples, self.block_size):
+                block = self.recording.read(first, last).T
+                for start, stop in chunks(last - first, self.chunk_size):
+                    data = np.ascontiguousarray(block[start:stop])
+                    if not self._put(buffer, (first + start, first + stop, data)):
+                        return
             self._put(buffer, None)
         except Exception as error:
             self._put(buffer, error)
@@ -191,6 +201,9 @@ class Replay:
 
     def _send(self, buffer, outlets):
         rate = self.recording.sampling_rate
+        if self.realtime:
+            period = self.chunk_size / (rate * self.speed)
+            self.realtime_active = promote_current_thread(period, min(0.002, period / 2), period)
         onsets = [event.onset * rate for event in self.events]
         next_event = 0
         log = []

@@ -1,3 +1,4 @@
+import sys
 import threading
 import time
 
@@ -83,3 +84,13 @@ def test_replay_fails_clearly_without_receiver(tmp_path):
     recording = make_recording(tmp_path)
     with pytest.raises(ReplayError, match="no receiver"):
         Replay(recording, name="nm-test-nobody").run(wait_for_receiver=0.5)
+
+
+def test_odd_chunk_size_is_exact_and_runs_in_real_time(tmp_path):
+    recording = make_recording(tmp_path)
+    replay, received, log = stream(recording, "nm-test-odd", chunk_size=7)
+    report = compare(recording, received)
+    assert report["values_exact"] and report["timestamp_gaps"] == 0
+    assert report["early_samples"] == 0
+    assert log.stops[-1] == recording.n_samples and np.all(np.diff(log.starts) == 7)
+    assert replay.realtime_active == (sys.platform == "darwin")
