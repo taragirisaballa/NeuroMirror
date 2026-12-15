@@ -181,6 +181,46 @@ Sender lateness with all 11 cores busy, S001R04:
 
 `Replay(realtime=True)` is the default; if the OS refuses, it falls back to normal priority and `replay.realtime_active` says so.
 
+### Stress scenarios and artifact cleaning (step 6)
+
+`neuromirror/scenarios.py` adds documented corruptions on top of a recording: blinks (frontal, spread by distance from the eyes using real electrode positions, random onsets with a refractory gap), muscle bursts (20-60 Hz at the temporal sites), line noise, slow drift, and flat or noisy channels. Each one is reproducible from a seed, keeps a ground-truth list of what it added and where, and gives the same output whatever chunk size it's applied in, so the same corruption can be streamed live or applied to a file and compared exactly. A test confirms it arrives over the stream exactly as applied offline.
+
+`neuromirror/asr.py` is artifact subspace reconstruction (Mullen et al. 2015, the cleaning step used in most real-time EEG pipelines). It calibrates on clean data, then in sliding windows finds components whose power is too far above calibration and reconstructs them from the rest. It can run fully causal or with a short lookahead, and its output doesn't depend on chunk size. On a synthetic burst it removes 87% causal (all of the leftover is in the first 0.1 s) and 100% with 0.1 s lookahead, and it agrees with meegkit's implementation.
+
+`experiments/stress_scenarios.py` trains the step 4 decoders on clean data, then tests them on corrupted data, for all 106 subjects (leave-subjects-out, 10 folds). ASR is calibrated on each subject's eyes-open baseline run (R01) with the same corruption applied. Gap vs the clean, uncleaned decoder:
+
+| Condition | Gradient boosting | CSP + LDA |
+|---|---|---|
+| Clean | 60.0% | 60.8% |
+| Blinks 300 µV | -0.0% (-0.7 to +0.7) | +0.0% (-0.1 to +0.1) |
+| Muscle 90 µV | -0.1% (-1.1 to +0.9) | -0.1% (-0.3 to +0.1) |
+| Line noise 500 µV | +0.0% (0.0 to 0.0) | -0.9% (-1.6 to -0.2) |
+| Drift 800 µV | +0.1% (-0.2 to +0.5) | +0.0% (0.0 to 0.0) |
+| C3 flat | -2.3% (-3.6 to -1.0) | -8.7% (-11.1 to -6.3) |
+| C4 noisy | -2.8% (-4.4 to -1.2) | -3.4% (-5.2 to -1.6) |
+| C3 flat + C4 noisy | -5.3% (-7.1 to -3.5) | -9.0% (-11.4 to -6.5) |
+
+The weaker levels (blinks 75 and 150 µV, muscle 10 and 30, line noise 20 and 100, drift 50 and 200) were all within a point of clean too.
+
+Even at levels well above real recordings, artifacts barely touched either decoder. That's because of how they're built, not luck: both only use the sensorimotor channels, gradient boosting only uses mu and beta power, and CSP only sees 8-30 Hz. Blinks and drift are mostly below that band, line noise is above it, and muscle sits on temporal sites the decoders don't read. The one leak is 500 µV line noise getting through CSP's filter. One caveat: the simulated blinks happen at random times, while real people tend to blink right after a cue, so a blink can line up with a class and fake a signal. That version isn't tested yet.
+
+Bad channels are what hurt, CSP more than gradient boosting: losing C3 cost CSP almost 9 points, close to chance, probably because its spatial filters lean hard on C3, while gradient boosting picks from per-channel features and can fall back on others (not checked yet).
+
+ASR didn't fix any of it:
+
+| Cleaning | Gradient boosting, clean | CSP, clean | GB, C3 flat + C4 noisy | CSP, C3 flat + C4 noisy |
+|---|---|---|---|---|
+| None | 60.0% | 60.8% | -5.3% | -9.0% |
+| ASR k=20, causal | +1.3% (0.0 to +2.5) | -0.7% (-1.6 to +0.3) | -5.4% | -8.7% |
+| ASR k=20, 0.1 s lookahead | -0.1% (-1.3 to +1.1) | +0.1% (-0.6 to +0.8) | -5.0% | -8.0% |
+| ASR k=10, 0.1 s lookahead | +0.3% (-0.9 to +1.4) | +1.4% (+0.2 to +2.6) | -4.6% | -9.9% |
+
+There was nothing for it to fix on the artifacts, and it isn't built for bad channels: calibration sees the broken channel too and learns it as normal. The ASR k=10 CSP gain (+1.4%) shows up under every artifact condition, but those all share the same underlying data, so it's really one result with a lower bound of +0.2%, out of 128 comparisons. Worth a follow-up, not a claim yet.
+
+On real data I also checked ASR against strong 300 µV blinks directly. Neither this implementation nor meegkit's removes them at the usual cutoffs, even though both remove 100% of a synthetic burst. The eyes-open baseline already contains natural blinks (45 µV RMS at Fpz), so ASR calibrates to treat blinks as normal. ASR removes rare bursts, not blinks.
+
+So for this decoder the thing to handle live is bad channels, not artifacts: detecting a channel that goes flat or noisy mid-session and repairing or dropping it.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -251,7 +291,7 @@ tests/
 
 ## Roadmap
 
-- Phase 1: stress scenarios on the live decoder (self-paced decoding, artifacts, dropouts, drift)
+- Phase 1: live bad-channel detection and repair, cue-locked blinks, dropouts, self-paced decoding
 - A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
