@@ -341,6 +341,35 @@ Everything so far was cue-paced: the decoder was told when a trial started and o
 
 This decoder isn't ready for self-paced use. It fires during task periods somewhat more than chance, but when it fires it can't tell left from right any better than random. Checking why: on 1 s windows, rest vs task has an AUC of only 0.63 (0.61 to 0.65), and left vs right is 55.5% (54.2 to 56.9), down from 60% on full 3 s trials. Weak evidence on half-rest data means the model mostly says rest. The step 5 number (60% cue-paced) said nothing about this; you only see it by decoding without cues.
 
+### A better decoder: Riemannian geometry and re-centering (step 11)
+
+Band power throws away how channels move together. A covariance matrix keeps it, but covariance matrices don't live in a flat space: they sit on a curved manifold (symmetric positive definite matrices), where averaging or subtracting them like ordinary vectors gives the wrong answer. `neuromirror/riemann.py` does the geometry from scratch: the affine-invariant distance, the Karcher mean (fixed-point iteration), geodesics, and the tangent space map that flattens the matrices around a reference point so a linear classifier can use them (Barachant et al. 2012). Everything is checked against pyriemann in the tests, and against the textbook properties (the mean is affine-invariant, whitening by the mean centers the data at the identity).
+
+The bigger idea is re-centering (Zanini et al. 2018). Most of what makes subjects look different is their own baseline covariance (head shape, impedances, how strong their rhythms are). Whitening each subject's matrices by that subject's own mean puts everyone at the identity, so a model trained on other people transfers better. It needs no labels, so it can run live: the reference is a running Riemannian mean of every 1 s window so far, updated by stepping along the geodesic toward each new window with weight 1/n (the recursive Karcher estimator, Ho et al. 2013). A trial uses the reference as it stands when the trial is decided, so nothing looks ahead.
+
+`experiments/decoder_comparison.py`, 104 subjects, leave-subjects-out (10 folds), everything causal-filtered, sensorimotor channels, logistic regression on the tangent vectors. The band-power baseline here reproduces the step 10 numbers exactly; its trial accuracy (59.1%) is a bit under step 4's 60.0% because the whole recording is causal-filtered here.
+
+| Decoder | Trials, left/right | 1 s windows, rest/left/right | Rest vs task (AUC) | 1 s windows, left/right |
+|---|---|---|---|---|
+| Band power + boosting (before) | 59.1% | 50.2% | 0.627 | 55.0% |
+| Tangent space, 8-30 Hz | 63.3% | 49.2% | 0.659 | 59.7% |
+| Tangent space, 8-30 Hz, re-centered | **66.5%** | 54.3% | 0.689 | **61.7%** |
+| Tangent space, 5-band filter bank, re-centered | 64.7% | 54.3% | **0.695** | 61.2% |
+
+Paired against the old decoder, re-centered 8-30 Hz gains +7.5 points on trials (CI +5.3 to +9.7) and +6.7 on 1 s left/right (+5.2 to +8.3). Geometry alone gives about half of that; re-centering the other half.
+
+Self-paced, same scoring as step 10, CUSUM trigger:
+
+| Decoder | False alarms / min | Task periods hit | Random | Wrong class | Random |
+|---|---|---|---|---|---|
+| Band power (before) | 1.80 | 14.0% | 9.3% | 9.6% | 9.1% |
+| Re-centered 8-30 Hz | 1.84 | 22.7% | 10.6% | 8.7% | 10.7% |
+| Re-centered filter bank | 1.80 | 27.2% | 12.7% | 11.3% | 12.4% |
+| Re-centered 8-30 Hz | 0.93 | 13.0% | 5.6% | 3.7% | 5.8% |
+| Re-centered filter bank | 0.90 | 16.4% | 7.4% | 5.9% | 7.5% |
+
+This is the first decoder that actually does something without cues: about twice the random hit rate, and wrong-class commands now below random instead of equal to it, so when it fires it mostly picks the right hand. It's still far from usable (a quarter of task periods caught at almost two false alarms a minute), but the direction is clear. The filter bank finds more of the task periods; the single 8-30 Hz band is better at left vs right.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -408,13 +437,14 @@ neuromirror/
   bad_channels.py   live bad-channel detection and spherical spline repair
   network.py        packet loss (Gilbert-Elliott) and stalls
   self_paced.py     sliding-window decoding and command triggers (CUSUM, dwell)
+  riemann.py        covariance geometry: Karcher mean, tangent space, running re-centering
 experiments/        runnable analyses
 tests/
 ```
 
 ## Roadmap
 
-- A better decoder: per-subject calibration, filter-bank CSP and Riemannian methods, tested on self-paced decoding where this one fails
+- The re-centered Riemannian decoder running live, checked against offline like step 5
 - A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it

@@ -103,7 +103,6 @@ def main():
     ids = sorted(loaded)
     groups = np.array(ids)
     folds = list(GroupKFold(10).split(groups, groups, groups))
-    fold_of = {int(groups[i]): k for k, (_, test) in enumerate(folds) for i in test}
 
     window_accuracy = {}
     for k, (train, test) in enumerate(folds):
@@ -134,6 +133,17 @@ def main():
     results = {"window_accuracy_3_class": summarize(window_accuracy)}
     print(f"\nwindow-by-window accuracy, rest / left / right: {results['window_accuracy_3_class']['mean']:.1%}"
           f" (chance about 50% by always saying rest)")
+    results.update(trigger_results(loaded, ids, folds))
+
+    output = Path("results/self_paced.json")
+    output.parent.mkdir(exist_ok=True)
+    output.write_text(json.dumps(results, indent=1))
+
+
+def trigger_results(loaded, ids, folds):
+    groups = np.array(ids)
+    fold_of = {int(groups[i]): k for k, (_, test) in enumerate(folds) for i in test}
+    results = {}
     keys = ("tasks", "hits", "wrong", "false", "rest_minutes")
     for name, (kind, grid) in TRIGGERS.items():
         table = {}
@@ -175,10 +185,7 @@ def main():
                   f"hit {entry['hit_rate']:.1%} (random {chance_hit:.1%}), "
                   f"wrong class {entry['wrong_rate']:.1%} (random {chance_wrong:.1%}), median delay {delay}",
                   flush=True)
-
-    output = Path("results/self_paced.json")
-    output.parent.mkdir(exist_ok=True)
-    output.write_text(json.dumps(results, indent=1))
+    return results
 
 
 if __name__ == "__main__":
