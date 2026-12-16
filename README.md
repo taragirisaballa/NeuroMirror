@@ -260,6 +260,24 @@ Is the leftover loss from detection or from the repair itself? As a one-off chec
 
 One bug the benchmark caught: the first version capped flagged channels at 25%, and when a subject hit the cap it threw away the whole update, so a newly broken C4 could never be added and nothing could be released. Recoveries now always go through and new channels queue by evidence.
 
+#### Can a better decoder get the rest back?
+
+`experiments/missing_channels.py` tries the two standard ways to make a decoder cope with a missing input, on every one of the 21 sensorimotor channels lost (one at a time) plus C3 and C4 together:
+
+- **Dropout training**: train on the clean data plus a copy where a random channel has been interpolated, so the model learns not to lean on any one channel.
+- **Reduced models**: when a channel is lost, use a model trained without that channel's features at all. Saar-Tsechansky & Provost (2007) found this generally beats filling in the missing values.
+
+Paired against plain interpolation with the normal model (106 subjects):
+
+| | Any one channel lost (average) | C3 | C4 | C3 + C4 |
+|---|---|---|---|---|
+| Plain interpolation, gap vs clean | -0.2% | -0.9% | -1.4% | -2.0% |
+| Dropout training vs plain | -0.4% (-1.4 to +0.7) | -0.2% | -0.6% | -0.8% |
+| Reduced model vs plain | +0.0% (-0.2 to +0.2) | -0.4% | +1.2% (-0.1 to +2.5) | -0.6% |
+| CSP: reduced vs plain | | +0.9% (-0.4 to +2.2) | -0.1% | +0.3% |
+
+Neither beats plain interpolation. Losing any of 19 of the 21 channels costs gradient boosting 0.6 points or less; only C3 and C4, over the hand areas, cost more. So what's left really is information only those two electrodes carry, and the decoder can't get it back from the neighbors. The live pipeline keeps plain interpolation.
+
 ## Getting started
 
 Needs Python 3.10 or newer.

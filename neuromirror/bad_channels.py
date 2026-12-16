@@ -147,10 +147,10 @@ class BadChannelRepair:
                                  "reason": reason if bad[i] else None})
         self.evidence[switch] = 0.0
         self.bad = bad
-        self._current = self._matrix(bad)
+        self._current = self.repair_matrix(bad)
         self._identity = (self._identity[0], not bad.any())
 
-    def _matrix(self, bad):
+    def repair_matrix(self, bad):
         matrix = np.eye(self.channels)
         if bad.any():
             good, broken = np.flatnonzero(~bad), np.flatnonzero(bad)
