@@ -40,6 +40,7 @@ class Replay:
         start_delay=1.0,
         realtime=True,
         scenarios=(),
+        network=None,
     ):
         self.recording = recording
         self.chunk_size = chunk_size
@@ -59,6 +60,7 @@ class Replay:
         self.start_delay = start_delay
         self.realtime = realtime
         self.scenarios = list(scenarios)
+        self.network = network
         self.realtime_active = False
         self.block_size = chunk_size * max(1, round(recording.sampling_rate / chunk_size))
         self.state = "ready"
@@ -166,6 +168,10 @@ class Replay:
             entry = applied.append_child("scenario")
             for key, value in scenario.describe().items():
                 entry.append_child_value(key, str(value))
+        if self.network is not None:
+            entry = desc.append_child("network")
+            for key, value in self.network.describe().items():
+                entry.append_child_value(key, str(value))
         issues = desc.append_child("issues")
         for issue in recording.issues:
             issues.append_child_value("issue", issue)
@@ -228,12 +234,19 @@ class Replay:
                 pass
             if self._stop.is_set():
                 break
+            release = stop - 1
+            if self.network is not None:
+                release = max(release, self.network.release(stop - 1) * rate)
             with self._lock:
-                deadline = float(self.schedule.due(stop - 1))
+                deadline = float(self.schedule.due(release))
                 stamps = self.schedule.due(np.arange(start, stop))
             wait_until(deadline, local_clock)
             sent = local_clock()
-            outlets[0].push_chunk(data, timestamp=stamps)
+            if self.network is not None:
+                keep = self.network.keep(start, stop)
+                data, stamps = data[keep], stamps[keep]
+            if len(stamps):
+                outlets[0].push_chunk(np.ascontiguousarray(data), timestamp=stamps)
             while next_event < len(onsets) and onsets[next_event] <= stop - 1:
                 with self._lock:
                     stamp = float(self.schedule.due(onsets[next_event]))

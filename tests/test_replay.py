@@ -8,6 +8,7 @@ import pytest
 
 from neuromirror import open_recording
 from neuromirror.receiver import compare, receive
+from neuromirror.network import NetworkFaults
 from neuromirror.replay import Replay, ReplayError
 from neuromirror.scenarios import Blinks, LineNoise
 
@@ -108,3 +109,20 @@ def test_scenarios_arrive_exactly_as_applied_offline(tmp_path):
     assert scenarios[0].events
     np.testing.assert_array_equal(received.data, expected.T)
     assert not np.array_equal(received.data, recording.read(0, recording.n_samples).T)
+
+
+def test_network_faults_drop_and_hold_samples_over_lsl(tmp_path):
+    recording = make_recording(tmp_path, seconds=8.0)
+    faults = NetworkFaults.from_recording(recording, loss=0.05, burst=0.1, seed=3)
+    faults.stalls = [(4.0, 0.5)]
+    replay, received, log = stream(recording, "nm-test-network", network=faults)
+    kept = ~faults.lost
+    expected = recording.read(0, recording.n_samples).T[kept]
+    np.testing.assert_array_equal(received.data, expected)
+    due = replay.schedule.due(np.arange(recording.n_samples))[kept]
+    np.testing.assert_allclose(received.timestamps, due, rtol=0, atol=1e-9)
+    held = (due >= replay.schedule.due(400)) & (due < replay.schedule.due(440))
+    delay = received.arrivals - received.timestamps
+    assert held.any()
+    assert np.all(received.arrivals[held] >= replay.schedule.due(450) - 1e-3)
+    assert delay[~held].max() < 0.1 + 0.05
