@@ -302,6 +302,45 @@ The first row is the one to remember. Its accuracy looks normal, 60.7% against 6
 
 Saccades didn't matter at all, even at 100 µV inside the window. All the features are 4 Hz and up, and a filtered eye movement is almost entirely below that. A decoder using slow potentials (below 4 Hz) would be exposed; this one isn't.
 
+### Dropped samples and stalls (step 9)
+
+Wireless EEG loses packets, in bursts, and streams sometimes freeze and then dump their backlog. `neuromirror/network.py` models both:
+
+- **Loss** follows a Gilbert-Elliott channel (Gilbert 1960, Elliott 1963): packets switch between a good and a bad state as a two-state Markov chain, so losses come in bursts like real radio links. You set the overall loss rate and the mean burst length; the transition probabilities follow from those. Checked on long runs: 1.00 ± 0.05% loss and 0.50 ± 0.01 s bursts for a 1% / 0.5 s target.
+- **Stalls** hold every chunk that comes due during the stall, then release them all at once.
+- `Replay(network=...)` applies both over LSL. Lost samples are never sent, everything that is sent keeps its true timestamp, and every fault is logged.
+
+The step 5 decoder assumed samples were contiguous. A dropped burst would have shifted every later trial window by the size of the gap, with no error. `LiveDecoder` now finds gaps from the timestamps, fills them by linear interpolation between the last sample before and the first after (it only learns about a gap once the next sample arrives, so this doesn't look ahead), reports how much of each trial was filled, and can abstain past a set fraction. It still matches offline exactly: a test with 8% bursty loss, including a stream whose first samples never arrive, gets identical features to the offline pipeline run on what the receiver actually got. Out-of-order samples are refused.
+
+`experiments/network_dropouts.py`, all 106 subjects, accuracy with abstentions counted as chance:
+
+| Loss | Ignore gaps (old behavior) | Fill | Fill, abstain over 10% missing |
+|---|---|---|---|
+| None | 60.0% | 60.0% | 60.0% |
+| 1%, 50 ms bursts | 60.2% (98.8% decided) | 60.4% | 60.5% |
+| 5%, 50 ms bursts | 59.2% (95.3% decided) | 60.5% | 59.1% (93.2% decided) |
+| 10%, 50 ms bursts | 58.1% (89.8% decided) | 59.3% | 56.0% (57.0% decided) |
+| 1%, 500 ms bursts | 59.9% (99.1% decided) | 60.4% | 59.6% (96.7% decided) |
+| 5%, 500 ms bursts | 59.4% (94.8% decided) | 60.0% | 58.2% (84.0% decided) |
+
+Filling is best everywhere and loses less than a point even at 10% loss. Band power over 3 s just isn't sensitive to a few short bridged gaps. Ignoring gaps mostly loses trials rather than accuracy: when the cue's own sample is dropped, the old decoder can't place the trial at all. The misalignment itself barely matters here, because a 0.1-0.3 s shift doesn't change 3 s of band power, but a decoder that depends on exact timing (an ERP speller, say) would be hurt. Abstaining throws away more than it saves for this decoder.
+
+### Self-paced decoding (step 10)
+
+Everything so far was cue-paced: the decoder was told when a trial started and only had to say left or right. A real user doesn't get cues, so the decoder has to work out on its own when something is happening. `neuromirror/self_paced.py` decodes 1 s windows every 0.25 s as rest, left or right, and turns the stream of probabilities into commands with either CUSUM on the log-likelihood ratio against rest (the same sequential test as the bad-channel detector) or a dwell rule (probability over a level for 1 s). Each fires at most once per second.
+
+`experiments/self_paced.py` scores it the way asynchronous BCIs are scored: a hit is a correct command during a task period (plus 1 s), wrong class is a wrong one, and anything during rest is a false alarm, per minute of rest. Thresholds are picked on other subjects for a target false-alarm rate, and every result is compared with random commands at the same rate.
+
+| Trigger | False alarms / min | Task periods hit | Random | Wrong class | Random |
+|---|---|---|---|---|---|
+| CUSUM | 0.83 | 7.0% | 4.7% | 4.5% | 4.6% |
+| CUSUM | 1.80 | 14.0% | 9.3% | 9.6% | 9.1% |
+| CUSUM | 3.33 | 22.4% | 14.5% | 16.4% | 14.5% |
+| Dwell | 1.13 | 10.2% | 6.3% | 5.9% | 6.3% |
+| Dwell | 2.49 | 19.0% | 11.8% | 12.1% | 11.8% |
+
+This decoder isn't ready for self-paced use. It fires during task periods somewhat more than chance, but when it fires it can't tell left from right any better than random. Checking why: on 1 s windows, rest vs task has an AUC of only 0.63 (0.61 to 0.65), and left vs right is 55.5% (54.2 to 56.9), down from 60% on full 3 s trials. Weak evidence on half-rest data means the model mostly says rest. The step 5 number (60% cue-paced) said nothing about this; you only see it by decoding without cues.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -367,13 +406,15 @@ neuromirror/
   online.py         live decoding: streaming filter, ring buffer, running stats
   asr.py            artifact subspace reconstruction (causal or with lookahead)
   bad_channels.py   live bad-channel detection and spherical spline repair
+  network.py        packet loss (Gilbert-Elliott) and stalls
+  self_paced.py     sliding-window decoding and command triggers (CUSUM, dwell)
 experiments/        runnable analyses
 tests/
 ```
 
 ## Roadmap
 
-- Phase 1: dropouts, self-paced decoding
+- A better decoder: per-subject calibration, filter-bank CSP and Riemannian methods, tested on self-paced decoding where this one fails
 - A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
