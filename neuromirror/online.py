@@ -65,8 +65,11 @@ class RingBuffer:
 class LiveDecoder:
     def __init__(self, model, prior_mean, prior_std, channels, picks, featurize, rate,
                  band=(1.0, 40.0), tmin=0.5, tmax=3.5, labels=("T1", "T2"), warmup=5,
-                 seconds=10.0):
+                 seconds=10.0, cleaner=None):
+        if getattr(cleaner, "delay", 0):
+            raise ValueError("the live decoder needs a cleaner with no lookahead")
         self.model = model
+        self.cleaner = cleaner
         self.prior = (prior_mean, prior_std)
         self.channels = len(channels)
         self.picks = [channels.index(name) for name in picks]
@@ -84,6 +87,8 @@ class LiveDecoder:
     def start_run(self):
         self.filter = StreamingBandpass(self.rate, self.band, self.channels)
         self.buffer = RingBuffer(self.channels, self.capacity)
+        if self.cleaner is not None:
+            self.cleaner.reset()
         self.cues = []
         self.trials = []
 
@@ -95,6 +100,8 @@ class LiveDecoder:
     def push_data(self, chunk, stamps, arrival):
         began = time.perf_counter()
         filtered = self.filter.process(chunk)
+        if self.cleaner is not None:
+            filtered = self.cleaner.process(filtered)
         self.buffer.write(filtered - filtered.mean(axis=0), stamps)
         cleaned = time.perf_counter()
         waiting = []

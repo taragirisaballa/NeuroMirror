@@ -221,6 +221,45 @@ On real data I also checked ASR against strong 300 µV blinks directly. Neither 
 
 So for this decoder the thing to handle live is bad channels, not artifacts: detecting a channel that goes flat or noisy mid-session and repairing or dropping it.
 
+### Catching and repairing bad channels live (step 7)
+
+`neuromirror/bad_channels.py` watches every channel and repairs the ones that break, as the data streams in.
+
+- **Repair** is spherical spline interpolation (Perrin et al. 1989): a broken channel is rebuilt from a smooth surface fit through the others. Matches MNE's implementation to 2e-11.
+- **Detection** asks whether each channel still agrees with what its neighbors predict, in 1 s windows every 0.25 s. Predicting every channel from all the others would mean 64 spline fits per window, but there's a closed-form shortcut for leave-one-out (the same identity used for kernel ridge regression), so it's one matrix. Checked against refitting.
+- **Deciding** uses CUSUM (Page 1954) on the Fisher-transformed correlation: each channel builds up evidence it's broken, and gets flagged only when the evidence crosses a limit, then needs sustained good evidence to be released. One odd window can't flip a channel.
+- Runs before CAR, so a noisy channel doesn't get averaged into every other channel. Doesn't look ahead, output doesn't depend on chunk size, and `LiveDecoder(cleaner=...)` runs it live with the same exact live-equals-offline test as step 5.
+
+What didn't work: PREP's amplitude test (Bigdely-Shamlo et al. 2015) flagged every blink as a broken channel when used on 1 s windows instead of a whole recording. Blinks are big but neighbors agree with them, so agreement is the better signal. A fixed yes/no rule per window flipped channels 4-14 times a minute on clean data, which is why it's CUSUM now. I tuned the CUSUM limits on 6 subjects (1, 2, 3, 10, 50, 77) and the detection numbers below leave them out.
+
+`experiments/bad_channel_repair.py`, all 106 subjects, gap vs clean without repair:
+
+| Condition | Gradient boosting | | CSP + LDA | |
+|---|---|---|---|---|
+| | no repair | repair | no repair | repair |
+| Clean | | -0.4% (-1.6 to +0.7) | | +0.6% (-0.8 to +2.0) |
+| C3 flat from start | -2.3% | -0.9% | -8.7% | -0.9% |
+| C3 flat at 60 s | -2.0% | -0.4% | -4.2% | -0.0% |
+| C4 noisy from start | -2.8% | -1.4% | -3.4% | -0.5% |
+| C4 noisy at 60 s | -3.0% | -2.4% | -1.6% | -0.9% |
+| Both from start | -5.3% | -2.6% | -9.0% | -0.9% |
+| Both at 60 s | -4.7% | -1.8% | -4.5% | -1.0% |
+
+Repair gets CSP back to within a point of clean in every case, and it costs nothing on clean data. Gradient boosting gets about half its loss back.
+
+Detection, on the 100 subjects not used for tuning:
+
+| | Caught | Median delay | 95th percentile | Max |
+|---|---|---|---|---|
+| C3 goes flat at 60 s | 300 / 300 | 2.5 s | 3.3 s | 10.8 s |
+| C4 goes noisy at 60 s | 292 / 300 | 3.3 s | 11.5 s | 58.3 s |
+
+Noisy channels are slower to catch when the channel was already loud: the added noise hurts agreement with neighbors less. On clean data it flags about 2 channels a minute, mostly T10, T9, Ft8, T8 and F8. Those are edge and eye-adjacent electrodes that often really are poor in this dataset (subject 5 has its whole lateral ring flagged), but Fc6 shows up too, which is a sensorimotor channel.
+
+Is the leftover loss from detection or from the repair itself? As a one-off check, I repaired the known-bad channel from the first sample with no detection at all. That gave C3 flat -0.9% (GB) / -1.0% (CSP) and C4 noisy -1.4% / +0.2%, the same as live detection. So detection isn't the bottleneck anymore. What's left is information the interpolation can't bring back, which hurts gradient boosting more because its features are per channel.
+
+One bug the benchmark caught: the first version capped flagged channels at 25%, and when a subject hit the cap it threw away the whole update, so a newly broken C4 could never be added and nothing could be released. Recoveries now always go through and new channels queue by evidence.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -285,13 +324,14 @@ neuromirror/
   decoding.py       decoders and evaluation
   online.py         live decoding: streaming filter, ring buffer, running stats
   asr.py            artifact subspace reconstruction (causal or with lookahead)
+  bad_channels.py   live bad-channel detection and spherical spline repair
 experiments/        runnable analyses
 tests/
 ```
 
 ## Roadmap
 
-- Phase 1: live bad-channel detection and repair, cue-locked blinks, dropouts, self-paced decoding
+- Phase 1: cue-locked blinks, dropouts, self-paced decoding, a decoder that copes better with a missing channel
 - A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
