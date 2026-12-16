@@ -125,6 +125,80 @@ class Blinks(_Overlay):
         return {**super().describe(), "per_minute": self.per_minute, "amplitude": self.amplitude}
 
 
+class _CueLocked(_Overlay):
+    @classmethod
+    def from_recording(cls, recording, **options):
+        cues = [(e.onset, e.label) for e in recording.events]
+        return super().from_recording(recording, cues=cues, **options)
+
+    def _probability(self, label):
+        if isinstance(self.probability, dict):
+            return self.probability.get(label, 0.0)
+        return self.probability
+
+
+class CueBlinks(_CueLocked):
+    kind = "cue_blinks"
+    stream = 6
+
+    def __init__(self, rate, channels, n_samples, cues, probability=0.8, latency=(0.3, 0.6),
+                 amplitude=150e-6, spread=0.045, labels=("T1", "T2"), seed=0):
+        super().__init__(rate, channels, n_samples, seed)
+        self.probability, self.amplitude = probability, amplitude
+        positions = electrode_positions(self.channels)
+        fp1, fp2 = electrode_positions(["Fp1", "Fp2"])
+        weights = np.exp(-_segment_distance(positions, fp1, fp2) / spread)
+        rows = np.flatnonzero(weights > 0.01)
+        for onset, label in cues:
+            if label not in labels:
+                continue
+            chance, delay = self._rng.uniform(), self._rng.uniform(*latency)
+            length = round(self._rng.uniform(0.3, 0.4) * rate)
+            peak = amplitude * self._rng.uniform(0.7, 1.3)
+            start = onset + delay
+            if chance >= self._probability(label) or round(start * rate) + length > n_samples:
+                continue
+            shape = np.sin(np.pi * np.arange(length) / length) ** 2
+            self._add_event(start, rows, peak * weights[rows, None] * shape, peak=peak, cue=label)
+
+    def describe(self):
+        return {**super().describe(), "probability": self.probability, "amplitude": self.amplitude}
+
+
+class Saccades(_CueLocked):
+    kind = "saccades"
+    stream = 7
+
+    def __init__(self, rate, channels, n_samples, cues, amplitude=50e-6,
+                 directions=(("T1", -1.0), ("T2", 1.0)), latency=(0.15, 0.3), hold=4.0,
+                 rise=0.04, spread=0.03, probability=1.0, seed=0):
+        super().__init__(rate, channels, n_samples, seed)
+        self.probability, self.amplitude = probability, amplitude
+        directions = dict(directions)
+        positions = electrode_positions(self.channels)
+        fp1, fp2 = electrode_positions(["Fp1", "Fp2"])
+        lateral = positions[:, 0] - (fp1[0] + fp2[0]) / 2
+        weights = lateral * np.exp(-_segment_distance(positions, fp1, fp2) / spread)
+        weights /= np.abs(weights).max()
+        rows = np.flatnonzero(np.abs(weights) > 0.01)
+        edge = round(rise * rate)
+        ramp = (1 - np.cos(np.pi * np.arange(1, edge + 1) / edge)) / 2
+        for onset, label in cues:
+            if label not in directions:
+                continue
+            chance, delay = self._rng.uniform(), self._rng.uniform(*latency)
+            start = onset + delay
+            steady = round((hold - delay) * rate)
+            if chance >= self._probability(label) or round(start * rate) + steady + 2 * edge > n_samples:
+                continue
+            shape = np.concatenate([ramp, np.ones(steady), ramp[::-1]])
+            peak = directions[label] * amplitude
+            self._add_event(start, rows, peak * weights[rows, None] * shape, peak=peak, cue=label)
+
+    def describe(self):
+        return {**super().describe(), "amplitude": self.amplitude}
+
+
 class Muscle(_Overlay):
     kind = "muscle"
     stream = 2

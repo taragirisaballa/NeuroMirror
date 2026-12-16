@@ -278,6 +278,30 @@ Paired against plain interpolation with the normal model (106 subjects):
 
 Neither beats plain interpolation. Losing any of 19 of the 21 channels costs gradient boosting 0.6 points or less; only C3 and C4, over the hand areas, cost more. So what's left really is information only those two electrodes carry, and the decoder can't get it back from the neighbors. The live pipeline keeps plain interpolation.
 
+### Can the decoder cheat with eye movements? (step 8)
+
+The step 6 blinks happened at random times, so they couldn't carry information about the class. Real eyes aren't like that: people blink right after a cue, and in this dataset the target appears on the left or right of the screen, so they also glance toward it. Step 3 already saw eye channels decode about as well as motor channels in the first second. A decoder that's quietly reading eyes looks fine offline and fails the moment the user holds their gaze still.
+
+Two new scenarios in `scenarios.py`, both placed relative to the recording's own cues:
+
+- `CueBlinks`: a blink 0.3-0.6 s after a cue, with a probability that can differ by class.
+- `Saccades`: a glance toward the target side (left for T1, right for T2) 0.15-0.3 s after the cue, held through the trial and back. The field is a horizontal dipole across the eyes that fades with distance, set so central sites get about 10% of what F7/F8 get, in line with measured eye-movement propagation (Croft & Barry 2000).
+
+`experiments/eye_confounds.py` puts the confound in the whole dataset, training and test, like a real recording would have it. Two numbers per decoder: how much accuracy goes up (did the confound help?) and how much it falls when the same model is then tested on clean data (has it come to depend on the confound?). It also adds gradient boosting on all 64 channels, and a 0-3 s window starting at the cue next to the usual 0.5-3.5 s.
+
+| Window | Condition | Decoder | Trained and tested with it | Then tested on clean |
+|---|---|---|---|---|
+| 0-3 s | Blinks mostly on T1 (80/20) | GB, all channels | -0.8% (-3.2 to +1.6) | **-6.6% (-8.3 to -5.0)** |
+| 0-3 s | Blinks mostly on T1 | GB, sensorimotor | +0.0% | -0.5% (-1.2 to +0.2) |
+| 0-3 s | Blinks mostly on T1 | CSP, sensorimotor | +0.0% | -0.0% |
+| 0.5-3.5 s | Blinks mostly on T1 | GB (both) | -0.1% | -0.6% (-1.1 to -0.1) |
+| either | Blinks on every cue, same for both classes | all | within a point | within 0.2 |
+| either | Saccades 25-100 µV | all | within 0.5 | within 0.1 |
+
+The first row is the one to remember. Its accuracy looks normal, 60.7% against 61.4% clean, so nothing seems wrong. But the model has swapped motor features for blink features, and on clean data it loses 6.6 points. Accuracy alone would never catch it; testing on the confound-free version does. Keeping the decoders to sensorimotor channels mostly prevents it, and starting the window at 0.5 s cuts it further, though a small dependence (-0.6%) is still there because some blinks run into the window.
+
+Saccades didn't matter at all, even at 100 µV inside the window. All the features are 4 Hz and up, and a filtered eye movement is almost entirely below that. A decoder using slow potentials (below 4 Hz) would be exposed; this one isn't.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -335,7 +359,7 @@ neuromirror/
   clock.py          replay schedule and precise waiting
   replay.py         streaming engine
   realtime.py       real-time thread scheduling
-  scenarios.py      reproducible stress scenarios (blinks, muscle, line noise, drift, bad channels)
+  scenarios.py      reproducible stress scenarios (blinks, muscle, line noise, drift, bad channels, cue-locked blinks and saccades)
   receiver.py       receiving and checking a stream
   motor_imagery.py  PhysioNet trial loading
   features.py       band-power features
@@ -349,7 +373,7 @@ tests/
 
 ## Roadmap
 
-- Phase 1: cue-locked blinks, dropouts, self-paced decoding, a decoder that copes better with a missing channel
+- Phase 1: dropouts, self-paced decoding
 - A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it

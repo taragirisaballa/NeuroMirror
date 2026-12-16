@@ -4,19 +4,24 @@ import pytest
 from neuromirror.scenarios import (
     BadChannels,
     Blinks,
+    CueBlinks,
     Drift,
     LineNoise,
     Muscle,
+    Saccades,
     keyed_noise,
 )
 
 RATE = 160.0
 CHANNELS = ["Fp1", "Fpz", "Fp2", "Fz", "C3", "Cz", "C4", "T7", "T8", "Oz"]
 N = 160 * 120
+CUES = [(2.0 + 8 * i, ("T1", "T2", "T0")[i % 3]) for i in range(14)]
 
 
 def build(kind, seed=0):
     options = {"names": ["C3"], "mode": "noisy", "onset": 10.0} if kind is BadChannels else {}
+    if kind in (CueBlinks, Saccades):
+        options = {"cues": CUES}
     return kind(RATE, CHANNELS, N, seed=seed, **options)
 
 
@@ -24,7 +29,7 @@ def clean():
     return np.random.default_rng(9).normal(0, 1e-5, (len(CHANNELS), N))
 
 
-@pytest.mark.parametrize("kind", [Blinks, Muscle, LineNoise, Drift, BadChannels])
+@pytest.mark.parametrize("kind", [Blinks, Muscle, LineNoise, Drift, BadChannels, CueBlinks, Saccades])
 @pytest.mark.parametrize("size", [1, 10, 97, 1000])
 def test_scenarios_do_not_depend_on_chunking(kind, size):
     scenario, data = build(kind), clean()
@@ -36,7 +41,7 @@ def test_scenarios_do_not_depend_on_chunking(kind, size):
     assert not np.array_equal(whole, data)
 
 
-@pytest.mark.parametrize("kind", [Blinks, Muscle, LineNoise, Drift, BadChannels])
+@pytest.mark.parametrize("kind", [Blinks, Muscle, LineNoise, Drift, BadChannels, CueBlinks, Saccades])
 def test_scenarios_are_reproducible_from_the_seed(kind):
     data = clean()
     np.testing.assert_array_equal(build(kind).transform(data, 0), build(kind).transform(data, 0))
@@ -98,3 +103,31 @@ def test_bad_channels_start_at_their_onset():
     np.testing.assert_array_equal(flat[rows, :1600], data[rows, :1600])
     with pytest.raises(ValueError):
         BadChannels(RATE, CHANNELS, N, ["Xx"])
+
+
+def test_cue_blinks_follow_their_cues():
+    scenario = CueBlinks(RATE, CHANNELS, N, cues=CUES, probability=1.0, latency=(0.3, 0.6))
+    onsets = [e["onset"] for e in scenario.events]
+    cued = [t for t, label in CUES if label in ("T1", "T2")]
+    assert len(onsets) == len(cued)
+    assert all(0.3 <= o - t <= 0.6 + 1 / RATE for o, t in zip(onsets, cued))
+    assert CueBlinks(RATE, CHANNELS, N, cues=CUES, probability=0.0).events == []
+
+
+def test_cue_blinks_can_depend_on_the_class():
+    scenario = CueBlinks(RATE, CHANNELS, N, cues=CUES, probability={"T1": 1.0, "T2": 0.0})
+    assert {e["cue"] for e in scenario.events} == {"T1"}
+
+
+def test_saccades_point_toward_the_target():
+    names = ["F7", "Fp1", "Fp2", "F8", "C3", "Cz", "C4", "Oz"]
+    scenario = Saccades(RATE, names, N, cues=CUES, amplitude=50e-6)
+    added = scenario.transform(np.zeros((len(names), N)), 0)
+    f7, f8, oz = names.index("F7"), names.index("F8"), names.index("Oz")
+    for event in scenario.events:
+        middle = round((event["onset"] + 1.0) * RATE)
+        heog = added[f8, middle] - added[f7, middle]
+        assert np.sign(heog) == (1 if event["cue"] == "T2" else -1)
+        assert abs(added[f8, middle]) <= 50e-6 + 1e-12
+        assert abs(added[oz, middle]) < 0.05 * abs(added[f8, middle])
+    assert len(scenario.events) == sum(label in ("T1", "T2") for _, label in CUES)
