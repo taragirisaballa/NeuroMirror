@@ -6,16 +6,18 @@ import mne
 import numpy as np
 
 from neuromirror.benchmark import CHEATS, _prepare, make_folds, run_benchmark
-from neuromirror.datasets import LowCostImagery, PhysionetBids, PhysionetImagery, SitStandImagery
-from neuromirror.decoders import BandPowerDecoder, RecenteredDecoder
+from neuromirror.datasets import LowCostImagery, MatrixSpeller, PhysionetBids, PhysionetImagery, SitStandImagery
+from neuromirror.decoders import BandPowerDecoder, ErpDecoder, RecenteredDecoder
 from neuromirror.report import render
 
 DATASETS = {"physionet": PhysionetImagery, "ds004362": PhysionetBids, "ds003810": LowCostImagery,
-            "ds005342": SitStandImagery}
+            "ds005342": SitStandImagery, "ds006593": MatrixSpeller}
 
 
 def decoders(task):
     setup = {"picks": task.picks, "rate": task.rate, "trial": task.trial}
+    if isinstance(task, MatrixSpeller):
+        return {"ERP": ErpDecoder(**setup)}
     return {"band power": BandPowerDecoder(**setup), "re-centered": RecenteredDecoder(**setup),
             "re-centered, repair": RecenteredDecoder(repair=True, **setup)}
 
