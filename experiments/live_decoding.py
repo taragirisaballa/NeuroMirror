@@ -60,10 +60,13 @@ def receive_run(decoder, path, speed):
     return names
 
 
-def stream_subject(subject, setup, channels, speed):
+def band_power_decoder(setup, channels, speed):
     model, prior = setup
-    decoder = LiveDecoder(model, *prior, channels, SENSORIMOTOR,
-                          lambda t: band_features(t, RATE, SENSORIMOTOR)[0], RATE)
+    return LiveDecoder(model, *prior, channels, SENSORIMOTOR,
+                       lambda t: band_features(t, RATE, SENSORIMOTOR)[0], RATE, speed=speed)
+
+
+def stream_subject(subject, decoder, channels, speed):
     results = multiprocessing.get_context("spawn").Queue()
     sender = multiprocessing.get_context("spawn").Process(target=send, args=(subject, speed, results))
     sender.start()
@@ -122,7 +125,8 @@ def main():
         began = time.monotonic()
         for subject in chosen:
             with threadpool_limits(1):
-                made, late = stream_subject(subject, setups[subject], channels, speed)
+                made, late = stream_subject(subject, band_power_decoder(setups[subject], channels, speed),
+                                            channels, speed)
             live[subject] = np.array([d["prediction"] for d in made])
             decisions += made
             lateness.append(late)

@@ -7,7 +7,10 @@ from neuromirror import open_recording
 from neuromirror.features import band_features
 from neuromirror.motor_imagery import bandpass, load_trials
 from neuromirror.features import running_standardize
-from neuromirror.online import LiveDecoder, RingBuffer, RunningStats, StreamingBandpass
+from neuromirror.online import (LiveDecoder, LiveRiemannDecoder, RingBuffer, RunningStats,
+                                StreamingBandpass)
+from neuromirror.riemann import RunningMean, covariances, tangent_vectors
+from neuromirror.self_paced import window_ends
 
 
 @pytest.mark.parametrize("size", [1, 7, 10, 33])
@@ -100,3 +103,35 @@ def test_live_decoder_matches_offline_pipeline_exactly(tmp_path):
     assert [d["label"] for d in decoder.decisions] == [("T1", "T2")[l] for l in labels]
     assert len(labels) == 5
     np.testing.assert_array_equal(np.array(spy.rows), running_standardize(features, *prior, warmup=2))
+
+
+@pytest.mark.parametrize("size", [1, 7, 50])
+def test_riemannian_decoder_matches_offline_exactly_across_runs(size):
+    rate, names, picks = 160.0, ["C3", "Cz", "C4", "Pz", "Fz"], ["C3", "Cz", "C4"]
+    rng = np.random.default_rng(4)
+    runs = [rng.normal(0, 1e-5, (5, 160 * 30)) for _ in range(2)]
+    cues = [[2.0, 9.25, 17.0], [1.0, 12.5, 25.0]]
+    spy = Spy()
+    decoder = LiveRiemannDecoder(spy, names, picks, rate)
+    running, expected = RunningMean(3), []
+    for data, onsets in zip(runs, cues):
+        filtered = bandpass(data, rate, (8.0, 30.0), "causal")
+        filtered = (filtered - filtered.mean(axis=0))[:3]
+        ends = window_ends(data.shape[1], 160, 40)
+        refs = []
+        for end in ends:
+            running.update(covariances(filtered[None, :, end - 160 : end])[0])
+            refs.append(running.value)
+        for onset in onsets:
+            start = round((onset + 0.5) * rate)
+            stop = start + 480
+            ref = refs[np.searchsorted(ends, stop, side="right") - 1]
+            expected.append(tangent_vectors(covariances(filtered[None, :, start:stop]), ref)[0])
+
+        stamps = 100 + np.arange(data.shape[1]) / rate
+        decoder.start_run()
+        decoder.push_events(["T1"] * len(onsets), [100 + o for o in onsets])
+        for i in range(0, data.shape[1], size):
+            decoder.push_data(data[:, i : i + size], stamps[i : i + size], 0.0)
+    assert len(decoder.decisions) == 6
+    np.testing.assert_array_equal(np.array(spy.rows), np.array(expected))

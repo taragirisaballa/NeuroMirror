@@ -347,7 +347,7 @@ Band power throws away how channels move together. A covariance matrix keeps it,
 
 The bigger idea is re-centering (Zanini et al. 2018). Most of what makes subjects look different is their own baseline covariance (head shape, impedances, how strong their rhythms are). Whitening each subject's matrices by that subject's own mean puts everyone at the identity, so a model trained on other people transfers better. It needs no labels, so it can run live: the reference is a running Riemannian mean of every 1 s window so far, updated by stepping along the geodesic toward each new window with weight 1/n (the recursive Karcher estimator, Ho et al. 2013). A trial uses the reference as it stands when the trial is decided, so nothing looks ahead.
 
-`experiments/decoder_comparison.py`, 104 subjects, leave-subjects-out (10 folds), everything causal-filtered, sensorimotor channels, logistic regression on the tangent vectors. The band-power baseline here reproduces the step 10 numbers exactly; its trial accuracy (59.1%) is a bit under step 4's 60.0% because the whole recording is causal-filtered here.
+`experiments/decoder_comparison.py`, all 106 subjects, leave-subjects-out (10 folds), everything causal-filtered, sensorimotor channels, logistic regression on the tangent vectors. The band-power baseline here reproduces the step 10 numbers exactly; its trial accuracy (59.1%) is a bit under step 4's 60.0% because the whole recording is causal-filtered here.
 
 | Decoder | Trials, left/right | 1 s windows, rest/left/right | Rest vs task (AUC) | 1 s windows, left/right |
 |---|---|---|---|---|
@@ -369,6 +369,32 @@ Self-paced, same scoring as step 10, CUSUM trigger:
 | Re-centered filter bank | 0.90 | 16.4% | 7.4% | 5.9% | 7.5% |
 
 This is the first decoder that actually does something without cues: about twice the random hit rate, and wrong-class commands now below random instead of equal to it, so when it fires it mostly picks the right hand. It's still far from usable (a quarter of task periods caught at almost two false alarms a minute), but the direction is clear. The filter bank finds more of the task periods; the single 8-30 Hz band is better at left vs right.
+
+### The new decoder on a live stream (step 12)
+
+`LiveRiemannDecoder` (`neuromirror/online.py`) runs the re-centered 8-30 Hz decoder on the stream. Every 0.25 s it takes the newest 1 s window, computes its covariance and steps the running mean toward it; the mean carries over from run to run, like the offline version. When a trial's last sample arrives it computes the trial covariance and maps it to the tangent space at the reference *as it was at that sample*, even if a big chunk has already brought newer windows. Gap filling, bad-channel repair and abstention come along for free: both live decoders now share one streaming core (`StreamDecoder`) and only differ in how they classify.
+
+A unit test checks the live tangent vectors bit for bit against an offline computation, over two runs and chunk sizes of 1, 7 and 50 samples, including a trial that ends exactly on a window boundary. Then the same real-LSL test as step 5 (`experiments/live_riemannian.py`):
+
+| Run | Subjects | Decisions | Different from offline |
+|---|---|---|---|
+| Real time (1x) | 1, 42, 104 | 133 | 0 |
+| 10x speed | all 106 | 4,768 | 0 |
+
+The offline reference reproduces step 11 (66.5%), and 1x and 10x agree. Latency at 1x, next to the band-power decoder from step 5's rerun:
+
+| Stage | Band power, median / p99 | Re-centered, median / p99 |
+|---|---|---|
+| Waiting for the chunk | 25.0 / 50.0 ms | 25.0 / 50.0 ms |
+| Transport | 1.5 / 3.4 ms | 1.3 / 3.4 ms |
+| Filter + reference (+ running mean for the new one) | 0.45 / 0.70 ms | 0.49 / 4.6 ms |
+| Features | 1.8 / 4.5 ms | 2.0 / 3.5 ms |
+| Model | 3.0 / 5.9 ms | 0.7 / 2.2 ms |
+| Total | 32.1 / 61.4 ms | 29.8 / 58.6 ms |
+
+So the better decoder costs nothing in speed: covariances cost about the same as band power, the linear model is faster than boosting, and both are tiny next to the chunk wait. The p99 of the "filter + reference" stage is the running mean update, which happens every 40 samples, so it lands in some chunks and not others.
+
+Building this turned up a bug from step 9: the live decoder got a `speed` setting so it can tell a gap from fast replay, but `live_decoding.py` never passed it, so its 10x run would have stopped with an "out of order" error. The tests set speed themselves, so they didn't notice. Fixed, the error now asks whether speed matches the replay, and step 5 was rerun: identical predictions at 1x and 10x, 0 mismatches.
 
 ## Getting started
 
@@ -444,7 +470,8 @@ tests/
 
 ## Roadmap
 
-- The re-centered Riemannian decoder running live, checked against offline like step 5
+- The stress tests (bad channels, eye confounds, dropouts) rerun on the re-centered decoder
+- Self-paced decoding live, with the re-centered decoder
 - A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it

@@ -1,9 +1,11 @@
 import time
+from collections import deque
 
 import numpy as np
 from scipy.signal import butter, sosfilt
 
 from .network import linear_fill
+from .riemann import RunningMean, covariances, tangent_vectors
 
 
 class StreamingBandpass:
@@ -64,10 +66,10 @@ class RingBuffer:
         return int(first + hits[0]) if hits.size else None
 
 
-class LiveDecoder:
-    def __init__(self, model, prior_mean, prior_std, channels, picks, featurize, rate,
-                 band=(1.0, 40.0), tmin=0.5, tmax=3.5, labels=("T1", "T2"), warmup=5,
-                 seconds=10.0, cleaner=None, speed=1.0, fill_gaps=True, max_missing=None):
+class StreamDecoder:
+    def __init__(self, model, channels, picks, rate, band=(1.0, 40.0), tmin=0.5, tmax=3.5,
+                 labels=("T1", "T2"), seconds=10.0, cleaner=None, speed=1.0, fill_gaps=True,
+                 max_missing=None):
         if getattr(cleaner, "delay", 0):
             raise ValueError("the live decoder needs a cleaner with no lookahead")
         self.model = model
@@ -75,18 +77,14 @@ class LiveDecoder:
         self.spacing = 1.0 / (rate * speed)
         self.fill_gaps = fill_gaps
         self.max_missing = max_missing
-        self.prior = (prior_mean, prior_std)
         self.channels = len(channels)
         self.picks = [channels.index(name) for name in picks]
-        self.featurize = featurize
         self.rate = rate
         self.band = band
         self.offset = round(tmin * rate)
         self.length = round((tmax - tmin) * rate)
         self.labels = set(labels)
-        self.warmup = warmup
         self.capacity = round(seconds * rate)
-        self.stats = RunningStats(len(prior_mean))
         self.decisions = []
 
     def start_run(self):
@@ -114,7 +112,8 @@ class LiveDecoder:
         if positions[-1] == len(stamps) or not self.fill_gaps:
             return chunk, stamps, np.zeros(len(stamps))
         if np.any(np.diff(positions) < 1) or positions[0] < 1:
-            raise ValueError("samples arrived out of order or duplicated")
+            raise ValueError("samples arrived out of order or duplicated, or closer together than "
+                             "the sample spacing (does speed match the replay?)")
         total = positions[-1] + 1
         missing = np.ones(total, dtype=bool)
         missing[0] = False
@@ -140,6 +139,7 @@ class LiveDecoder:
             filtered = self.cleaner.process(filtered)
         self.buffer.write(filtered - filtered.mean(axis=0), stamps)
         self.filled.write(flags[None], stamps)
+        self._after_write()
         cleaned = time.perf_counter()
         waiting = []
         for label, stamp in self.cues:
@@ -160,8 +160,10 @@ class LiveDecoder:
                                      (cleaned - began) / len(ready)))
         return made
 
+    def _after_write(self):
+        pass
+
     def _decide(self, label, start, chunk_due, arrival, clean_time):
-        t0 = time.perf_counter()
         data, stamps = self.buffer.read(start, start + self.length)
         missing = float(self.filled.read(start, start + self.length)[0].mean())
         if self.max_missing is not None and missing > self.max_missing:
@@ -169,7 +171,33 @@ class LiveDecoder:
                         "missing": missing, "last_sample_due": float(stamps[-1])}
             self.decisions.append(decision)
             return decision
-        row = self.featurize(data[self.picks][None])[0]
+        prediction, timings = self._classify(data[self.picks], start + self.length)
+        decision = {
+            "label": label,
+            "prediction": prediction,
+            "missing": missing,
+            "last_sample_due": float(stamps[-1]),
+            "chunk_due": chunk_due,
+            "arrival": arrival,
+            "clean_ms": clean_time * 1e3,
+            **timings,
+        }
+        self.decisions.append(decision)
+        return decision
+
+
+class LiveDecoder(StreamDecoder):
+    def __init__(self, model, prior_mean, prior_std, channels, picks, featurize, rate, warmup=5,
+                 **options):
+        super().__init__(model, channels, picks, rate, **options)
+        self.prior = (prior_mean, prior_std)
+        self.featurize = featurize
+        self.warmup = warmup
+        self.stats = RunningStats(len(prior_mean))
+
+    def _classify(self, data, stop):
+        t0 = time.perf_counter()
+        row = self.featurize(data[None])[0]
         t1 = time.perf_counter()
         if self.stats.count < self.warmup:
             mean, std = self.prior
@@ -180,17 +208,41 @@ class LiveDecoder:
         t2 = time.perf_counter()
         prediction = int(self.model.predict(scaled[None])[0])
         t3 = time.perf_counter()
-        decision = {
-            "label": label,
-            "prediction": prediction,
-            "missing": missing,
-            "last_sample_due": float(stamps[-1]),
-            "chunk_due": chunk_due,
-            "arrival": arrival,
-            "clean_ms": clean_time * 1e3,
-            "features_ms": (t1 - t0) * 1e3,
-            "scale_ms": (t2 - t1) * 1e3,
-            "model_ms": (t3 - t2) * 1e3,
-        }
-        self.decisions.append(decision)
-        return decision
+        return prediction, {"features_ms": (t1 - t0) * 1e3, "scale_ms": (t2 - t1) * 1e3,
+                            "model_ms": (t3 - t2) * 1e3}
+
+
+class LiveRiemannDecoder(StreamDecoder):
+    def __init__(self, model, channels, picks, rate, band=(8.0, 30.0), window=1.0, step=0.25,
+                 **options):
+        super().__init__(model, channels, picks, rate, band=band, **options)
+        self.window = round(window * rate)
+        self.step = round(step * rate)
+        self.running = RunningMean(len(picks))
+
+    def start_run(self):
+        super().start_run()
+        self.next_end = self.window
+        self.references = deque(maxlen=self.capacity // self.step + 1)
+
+    def _after_write(self):
+        while self.next_end <= self.buffer.count:
+            data = self.buffer.read(self.next_end - self.window, self.next_end)[0][self.picks]
+            self.running.update(covariances(data[None])[0])
+            self.references.append((self.next_end, self.running.value))
+            self.next_end += self.step
+
+    def reference(self, stop):
+        for end, value in reversed(self.references):
+            if end <= stop:
+                return value
+        raise LookupError(f"no reference window ends by sample {stop}")
+
+    def _classify(self, data, stop):
+        t0 = time.perf_counter()
+        vector = tangent_vectors(covariances(data[None]), self.reference(stop))
+        t1 = time.perf_counter()
+        prediction = int(self.model.predict(vector)[0])
+        t2 = time.perf_counter()
+        return prediction, {"features_ms": (t1 - t0) * 1e3, "scale_ms": 0.0,
+                            "model_ms": (t2 - t1) * 1e3}
