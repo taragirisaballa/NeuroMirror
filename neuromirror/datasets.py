@@ -121,6 +121,7 @@ class MatrixSpeller(BidsDataset):
     trial = (0.0, 0.8)
     balanced = True
     saccade_hold = 0.3
+    inquiry_gap = 1.0
 
 
 class PhysionetImagery:
