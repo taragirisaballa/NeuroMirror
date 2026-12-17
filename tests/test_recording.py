@@ -66,7 +66,7 @@ def test_sidecar_files_are_used(tmp_path):
     assert [c.type for c in recording.channels] == ["eeg", "eog"]
     assert recording.events[0].duration is None
     assert "1 events fall outside the recording" in recording.issues
-    assert any(issue.startswith("skipped an event") for issue in recording.issues)
+    assert any(issue.startswith("skipped 1 events with no onset or label") for issue in recording.issues)
 
 
 def test_broken_sidecar_is_reported(tmp_path):
@@ -98,3 +98,55 @@ def test_bad_sample_range_is_rejected(tmp_path):
     path, _ = make_recording(tmp_path)
     with pytest.raises(RecordingError, match="outside"):
         open_recording(path).read(100, 500)
+
+
+def write_edf(path, signals, rate, unit, names=("C3", "C4")):
+    n = len(names)
+    records = signals.shape[1] // rate
+    low, high = signals.min(), signals.max()
+    digital = np.round((signals - low) / (high - low) * 65535 - 32768).astype("<i2")
+
+    def field(values, width):
+        return "".join(str(v)[:width].ljust(width) for v in values)
+
+    header = (field(["0"], 8) + field(["X"], 80) + field(["X"], 80) + field(["01.01.21"], 8)
+              + field(["00.00.00"], 8) + field([256 * (n + 1)], 8) + field([""], 44) + field([records], 8)
+              + field([1], 8) + field([n], 4))
+    header += (field(names, 16) + field([""] * n, 80) + field([unit] * n, 8) + field([f"{low:.6g}"] * n, 8)
+               + field([f"{high:.6g}"] * n, 8) + field([-32768] * n, 8) + field([32767] * n, 8)
+               + field([""] * n, 80) + field([rate] * n, 8) + field([""] * n, 32))
+    body = b"".join(digital[:, r * rate:(r + 1) * rate].tobytes() for r in range(records))
+    path.write_bytes(header.encode("ascii") + body)
+
+
+def test_blank_header_units_are_taken_from_the_sidecar(tmp_path):
+    rng = np.random.default_rng(0)
+    signals = 20000 + rng.normal(0, 30, (2, 1000))
+    path = tmp_path / "sub_eeg.edf"
+    write_edf(path, signals, 100, "")
+    raw = open_recording(path)
+    assert any("implausible" in issue for issue in raw.issues)
+    (tmp_path / "sub_channels.tsv").write_text("name\ttype\tunits\nC3\tEEG\tMicrov\nC4\tEEG\tMicrov\n")
+    recording = open_recording(path)
+    np.testing.assert_allclose(recording.read(0, 1000), raw.read(0, 1000) * 1e-6)
+    assert any("no unit for 2 channels" in issue for issue in recording.issues)
+    assert any("non-standard unit 'Microv', read as 1e-06 V" in issue for issue in recording.issues)
+    assert not any("implausible" in issue for issue in recording.issues)
+
+
+def test_header_units_win_when_the_sidecar_disagrees(tmp_path):
+    signals = np.random.default_rng(1).normal(0, 30, (2, 1000))
+    path = tmp_path / "sub_eeg.edf"
+    write_edf(path, signals, 100, "uV")
+    (tmp_path / "sub_channels.tsv").write_text("name\ttype\tunits\nC3\tEEG\tmV\nC4\tEEG\tmV\n")
+    recording = open_recording(path)
+    np.testing.assert_allclose(recording.read(0, 1000).std(axis=1), signals.std(axis=1) * 1e-6, rtol=1e-3)
+    assert any("disagree on the unit of 2 channels" in issue for issue in recording.issues)
+
+
+def test_decimal_commas_in_events_are_read_and_reported(tmp_path):
+    path, _ = make_recording(tmp_path)
+    (tmp_path / "sub_events.tsv").write_text("onset\tduration\tvalue\n0,5\t1,25\t7\n1\t0\t8\n")
+    recording = open_recording(path)
+    assert [(e.onset, e.duration, e.label) for e in recording.events] == [(0.5, 1.25, "7"), (1.0, 0.0, "8")]
+    assert any("2 numbers with a decimal comma" in issue for issue in recording.issues)

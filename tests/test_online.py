@@ -58,6 +58,10 @@ def test_ring_buffer_wraps_and_refuses_overwritten_samples():
     np.testing.assert_array_equal(values, data[:, 40:60])
     np.testing.assert_array_equal(stamps, np.arange(40, 60) / 10)
     assert ring.find(5.0) == 50 and ring.find(1.0) is None
+    quarters = RingBuffer(1, 10)
+    quarters.write(np.zeros((1, 8)), np.arange(8) / 4)
+    assert quarters.find(1.1, 0.125) == 4 and quarters.find(1.125, 0.125) == 5
+    assert quarters.find(1.2, 0.125) == 5 and quarters.find(1.2, 0.01) is None
     with pytest.raises(IndexError):
         ring.read(30, 40)
     with pytest.raises(IndexError):

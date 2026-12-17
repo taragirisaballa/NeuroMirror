@@ -65,8 +65,13 @@ def corrupt(runs, name, task):
         built = []
         for kind, options in scenarios:
             if options.get("probability") == "biased":
-                first, second = list(task.classes)
-                options = {**options, "probability": {first: 0.8, second: 0.2}}
+                options = {**options, "probability": {label: 0.8 if value == 0 else 0.2
+                                                      for label, value in task.classes.items()}}
+            if kind is LineNoise:
+                options = {"frequency": getattr(task, "line_frequency", 60.0), **options}
+            if kind is Saccades:
+                options = {"directions": [(label, -1.0 if value == 0 else 1.0)
+                                          for label, value in task.classes.items()], **options}
             built.append(kind.from_recording(run, seed=run.seed, **options))
         out.append(run.transformed(built))
     return out
@@ -237,19 +242,31 @@ def latency_table(records):
             for s in STAGES}
 
 
+DISCOVERY, ATTEMPTS = 20.0, 4
+
+
 def _send(task, subject, speed, tag):
     from .replay import Replay
     mne.set_log_level("error")
     for i, recording in enumerate(task.recordings(subject)):
-        Replay(recording, speed=speed, name=f"{tag}-{i}").run()
+        Replay(recording, speed=speed, name=f"{tag}-{i}").run(wait_for_receiver=DISCOVERY * ATTEMPTS + 30.0)
+
+
+def _discover(name):
+    from .receiver import _open
+    for attempt in range(ATTEMPTS):
+        try:
+            return _open(name, DISCOVERY)
+        except TimeoutError:
+            if attempt == ATTEMPTS - 1:
+                raise
 
 
 def _receive(live, name, expected, rate, speed):
     from mne_lsl.lsl import local_clock
-    from .receiver import _open
-    data_inlet = _open(name, 30.0)
+    data_inlet = _discover(name)
     info = data_inlet.get_sinfo(timeout=30.0)
-    events_inlet = _open(info.desc.child_value("events_stream"), 30.0)
+    events_inlet = _discover(info.desc.child_value("events_stream"))
     live.start_run()
     deadline = time.monotonic() + 60.0 + expected / rate / speed
     while live.buffer.count < expected:
@@ -289,6 +306,10 @@ def run_benchmark(task, decoder, workers=None, lsl_subjects=CHECK_SUBJECTS, spee
     began = time.monotonic()
     tested = ["clean", *(conditions if conditions is not None else [*ARTIFACTS, *BAD_CHANNELS, *NETWORK])]
     cheats = list(CHEATS) if cheats is None else list(cheats)
+    channels = {c.name for c in task.runs(task.subjects()[0])[0].channels}
+    missing = [n for n in tested if any(name not in channels for kind, options in condition(n)[0]
+                                        if kind is BadChannels for name in options["names"])]
+    tested = [n for n in tested if n not in missing]
     trained_on = ["clean", *cheats]
     with ProcessPoolExecutor(workers) as pool:
         done = list(pool.map(_prepare, [(task, decoder, s, trained_on) for s in task.subjects()]))
@@ -323,7 +344,7 @@ def run_benchmark(task, decoder, workers=None, lsl_subjects=CHECK_SUBJECTS, spee
     offline = {s: decoder.offline(fitted[s, "clean"], prepared[s]["clean"]) for s in ids}
     clean = {s: trial_accuracy(live[s]["clean"]) for s in ids}
     report = {"dataset": task.name, "decoder": decoder.name, "chance": 1 / len(task.classes),
-              "subjects": len(ids), "skipped": skipped,
+              "subjects": len(ids), "folds": len(folds), "skipped": skipped, "not run (channels missing)": missing,
               "trials": sum(len(offline[s]["trials"]) for s in ids)}
     report["offline accuracy"] = {s: trial_accuracy(offline[s]) for s in ids}
     report["clean"] = summarize(clean)
@@ -348,7 +369,7 @@ def run_benchmark(task, decoder, workers=None, lsl_subjects=CHECK_SUBJECTS, spee
         report["cheating"][name] = {"same": summarize(same), "on clean": summarize(transfer),
                                     "dependence": paired(transfer, clean)}
 
-    if decoder.self_paced:
+    if decoder.self_paced and task.states is not None:
         runs = {s: window_runs(live[s]["clean"], meta[s], task.rate) for s in ids}
         offline_runs = {s: window_runs(offline[s], meta[s], task.rate) for s in ids}
         report["self-paced"] = self_paced(runs, folds, task.states)

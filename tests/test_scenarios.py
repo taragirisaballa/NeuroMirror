@@ -82,6 +82,16 @@ def test_muscle_is_temporal_and_in_band():
     assert spectrum[(freqs >= 20) & (freqs <= 60)].sum() > 0.95 * spectrum.sum()
 
 
+def test_muscle_uses_old_names_or_the_most_lateral_channels():
+    old = Muscle(RATE, ["F3", "T3", "C3", "Cz", "C4", "T4", "P3"], N)
+    assert old.sites == ["T3", "T4"]
+    names = ["F3", "Fz", "F4", "FC5", "FC1", "FC2", "FC6", "C3", "Cz", "C4", "CP5", "CP1", "CP2", "CP6"]
+    lateral = Muscle(RATE, names, N)
+    assert sorted(lateral.sites) == ["CP5", "CP6", "FC5", "FC6"]
+    added = lateral.transform(np.zeros((len(names), N)), 0)
+    assert np.all(added[names.index("Cz")] == 0) and added[names.index("FC5")].std() > 0
+
+
 def test_line_noise_sits_at_its_frequency():
     added = build(LineNoise).transform(np.zeros((len(CHANNELS), N)), 0)
     freqs = np.fft.rfftfreq(N, 1 / RATE)

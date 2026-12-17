@@ -5,14 +5,21 @@ from pathlib import Path
 import mne
 import numpy as np
 
-from neuromirror.benchmark import CHEATS, make_folds, run_benchmark
-from neuromirror.datasets import PhysionetImagery
+from neuromirror.benchmark import CHEATS, _prepare, make_folds, run_benchmark
+from neuromirror.datasets import LowCostImagery, PhysionetBids, PhysionetImagery, SitStandImagery
 from neuromirror.decoders import BandPowerDecoder, RecenteredDecoder
-from neuromirror.benchmark import _prepare
 from neuromirror.report import render
 
-DECODERS = {"band power": BandPowerDecoder(), "re-centered": RecenteredDecoder(),
-            "re-centered, repair": RecenteredDecoder(repair=True)}
+DATASETS = {"physionet": PhysionetImagery, "ds004362": PhysionetBids, "ds003810": LowCostImagery,
+            "ds005342": SitStandImagery}
+
+
+def decoders(task):
+    setup = {"picks": task.picks, "rate": task.rate, "trial": task.trial}
+    return {"band power": BandPowerDecoder(**setup), "re-centered": RecenteredDecoder(**setup),
+            "re-centered, repair": RecenteredDecoder(repair=True, **setup)}
+
+
 STEP_13_NETWORK = {f"loss {n}": f"{n}, fill" for n in
                    ("1%, 50 ms bursts", "5%, 50 ms bursts", "10%, 50 ms bursts", "1%, 500 ms bursts",
                     "5%, 500 ms bursts")}
@@ -55,7 +62,7 @@ def reproduction(results, task):
         [[r, round(t * task.rate), c] for r, t, c in mine["commands"][s]] == step_14["10x"]["live commands"][str(s)]
         for s in mine["commands"])
 
-    decoder = DECODERS["band power"]
+    decoder = decoders(task)["band power"]
     prepared = dict((s, p["clean"]) for s, m, p in map(_prepare, [(task, decoder, s, ["clean"])
                                                                   for s in task.subjects()]) if m is not None)
     ids = sorted(prepared)
@@ -70,33 +77,60 @@ def reproduction(results, task):
     return checks
 
 
-def main():
+def main(name="physionet"):
     mne.set_log_level("error")
-    task = PhysionetImagery()
+    task = DATASETS[name]()
+    lsl = {} if name == "physionet" else {"lsl_subjects": task.subjects()[:1]}
+    suffix = "" if name == "physionet" else f"_{name}"
     results = {}
-    for label, decoder in DECODERS.items():
+    for label, decoder in decoders(task).items():
         print(f"\n{label}", flush=True)
-        results[label] = run_benchmark(task, decoder, speeds=(1.0, 10.0),
+        results[label] = run_benchmark(task, decoder, speeds=(1.0, 10.0), **lsl,
                                        log=lambda m: print(f"  {m}", flush=True))
         r = results[label]
         print(f"  clean {r['clean']['mean']:.1%}, {r['minutes']:.1f} min")
-        for name, check in r["checks"].items():
-            print(f"  {name}: {check}", flush=True)
-    output = Path("results/live_benchmark.json")
+        for check, outcome in r["checks"].items():
+            print(f"  {check}: {outcome}", flush=True)
+    output = Path(f"results/live_benchmark{suffix}.json")
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(results, indent=1, default=int))
+    write_report(results, suffix)
+    if name == "ds004362":
+        results["matches the EDF run"] = same_as_edf(results)
+        print("\nmatches the EDF run")
+        for check, ok in results["matches the EDF run"].items():
+            print(f"  {check}: {ok}")
+        output.write_text(json.dumps(results, indent=1, default=int))
+    if name != "physionet":
+        return
     results["reproduces earlier steps"] = reproduction(results, task)
     print("\nreproduces earlier steps")
-    for name, ok in results["reproduces earlier steps"].items():
-        print(f"  {name}: {ok}")
+    for check, ok in results["reproduces earlier steps"].items():
+        print(f"  {check}: {ok}")
     output.write_text(json.dumps(results, indent=1, default=int))
-    write_report(results)
 
 
-def write_report(results):
-    pages = [render(results[label]) for label in DECODERS]
-    Path("results/live_readiness.md").write_text("\n\n".join(pages))
+def same_as_edf(results):
+    edf = old("live_benchmark")
+    checks = {}
+    for label, report in results.items():
+        if label not in edf:
+            continue
+        mine, theirs = report["offline accuracy"], edf[label]["offline accuracy"]
+        checks[f"{label}: offline accuracy, every subject"] = all(mine[s] == theirs[str(s)] for s in mine) \
+            and len(mine) == len(theirs)
+        checks[f"{label}: clean"] = same(report["clean"], edf[label]["clean"])
+        for name, entry in report["conditions"].items():
+            checks[f"{label}: {name}"] = same(entry["accuracy"], edf[label]["conditions"][name]["accuracy"])
+        for name, entry in report["cheating"].items():
+            checks[f"{label}: {name}"] = same(entry["dependence"], edf[label]["cheating"][name]["dependence"])
+    return checks
+
+
+def write_report(results, suffix=""):
+    pages = [render(report) for label, report in results.items() if label != "reproduces earlier steps"]
+    Path(f"results/live_readiness{suffix}.md").write_text("\n\n".join(pages))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(*sys.argv[1:]))

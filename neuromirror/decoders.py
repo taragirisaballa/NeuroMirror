@@ -7,7 +7,7 @@ from .bad_channels import BadChannelRepair
 from .decoding import gradient_boosting
 from .features import band_features, running_standardize
 from .motor_imagery import bandpass
-from .online import LiveDecoder, LiveRiemannDecoder
+from .online import TIE, LiveDecoder, LiveRiemannDecoder
 from .riemann import RunningMean, covariances, tangent_vectors
 from .self_paced import window_ends, window_labels
 
@@ -18,10 +18,14 @@ def linear():
     return make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))
 
 
+def cue_sample(onset, rate):
+    return int(np.floor(onset * rate + 0.5 + TIE))
+
+
 def cue_samples(run, classes, rate, stop):
     cues = []
     for event in run.events:
-        onset = round(event.onset * rate)
+        onset = cue_sample(event.onset, rate)
         if event.label in classes and onset + stop <= run.n_samples:
             cues.append((onset, classes[event.label]))
     return cues
@@ -33,7 +37,8 @@ class Decoder:
 
     def __init__(self, picks=SENSORIMOTOR, rate=160.0, trial=(0.5, 3.5)):
         self.picks, self.rate, self.trial = list(picks), rate, trial
-        self.start, self.stop = round(trial[0] * rate), round(trial[1] * rate)
+        self.start = round(trial[0] * rate)
+        self.stop = self.start + round((trial[1] - trial[0]) * rate)
 
     def cleaner(self, channels):
         return None
@@ -110,8 +115,9 @@ class RecenteredDecoder(Decoder):
                 running.update(c)
                 references.append(running.value)
             out["windows"].append(np.stack([tangent_vectors(c, r) for c, r in zip(window_covs, references)]))
-            out["window_labels"].append(window_labels(ends, self.window, self.rate, run.events,
-                                                      states=task.states))
+            if task.states is not None:
+                out["window_labels"].append(window_labels(ends, self.window, self.rate, run.events,
+                                                          states=task.states))
             out["window_ends"].append(ends)
             for cue, label in cue_samples(run, task.classes, self.rate, self.stop):
                 k = np.searchsorted(ends, cue + self.stop, side="right") - 1
@@ -124,6 +130,8 @@ class RecenteredDecoder(Decoder):
     def fit(self, prepared):
         trials = linear().fit(np.vstack([p["trials"] for p in prepared]),
                               np.concatenate([p["labels"] for p in prepared]))
+        if not prepared[0]["window_labels"]:
+            return trials, None
         X = np.vstack([w for p in prepared for w in p["windows"]])
         y = np.concatenate([w for p in prepared for w in p["window_labels"]])
         return trials, linear().fit(X[y >= 0], y[y >= 0])
@@ -133,6 +141,8 @@ class RecenteredDecoder(Decoder):
         predictions = trials.predict(prepared["trials"])
         out = []
         for run, (rows, ends) in enumerate(zip(prepared["windows"], prepared["window_ends"])):
+            if windows is None:
+                break
             out += [(run, int(e), p) for e, p in zip(ends, windows.predict_proba(rows))]
         return {"trials": [(int(y), int(p)) for y, p in zip(prepared["labels"], predictions)],
                 "windows": out}

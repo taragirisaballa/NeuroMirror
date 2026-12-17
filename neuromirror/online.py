@@ -7,6 +7,8 @@ from scipy.signal import butter, sosfilt
 from .network import linear_fill
 from .riemann import RunningMean, covariances, tangent_vectors
 
+TIE = 1e-6
+
 
 class StreamingBandpass:
     def __init__(self, rate, band, channels, order=4):
@@ -59,11 +61,14 @@ class RingBuffer:
         index = np.arange(start, stop) % self.capacity
         return self.data[:, index], self.stamps[index]
 
-    def find(self, stamp):
+    def find(self, stamp, tolerance=1e-9):
         first = max(0, self.count - self.capacity)
         _, stamps = self.read(first, self.count)
-        hits = np.flatnonzero(np.isclose(stamps, stamp, rtol=0, atol=1e-9))
-        return int(first + hits[0]) if hits.size else None
+        distance = np.abs(stamps - stamp)
+        hits = np.flatnonzero(distance <= tolerance)
+        if not hits.size:
+            return None
+        return int(first + hits[np.lexsort((-hits, distance[hits]))[0]])
 
 
 class StreamDecoder:
@@ -142,15 +147,17 @@ class StreamDecoder:
         self._after_write(float(stamps[-1]), arrival)
         cleaned = time.perf_counter()
         waiting = []
+        half = self.spacing / 2
         for label, stamp in self.cues:
-            onset = self.buffer.find(stamp) if stamp <= stamps[-1] else None
+            if stamp + half > stamps[-1]:
+                waiting.append((label, stamp))
+                continue
+            onset = self._place(stamp)
             if onset is not None:
                 self.trials.append((label, onset + self.offset))
-            elif stamp <= stamps[-1]:
+            else:
                 self.decisions.append({"label": label, "prediction": None, "reason": "no data",
                                        "missing": 1.0})
-            else:
-                waiting.append((label, stamp))
         self.cues = waiting
         ready = [t for t in self.trials if t[1] + self.length <= self.buffer.count]
         self.trials = [t for t in self.trials if t[1] + self.length > self.buffer.count]
@@ -159,6 +166,17 @@ class StreamDecoder:
             made.append(self._decide(label, start, float(stamps[-1]), arrival,
                                      (cleaned - began) / len(ready)))
         return made
+
+    def _place(self, stamp):
+        nearest = self.buffer.find(stamp, self.spacing)
+        if nearest is None:
+            return None
+        known = self.buffer.read(nearest, nearest + 1)[1][0]
+        sample = nearest + int(np.floor((stamp - known) / self.spacing + 0.5 + TIE))
+        if not max(0, self.buffer.count - self.capacity) <= sample < self.buffer.count:
+            return None
+        found = self.buffer.read(sample, sample + 1)[1][0]
+        return sample if abs(found - stamp) <= self.spacing * (0.5 + TIE) else None
 
     def _after_write(self, chunk_due, arrival):
         pass

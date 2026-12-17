@@ -43,7 +43,8 @@ def assess(report, budget_ms=BUDGET_MS):
                      f"(random {entry['random_hit_rate']:.1%}), wrong {entry['wrong_rate']:.1%} "
                      f"(random {entry['random_wrong_rate']:.1%})"))
     else:
-        rows.append(("Self-paced commands beat random", "not supported", "decoder has no window output"))
+        rows.append(("Self-paced commands beat random", "not scored",
+                     "needs a decoder with window output and a dataset with rest/task periods"))
     return rows
 
 
@@ -54,7 +55,8 @@ def gap_text(gap):
 def render(report, budget_ms=BUDGET_MS):
     lines = [f"# Live-readiness report: {report['decoder']}", "",
              f"Dataset: {report['dataset']}. {report['subjects']} subjects, {report['trials']:,} trials, "
-             f"leave-subjects-out (10 folds). Skipped: {report['skipped'] or 'none'}.", "",
+             f"leave-subjects-out ({report.get('folds', 10)} folds). Subjects skipped: {report['skipped'] or 'none'}. Conditions not run "
+             f"(channels missing): {report.get('not run (channels missing)') or 'none'}.", "",
              "| Check | Result | Details |", "|---|---|---|"]
     lines += [f"| {a} | **{b}** | {c} |" for a, b, c in assess(report, budget_ms)]
     lines += ["", "## Live vs offline", "", "| Check | Subjects | Different | Largest probability difference |",

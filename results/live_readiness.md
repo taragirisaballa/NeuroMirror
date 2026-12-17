@@ -1,15 +1,15 @@
 # Live-readiness report: band power + boosting
 
-Dataset: PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12). 106 subjects, 4,768 trials, leave-subjects-out (10 folds). Skipped: [88, 92, 100].
+Dataset: PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12). 106 subjects, 4,768 trials, leave-subjects-out (10 folds). Subjects skipped: [88, 92, 100]. Conditions not run (channels missing): none.
 
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 70.1 ms at 1x (budget 100 ms) |
+| Keeps up in real time | **pass** | p99 total latency 61.2 ms at 1x (budget 100 ms) |
 | Better than chance | **pass** | 59.1% (CI 57.0% to 61.2%) |
 | Holds up under stress | **flag** | C3 flat from start: small loss, C3 flat at 60 s: small loss, C4 noisy from start: small loss, C4 noisy at 60 s: small loss, C3 flat + C4 noisy from start: small loss, C3 flat + C4 noisy at 60 s: small loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
-| Self-paced commands beat random | **not supported** | decoder has no window output |
+| Self-paced commands beat random | **not scored** | needs a decoder with window output and a dataset with rest/task periods |
 
 ## Live vs offline
 
@@ -68,24 +68,24 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 25.00 / 50.00 ms |
-| transport | 1.35 / 3.84 ms |
-| filter, cleaning, running mean | 0.45 / 0.87 ms |
-| features | 1.94 / 11.84 ms |
-| scaling | 0.04 / 0.34 ms |
-| model | 3.20 / 13.47 ms |
-| total | 32.16 / 70.06 ms |
+| transport | 1.39 / 4.70 ms |
+| filter, cleaning, running mean | 0.44 / 0.90 ms |
+| features | 1.83 / 4.51 ms |
+| scaling | 0.04 / 0.20 ms |
+| model | 2.94 / 6.70 ms |
+| total | 33.19 / 61.20 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 2.50 / 5.00 ms |
-| transport | 1.04 / 2.25 ms |
-| filter, cleaning, running mean | 0.28 / 0.58 ms |
-| features | 1.49 / 2.60 ms |
-| scaling | 0.03 / 0.08 ms |
-| model | 2.52 / 6.47 ms |
-| total | 7.65 / 15.27 ms |
+| transport | 1.30 / 2.49 ms |
+| filter, cleaning, running mean | 0.21 / 0.40 ms |
+| features | 1.55 / 2.63 ms |
+| scaling | 0.03 / 0.09 ms |
+| model | 2.75 / 4.28 ms |
+| total | 8.43 / 12.36 ms |
 
 ## Rules
 
@@ -97,12 +97,12 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 
 # Live-readiness report: re-centered tangent space
 
-Dataset: PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12). 106 subjects, 4,768 trials, leave-subjects-out (10 folds). Skipped: [88, 92, 100].
+Dataset: PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12). 106 subjects, 4,768 trials, leave-subjects-out (10 folds). Subjects skipped: [88, 92, 100]. Conditions not run (channels missing): none.
 
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 63.8 ms at 1x (budget 100 ms) |
+| Keeps up in real time | **pass** | p99 total latency 61.5 ms at 1x (budget 100 ms) |
 | Better than chance | **pass** | 66.5% (CI 63.6% to 69.5%) |
 | Holds up under stress | **flag** | C3 flat from start: small loss, C3 flat at 60 s: large loss, C4 noisy from start: small loss, C4 noisy at 60 s: large loss, C3 flat + C4 noisy from start: large loss, C3 flat + C4 noisy at 60 s: large loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
@@ -116,8 +116,8 @@ Dataset: PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12). 106 subje
 | chunks of 1 == chunks of 10 | 3 | 0 | 6.3e-14 |
 | uneven chunks == chunks of 10 | 3 | 0 | 7.8e-14 |
 | live commands == offline commands | 106 | 0 | 4,236 commands |
-| real LSL at 1x == in-process | 3 | 0 | 0.0e+00 |
-| real LSL at 10x == in-process | 3 | 0 | 0.0e+00 |
+| real LSL at 1x == in-process | 3 | 0 | 3.4e-14 |
+| real LSL at 10x == in-process | 3 | 0 | 4.8e-14 |
 
 ## Accuracy under stress
 
@@ -176,24 +176,24 @@ CUSUM trigger, threshold picked on other subjects for each target false-alarm ra
 | Stage | decisions, median / p99 | windows, median / p99 |
 |---|---|---|
 | waiting for the chunk | 25.00 / 50.00 ms | 0.00 / 0.00 ms |
-| transport | 1.77 / 3.58 ms | 1.79 / 3.54 ms |
-| filter, cleaning, running mean | 0.69 / 7.59 ms | 0.00 / 0.00 ms |
-| features | 2.81 / 4.36 ms | 3.97 / 5.44 ms |
+| transport | 1.74 / 3.98 ms | 1.69 / 3.82 ms |
+| filter, cleaning, running mean | 0.69 / 6.50 ms | 0.00 / 0.00 ms |
+| features | 2.36 / 4.94 ms | 3.81 / 5.86 ms |
 | scaling | 0.00 / 0.00 ms | 0.00 / 0.00 ms |
-| model | 0.86 / 1.50 ms | 0.94 / 1.52 ms |
-| total | 31.96 / 63.75 ms | 6.73 / 9.68 ms |
+| model | 0.74 / 1.52 ms | 0.94 / 1.61 ms |
+| total | 30.78 / 61.53 ms | 6.61 / 10.16 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 | windows, median / p99 |
 |---|---|---|
 | waiting for the chunk | 2.50 / 5.00 ms | 0.00 / 0.00 ms |
-| transport | 0.95 / 1.75 ms | 0.95 / 1.88 ms |
-| filter, cleaning, running mean | 0.18 / 3.12 ms | 0.00 / 0.00 ms |
-| features | 1.17 / 2.92 ms | 1.77 / 2.67 ms |
+| transport | 1.18 / 2.90 ms | 1.06 / 3.59 ms |
+| filter, cleaning, running mean | 0.34 / 4.32 ms | 0.00 / 0.00 ms |
+| features | 1.18 / 3.07 ms | 1.94 / 4.82 ms |
 | scaling | 0.00 / 0.00 ms | 0.00 / 0.00 ms |
-| model | 0.42 / 0.67 ms | 0.45 / 0.75 ms |
-| total | 5.70 / 10.93 ms | 3.18 / 4.97 ms |
+| model | 0.42 / 2.10 ms | 0.49 / 1.24 ms |
+| total | 5.87 / 13.52 ms | 3.43 / 13.48 ms |
 
 ## Rules
 
@@ -205,12 +205,12 @@ CUSUM trigger, threshold picked on other subjects for each target false-alarm ra
 
 # Live-readiness report: re-centered tangent space, bad-channel repair
 
-Dataset: PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12). 106 subjects, 4,768 trials, leave-subjects-out (10 folds). Skipped: [88, 92, 100].
+Dataset: PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12). 106 subjects, 4,768 trials, leave-subjects-out (10 folds). Subjects skipped: [88, 92, 100]. Conditions not run (channels missing): none.
 
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 64.8 ms at 1x (budget 100 ms) |
+| Keeps up in real time | **pass** | p99 total latency 64.7 ms at 1x (budget 100 ms) |
 | Better than chance | **pass** | 66.3% (CI 63.3% to 69.3%) |
 | Holds up under stress | **flag** | C3 flat at 60 s: small loss, C4 noisy at 60 s: small loss, C3 flat + C4 noisy from start: small loss, C3 flat + C4 noisy at 60 s: small loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
@@ -224,8 +224,8 @@ Dataset: PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12). 106 subje
 | chunks of 1 == chunks of 10 | 3 | 0 | 1.3e-13 |
 | uneven chunks == chunks of 10 | 3 | 0 | 1.1e-13 |
 | live commands == offline commands | 106 | 0 | 4,096 commands |
-| real LSL at 1x == in-process | 3 | 0 | 3.1e-14 |
-| real LSL at 10x == in-process | 3 | 0 | 0.0e+00 |
+| real LSL at 1x == in-process | 3 | 0 | 2.7e-14 |
+| real LSL at 10x == in-process | 3 | 0 | 8.3e-14 |
 
 ## Accuracy under stress
 
@@ -284,24 +284,24 @@ CUSUM trigger, threshold picked on other subjects for each target false-alarm ra
 | Stage | decisions, median / p99 | windows, median / p99 |
 |---|---|---|
 | waiting for the chunk | 25.00 / 50.00 ms | 0.00 / 0.00 ms |
-| transport | 1.65 / 3.54 ms | 1.66 / 3.89 ms |
-| filter, cleaning, running mean | 0.82 / 8.52 ms | 0.00 / 0.00 ms |
-| features | 2.54 / 4.34 ms | 3.21 / 5.56 ms |
+| transport | 1.51 / 4.39 ms | 1.52 / 4.59 ms |
+| filter, cleaning, running mean | 0.77 / 9.57 ms | 0.00 / 0.00 ms |
+| features | 2.25 / 4.26 ms | 2.93 / 5.40 ms |
 | scaling | 0.00 / 0.00 ms | 0.00 / 0.00 ms |
-| model | 0.83 / 1.52 ms | 0.85 / 1.79 ms |
-| total | 31.03 / 64.80 ms | 5.80 / 9.96 ms |
+| model | 0.79 / 1.53 ms | 0.75 / 1.63 ms |
+| total | 31.24 / 64.73 ms | 5.41 / 11.80 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 | windows, median / p99 |
 |---|---|---|
 | waiting for the chunk | 2.50 / 5.00 ms | 0.00 / 0.00 ms |
-| transport | 0.95 / 1.53 ms | 0.84 / 1.67 ms |
-| filter, cleaning, running mean | 0.15 / 4.51 ms | 0.00 / 0.00 ms |
-| features | 0.99 / 1.87 ms | 1.19 / 2.51 ms |
+| transport | 0.98 / 3.26 ms | 0.95 / 2.10 ms |
+| filter, cleaning, running mean | 0.22 / 4.24 ms | 0.00 / 0.00 ms |
+| features | 1.02 / 2.21 ms | 1.33 / 2.79 ms |
 | scaling | 0.00 / 0.00 ms | 0.00 / 0.00 ms |
-| model | 0.38 / 0.71 ms | 0.35 / 0.72 ms |
-| total | 5.41 / 11.42 ms | 2.49 / 4.74 ms |
+| model | 0.39 / 0.61 ms | 0.38 / 0.87 ms |
+| total | 5.55 / 12.29 ms | 2.78 / 5.75 ms |
 
 ## Rules
 

@@ -18,8 +18,11 @@ class Synthetic:
     classes = {"T1": 0, "T2": 1}
     states = {"T0": 0, "T1": 1, "T2": 2}
 
-    def __init__(self, subjects=4, runs=2, seconds=60):
-        self.count, self.n_runs, self.seconds = subjects, runs, seconds
+    def __init__(self, subjects=4, runs=2, seconds=60, jitter=0.0, states=True, rate=RATE, ties=False):
+        self.count, self.n_runs, self.seconds, self.jitter = subjects, runs, seconds, jitter
+        self.rate, self.ties = rate, ties
+        if not states:
+            self.states = None
 
     def subjects(self):
         return list(range(1, self.count + 1))
@@ -28,11 +31,14 @@ class Synthetic:
         out = []
         for r in range(self.n_runs):
             rng = np.random.default_rng([subject, r])
-            n = round(self.seconds * RATE)
+            n = round(self.seconds * self.rate)
             data = rng.normal(0, 10e-6, (len(NAMES), n))
-            t = np.arange(n) / RATE
+            t = np.arange(n) / self.rate
             events = []
-            for k, onset in enumerate(np.arange(0.0, self.seconds - 4.2, 4.2)):
+            for k, onset in enumerate(np.arange(0.0, self.seconds - 4.2, 4.2) + self.jitter):
+                onset += 0.0013 * (k % 5) * bool(self.jitter)
+                if self.ties:
+                    onset = round(onset * self.rate) / self.rate + 0.5 / self.rate
                 label = "T0" if k % 2 == 0 else ("T1", "T2")[(k // 2) % 2]
                 events.append(Event(float(onset), 4.1, label))
                 if label != "T0":
@@ -40,7 +46,7 @@ class Synthetic:
                     span = (t >= onset) & (t < onset + 4.1)
                     data[side, span] += 15e-6 * np.sin(2 * np.pi * 11 * t[span])
             channels = [Channel(c, c, "eeg", "V") for c in NAMES]
-            out.append(Run(subject, r, subject * 100 + r, RATE, channels, events, data))
+            out.append(Run(subject, r, subject * 100 + r, self.rate, channels, events, data))
         return out
 
 
@@ -130,3 +136,74 @@ def test_benchmark_runs_end_to_end_on_a_small_dataset():
     assert report["offline accuracy"] == {s: v for s, v in report["offline accuracy"].items()}
     assert assess(report)[0][1] == "pass"
     assert render(report).startswith("# Live-readiness report")
+
+
+@pytest.mark.parametrize("decoder", [BandPowerDecoder(), RecenteredDecoder()])
+def test_cues_between_samples_land_on_the_nearest_sample_live_and_offline(decoder):
+    task = Synthetic(jitter=0.0021)
+    onsets = [e.onset * RATE for e in task.runs(1)[0].events]
+    assert any(o % 1 > 0.5 for o in onsets) and any(0 < o % 1 < 0.5 for o in onsets)
+    fitted = decoder.fit([decoder.prepare(task.runs(s), task) for s in (2, 3, 4)])
+    runs = task.runs(1)
+    offline = decoder.offline(fitted, decoder.prepare(runs, task))
+    for chunks in (10, [1, 7, 50, 3]):
+        live = decoder.live_outputs(stream_runs(decoder.stream(fitted, NAMES, task), runs, chunks), task.classes)
+        assert all(p is not None for _, p in live["trials"])
+        assert compare({1: (live, offline)})["different"] == []
+
+
+def test_datasets_without_rest_periods_skip_self_paced():
+    task = Synthetic(states=False)
+    decoder = RecenteredDecoder()
+    fitted = decoder.fit([decoder.prepare(task.runs(s), task) for s in (2, 3)])
+    assert fitted[1] is None
+    live = decoder.live_outputs(stream_runs(decoder.stream(fitted, NAMES, task), task.runs(1)), task.classes)
+    assert live["windows"] == [] and len(live["trials"]) == 14
+
+
+def test_eye_artifacts_follow_the_dataset_classes():
+    class Renamed(Synthetic):
+        classes = {"T2": 0, "T1": 1}
+
+    runs = Synthetic().runs(1)
+    a = corrupt(runs, "saccades 100 uV", Synthetic())[0].data - runs[0].data
+    b = corrupt(runs, "saccades 100 uV", Renamed())[0].data - runs[0].data
+    np.testing.assert_allclose(a, -b)
+
+
+@pytest.mark.parametrize("rate", [125.0, 250.0])
+def test_trial_windows_match_live_at_rates_where_the_edges_fall_between_samples(rate):
+    decoder = RecenteredDecoder(rate=rate, trial=(0.5, 3.5))
+    live = decoder.stream((None, None), NAMES, Synthetic())
+    assert (decoder.start, decoder.stop - decoder.start) == (live.offset, live.length)
+
+
+def test_cues_exactly_halfway_between_samples_round_up_live_and_offline():
+    task = Synthetic(rate=125.0, seconds=400, ties=True)
+    decoder = BandPowerDecoder(rate=125.0)
+    assert all(abs(e.onset * 125.0 % 1 - 0.5) < 1e-9 for e in task.runs(1)[0].events)
+    fitted = decoder.fit([decoder.prepare(task.runs(s), task) for s in (2, 3, 4)])
+    runs = task.runs(1)
+    offline = decoder.offline(fitted, decoder.prepare(runs, task))
+    for chunks in (10, [1, 7, 50, 3]):
+        live = decoder.live_outputs(stream_runs(decoder.stream(fitted, NAMES, task), runs, chunks), task.classes)
+        assert compare({1: (live, offline)})["different"] == []
+
+
+def test_stream_discovery_retries_then_gives_up(monkeypatch):
+    from neuromirror import benchmark, receiver
+    calls = []
+
+    def flaky(name, timeout):
+        calls.append(name)
+        if len(calls) < 3:
+            raise TimeoutError(f"no stream named {name} found")
+        return "inlet"
+
+    monkeypatch.setattr(receiver, "_open", flaky)
+    assert benchmark._discover("x") == "inlet" and len(calls) == 3
+    calls.clear()
+    monkeypatch.setattr(receiver, "_open", lambda name, timeout: calls.append(name) or (_ for _ in ()).throw(TimeoutError(name)))
+    with pytest.raises(TimeoutError):
+        benchmark._discover("y")
+    assert len(calls) == benchmark.ATTEMPTS

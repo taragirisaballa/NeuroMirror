@@ -1,9 +1,11 @@
 import csv
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import mne
+import numpy as np
 from mne.io.constants import FIFF
 
 READERS = {
@@ -13,6 +15,12 @@ READERS = {
     ".set": mne.io.read_raw_eeglab,
     ".fif": mne.io.read_raw_fif,
 }
+
+
+VOLTS = {"v": 1.0, "mv": 1e-3, "uv": 1e-6, "µv": 1e-6, "μv": 1e-6, "microv": 1e-6, "microvolt": 1e-6,
+         "microvolts": 1e-6, "nv": 1e-9}
+STANDARD_UNITS = {"V", "mV", "uV", "µV", "μV", "nV"}
+PLAUSIBLE_SD = (0.5e-6, 500e-6)
 
 
 class RecordingError(Exception):
@@ -45,6 +53,7 @@ class Recording:
     line_frequency: float | None
     issues: list[str] = field(default_factory=list)
     _raw: mne.io.BaseRaw = field(default=None, repr=False)
+    _scale: np.ndarray | None = field(default=None, repr=False)
 
     @property
     def duration(self):
@@ -63,7 +72,8 @@ class Recording:
             raise RecordingError(
                 f"sample range {start}:{stop} is outside 0:{self.n_samples}"
             )
-        return self._raw.get_data(start=start, stop=stop)
+        data = self._raw.get_data(start=start, stop=stop)
+        return data if self._scale is None else data * self._scale[:, None]
 
 
 def open_recording(path):
@@ -96,9 +106,9 @@ def open_recording(path):
         issues.append("power line frequency is not documented")
 
     _check_rates(raw, issues)
-    channels = _channels(raw, path.with_name(f"{stem}_channels.tsv"), issues)
+    channels, scale = _channels(raw, path.with_name(f"{stem}_channels.tsv"), issues)
     events = _events(raw, path.with_name(f"{stem}_events.tsv"), issues)
-    return Recording(
+    recording = Recording(
         path=path,
         channels=channels,
         sampling_rate=float(raw.info["sfreq"]),
@@ -108,7 +118,26 @@ def open_recording(path):
         line_frequency=line_frequency,
         issues=issues,
         _raw=raw,
+        _scale=scale,
     )
+    _check_amplitude(recording, issues)
+    return recording
+
+
+def _check_amplitude(recording, issues, seconds=10.0):
+    rows = [i for i, c in enumerate(recording.channels) if c.type == "eeg"]
+    if not rows:
+        return
+    stop = min(recording.n_samples, max(2, round(seconds * recording.sampling_rate)))
+    sd = float(np.median(recording.read(0, stop)[rows].std(axis=1)))
+    low, high = PLAUSIBLE_SD
+    if not low <= sd <= high:
+        issues.append(f"EEG amplitude looks implausible (median channel SD {sd * 1e6:.3g} uV over the "
+                      f"first {stop / recording.sampling_rate:g} s): check the units")
+
+
+def _volts(unit):
+    return VOLTS.get(str(unit).strip().lower()) if unit not in (None, "", "n/a") else None
 
 
 def _read_json(path, issues):
@@ -155,23 +184,40 @@ def _clean_names(names):
 def _channels(raw, sidecar, issues):
     rows = {row.get("name"): row for row in _read_tsv(sidecar, issues)}
     header_units = getattr(raw, "_orig_units", None) or {}
-    channels = []
-    undeclared_types, unknown_units = [], []
-    for source, name, guess in zip(
-        raw.ch_names, _clean_names(raw.ch_names), raw.get_channel_types()
-    ):
+    channels, scale = [], np.ones(len(raw.ch_names))
+    undeclared_types, unknown_units, rescaled, disagree, odd = [], [], [], [], set()
+    for i, (source, name, guess, info) in enumerate(zip(
+        raw.ch_names, _clean_names(raw.ch_names), raw.get_channel_types(), raw.info["chs"]
+    )):
         row = rows.get(source) or rows.get(name) or {}
         kind = (row.get("type") or "").lower()
         if kind in ("", "n/a"):
             kind = guess
             undeclared_types.append(name)
-        unit = row.get("units")
+        header, unit = header_units.get(source), row.get("units")
+        if unit not in (None, "", "n/a") and unit not in STANDARD_UNITS:
+            odd.add(unit)
+        unknown = source in header_units and _volts(header) is None
+        if unknown and _volts(unit) is not None and info["unit"] == FIFF.FIFF_UNIT_V:
+            scale[i] = _volts(unit)
+            rescaled.append(name)
+        elif _volts(header) is not None and _volts(unit) is not None and _volts(header) != _volts(unit):
+            disagree.append(name)
         if unit in (None, "", "n/a"):
-            unit = header_units.get(source)
+            unit = header
         if unit in (None, "", "n/a"):
             unit = None
             unknown_units.append(name)
         channels.append(Channel(name, source, kind, unit))
+    if rescaled:
+        issues.append(f"file header gives no unit for {len(rescaled)} channels, "
+                      f"scaled them by the unit in {sidecar.name}")
+    if disagree:
+        issues.append(f"file header and {sidecar.name} disagree on the unit of {len(disagree)} channels, "
+                      "using the header")
+    for unit in sorted(odd):
+        issues.append(f"{sidecar.name} uses a non-standard unit '{unit}'"
+                      + (f", read as {_volts(unit):g} V" if _volts(unit) else ""))
     if undeclared_types:
         issues.append(
             f"type not declared for {len(undeclared_types)} channels, "
@@ -184,21 +230,26 @@ def _channels(raw, sidecar, issues):
         extra = [name for name in rows if name not in found]
         if extra:
             issues.append(f"{sidecar.name} lists channels not in the file: {extra}")
-    return channels
+    return channels, (None if np.all(scale == 1.0) else scale)
 
 
-def _number(value):
+def _number(value, commas=None):
     try:
         return float(value)
     except (TypeError, ValueError):
-        return None
+        pass
+    if isinstance(value, str) and re.fullmatch(r"-?\d+,\d+", value.strip()):
+        if commas is not None:
+            commas.append(value)
+        return float(value.strip().replace(",", "."))
+    return None
 
 
 def _events(raw, sidecar, issues):
-    events = []
+    events, commas, skipped = [], [], []
     if sidecar.is_file():
         for row in _read_tsv(sidecar, issues):
-            onset = _number(row.get("onset"))
+            onset = _number(row.get("onset"), commas)
             label = next(
                 (
                     row[key]
@@ -208,9 +259,14 @@ def _events(raw, sidecar, issues):
                 None,
             )
             if onset is None or label is None:
-                issues.append(f"skipped an event with no onset or label: {row}")
+                skipped.append(row)
                 continue
-            events.append(Event(onset, _number(row.get("duration")), label))
+            events.append(Event(onset, _number(row.get("duration"), commas), label))
+        if commas:
+            issues.append(f"{sidecar.name} writes {len(commas)} numbers with a decimal comma "
+                          f"(e.g. '{commas[0]}'), read as decimals")
+        if skipped:
+            issues.append(f"skipped {len(skipped)} events with no onset or label, e.g. {skipped[0]}")
     else:
         for item in raw.annotations:
             events.append(

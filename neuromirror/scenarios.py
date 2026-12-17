@@ -3,7 +3,7 @@ from scipy.signal import butter, sosfiltfilt
 from scipy.signal.windows import tukey
 
 BLOCK = 256
-TEMPORAL = ["Ft7", "Ft8", "T7", "T8", "T9", "T10", "Tp7", "Tp8"]
+TEMPORAL = ["Ft7", "Ft8", "T7", "T8", "T9", "T10", "Tp7", "Tp8", "T3", "T4"]
 
 
 def keyed_noise(seed, stream, start, stop, channels):
@@ -211,7 +211,9 @@ class Muscle(_Overlay):
         sos = butter(4, (band[0], high), btype="bandpass", fs=rate, output="sos")
         rows = self._index(sites)
         if not rows:
-            raise ValueError("none of the muscle sites are in this recording")
+            lateral = np.abs(electrode_positions(self.channels)[:, 0])
+            rows = sorted(np.argsort(-lateral, kind="stable")[:4].tolist())
+        self.sites = [self.channels[i] for i in rows]
         for onset in self._poisson_onsets(per_minute, 2.0):
             length = round(self._rng.uniform(0.5, 2.0) * rate)
             burst = sosfiltfilt(sos, self._rng.standard_normal((len(rows), length + 200)), axis=1)
@@ -220,7 +222,8 @@ class Muscle(_Overlay):
             self._add_event(onset, rows, burst, rms=amplitude)
 
     def describe(self):
-        return {**super().describe(), "per_minute": self.per_minute, "amplitude": self.amplitude}
+        return {**super().describe(), "per_minute": self.per_minute, "amplitude": self.amplitude,
+                "sites": self.sites}
 
 
 class LineNoise(Scenario):
