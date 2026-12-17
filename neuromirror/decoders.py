@@ -1,4 +1,7 @@
+import time
+
 import numpy as np
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -7,7 +10,7 @@ from .bad_channels import BadChannelRepair
 from .decoding import gradient_boosting
 from .features import band_features, running_standardize
 from .motor_imagery import bandpass
-from .online import TIE, LiveDecoder, LiveRiemannDecoder
+from .online import TIE, LiveDecoder, LiveRiemannDecoder, StreamDecoder
 from .riemann import RunningMean, covariances, tangent_vectors
 from .self_paced import window_ends, window_labels
 
@@ -154,3 +157,77 @@ class RecenteredDecoder(Decoder):
                                   window_model=windows, tmin=self.trial[0], tmax=self.trial[1],
                                   labels=tuple(task.classes), cleaner=self.cleaner(channels),
                                   speed=speed, **options)
+
+
+def binned(trials, width):
+    n = trials.shape[-1] // width * width
+    return trials[..., :n].reshape(*trials.shape[:-1], -1, width).mean(axis=-1).reshape(len(trials), -1)
+
+
+def decide(model, rows):
+    proba = model.predict_proba(rows)
+    return model.classes_[proba.argmax(axis=1)].astype(int), proba
+
+
+class LiveErpDecoder(StreamDecoder):
+    def __init__(self, model, channels, picks, rate, featurize, **options):
+        super().__init__(model, channels, picks, rate, **options)
+        self.featurize = featurize
+        self.run = -1
+
+    def start_run(self):
+        super().start_run()
+        self.run += 1
+
+    def _classify(self, data, stop):
+        t0 = time.perf_counter()
+        row = self.featurize(data[None])
+        t1 = time.perf_counter()
+        prediction, proba = decide(self.model, row)
+        t2 = time.perf_counter()
+        return int(prediction[0]), {"run": self.run, "sample": stop, "proba": proba[0],
+                                    "features_ms": (t1 - t0) * 1e3, "scale_ms": 0.0, "model_ms": (t2 - t1) * 1e3}
+
+
+class ErpDecoder(Decoder):
+    name = "binned ERP + shrinkage LDA"
+
+    def __init__(self, band=(0.5, 12.0), bin_width=0.05, **options):
+        super().__init__(**options)
+        self.band, self.width = band, round(bin_width * self.rate)
+
+    def featurize(self, trials):
+        return binned(trials, self.width)
+
+    def prepare(self, runs, task):
+        rows, labels, keys = [], [], []
+        for k, run in enumerate(runs):
+            data = self.filtered(run, self.band)
+            cues = cue_samples(run, task.classes, self.rate, self.stop)
+            if cues:
+                rows.append(self.featurize(np.stack([data[:, c + self.start : c + self.stop] for c, _ in cues])))
+                labels += [label for _, label in cues]
+                keys += [(k, c + self.stop) for c, _ in cues]
+        return {"rows": np.vstack(rows), "labels": np.array(labels), "keys": keys}
+
+    def fit(self, prepared):
+        y = np.concatenate([p["labels"] for p in prepared])
+        classes = np.unique(y)
+        model = LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto",
+                                           priors=np.full(len(classes), 1 / len(classes)))
+        return model.fit(np.vstack([p["rows"] for p in prepared]), y)
+
+    def offline(self, fitted, prepared):
+        predictions, proba = decide(fitted, prepared["rows"])
+        return {"trials": [(int(y), int(p)) for y, p in zip(prepared["labels"], predictions)],
+                "windows": [(k, s, p) for (k, s), p in zip(prepared["keys"], proba)]}
+
+    def stream(self, fitted, channels, task, speed=1.0, **options):
+        return LiveErpDecoder(fitted, channels, self.picks, self.rate, self.featurize, band=self.band,
+                              tmin=self.trial[0], tmax=self.trial[1], labels=tuple(task.classes),
+                              cleaner=self.cleaner(channels), speed=speed, **options)
+
+    def live_outputs(self, live, classes):
+        made = [d for d in live.decisions if d["prediction"] is not None]
+        return {"trials": [(classes[d["label"]], d["prediction"]) for d in live.decisions],
+                "windows": [(d["run"], d["sample"], d["proba"]) for d in made]}

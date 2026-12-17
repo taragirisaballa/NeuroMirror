@@ -69,9 +69,12 @@ def corrupt(runs, name, task):
                                                       for label, value in task.classes.items()}}
             if kind is LineNoise:
                 options = {"frequency": getattr(task, "line_frequency", 60.0), **options}
+            if kind is CueBlinks:
+                options = {"labels": tuple(task.classes), **options}
             if kind is Saccades:
                 options = {"directions": [(label, -1.0 if value == 0 else 1.0)
-                                          for label, value in task.classes.items()], **options}
+                                          for label, value in task.classes.items()],
+                           "hold": getattr(task, "saccade_hold", 4.0), **options}
             built.append(kind.from_recording(run, seed=run.seed, **options))
         out.append(run.transformed(built))
     return out
@@ -137,8 +140,12 @@ def make_folds(ids, trials=None, k=10):
             for a, b in GroupKFold(k).split(rows, rows, rows)]
 
 
-def trial_accuracy(outputs):
-    return float(np.mean([0.5 if p is None else float(p == y) for y, p in outputs["trials"]]))
+def trial_accuracy(outputs, balanced=False):
+    labels = np.array([y for y, _ in outputs["trials"]])
+    correct = np.array([0.5 if p is None else float(p == y) for y, p in outputs["trials"]])
+    if not balanced:
+        return float(correct.mean())
+    return float(np.mean([correct[labels == y].mean() for y in np.unique(labels)]))
 
 
 def paired(scores, reference):
@@ -342,11 +349,13 @@ def run_benchmark(task, decoder, workers=None, lsl_subjects=CHECK_SUBJECTS, spee
         log(f"streamed {len(tested) + len(cheats)} conditions + checks, {(time.monotonic() - began) / 60:.1f} min")
 
     offline = {s: decoder.offline(fitted[s, "clean"], prepared[s]["clean"]) for s in ids}
-    clean = {s: trial_accuracy(live[s]["clean"]) for s in ids}
+    balanced = getattr(task, "balanced", False)
+    clean = {s: trial_accuracy(live[s]["clean"], balanced) for s in ids}
     report = {"dataset": task.name, "decoder": decoder.name, "chance": 1 / len(task.classes),
+              "metric": "balanced accuracy" if balanced else "accuracy",
               "subjects": len(ids), "folds": len(folds), "skipped": skipped, "not run (channels missing)": missing,
               "trials": sum(len(offline[s]["trials"]) for s in ids)}
-    report["offline accuracy"] = {s: trial_accuracy(offline[s]) for s in ids}
+    report["offline accuracy"] = {s: trial_accuracy(offline[s], balanced) for s in ids}
     report["clean"] = summarize(clean)
 
     checks = {
@@ -359,13 +368,13 @@ def run_benchmark(task, decoder, workers=None, lsl_subjects=CHECK_SUBJECTS, spee
 
     report["conditions"] = {}
     for name in tested[1:]:
-        scores = {s: trial_accuracy(live[s][name]) for s in ids}
+        scores = {s: trial_accuracy(live[s][name], balanced) for s in ids}
         report["conditions"][name] = {"accuracy": summarize(scores), "gap": paired(scores, clean),
                                       "per subject": scores}
     report["cheating"] = {}
     for name in cheats:
-        same = {s: trial_accuracy(live[s][f"{name} | trained on it"]) for s in ids}
-        transfer = {s: trial_accuracy(live[s][f"{name} | trained on it, tested clean"]) for s in ids}
+        same = {s: trial_accuracy(live[s][f"{name} | trained on it"], balanced) for s in ids}
+        transfer = {s: trial_accuracy(live[s][f"{name} | trained on it, tested clean"], balanced) for s in ids}
         report["cheating"][name] = {"same": summarize(same), "on clean": summarize(transfer),
                                     "dependence": paired(transfer, clean)}
 

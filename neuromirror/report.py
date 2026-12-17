@@ -66,7 +66,7 @@ def render(report, budget_ms=BUDGET_MS):
             f"{c['commands']:,} commands"
         lines.append(f"| {name} | {c['subjects']} | {len(c['different'])} | {extra} |")
     lines += ["", "## Accuracy under stress", "",
-              f"Clean: {report['clean']['mean']:.1%} (CI {report['clean']['ci95'][0]:.1%} to "
+              f"Clean {report.get('metric', 'accuracy')}: {report['clean']['mean']:.1%} (CI {report['clean']['ci95'][0]:.1%} to "
               f"{report['clean']['ci95'][1]:.1%}). Gaps are paired against clean, in points.", "",
               "| Condition | Accuracy | Gap (95% CI) | Verdict |", "|---|---|---|---|"]
     for name, c in report["conditions"].items():

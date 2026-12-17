@@ -2,9 +2,9 @@ import numpy as np
 import pytest
 
 from neuromirror.benchmark import (BAD_CHANNELS, CHEATS, NETWORK, compare, corrupt, make_folds, run_benchmark,
-                                   self_paced, stream_runs)
+                                   self_paced, stream_runs, trial_accuracy)
 from neuromirror.datasets import Run
-from neuromirror.decoders import SENSORIMOTOR, BandPowerDecoder, RecenteredDecoder
+from neuromirror.decoders import SENSORIMOTOR, BandPowerDecoder, ErpDecoder, RecenteredDecoder
 from neuromirror.recording import Channel, Event
 from neuromirror.report import assess, loss_level, render
 
@@ -48,6 +48,90 @@ class Synthetic:
             channels = [Channel(c, c, "eeg", "V") for c in NAMES]
             out.append(Run(subject, r, subject * 100 + r, self.rate, channels, events, data))
         return out
+
+
+class SyntheticErp:
+    name = "synthetic ERP"
+    classes = {"nontarget": 0, "target": 1}
+    states = None
+    balanced = True
+    saccade_hold = 0.3
+    picks = ["Fz", "C3", "Cz", "C4", "Pz", "Oz"]
+
+    def __init__(self, subjects=4, seconds=60, rate=RATE, jitter=0.0, ties=False):
+        self.count, self.seconds, self.rate, self.jitter, self.ties = subjects, seconds, rate, jitter, ties
+
+    def subjects(self):
+        return list(range(1, self.count + 1))
+
+    def runs(self, subject):
+        rng = np.random.default_rng([subject, 7])
+        n = round(self.seconds * self.rate)
+        data = rng.normal(0, 10e-6, (len(NAMES), n))
+        t = np.arange(n) / self.rate
+        events = []
+        for k, onset in enumerate(np.arange(1.0, self.seconds - 1.0, 0.25)):
+            onset += self.jitter + 0.0013 * (k % 7) * bool(self.jitter)
+            if self.ties:
+                onset = round(onset * self.rate) / self.rate + 0.5 / self.rate
+            label = "target" if k % 5 == 0 else "nontarget"
+            events += [Event(float(onset), 0.2, label), Event(float(onset), 0.2, "A")]
+            if label == "target":
+                wave = 8e-6 * np.exp(-0.5 * ((t - onset - 0.3) / 0.05) ** 2)
+                for name, weight in (("Cz", 0.6), ("Pz", 1.0), ("Oz", 0.7)):
+                    data[NAMES.index(name)] += weight * wave
+        channels = [Channel(c, c, "eeg", "V") for c in NAMES]
+        return [Run(subject, 1, subject * 100 + 1, self.rate, channels, events, data)]
+
+
+@pytest.mark.parametrize("variant", [{}, {"jitter": 0.0021}, {"rate": 125.0, "ties": True}])
+def test_erp_decoder_matches_offline_with_dense_cues(variant):
+    task = SyntheticErp(**variant)
+    if variant.get("ties"):
+        assert all(abs(e.onset * task.rate % 1 - 0.5) < 1e-9 for e in task.runs(1)[0].events)
+    if variant.get("jitter"):
+        onsets = [e.onset * task.rate % 1 for e in task.runs(1)[0].events]
+        assert any(o > 0.5 for o in onsets) and any(0 < o < 0.5 for o in onsets)
+    decoder = ErpDecoder(picks=task.picks, rate=task.rate, trial=(0.0, 0.8))
+    fitted = decoder.fit([decoder.prepare(task.runs(s), task) for s in (2, 3, 4)])
+    runs = task.runs(1)
+    offline = decoder.offline(fitted, decoder.prepare(runs, task))
+    assert len(offline["trials"]) == len(offline["windows"]) == 232
+    assert trial_accuracy(offline, balanced=True) > 0.8
+    for chunks in (10, 1, [1, 7, 50, 3]):
+        live = decoder.live_outputs(stream_runs(decoder.stream(fitted, NAMES, task), runs, chunks), task.classes)
+        assert all(p is not None for _, p in live["trials"])
+        assert live["trials"] == offline["trials"]
+        assert compare({1: (live, offline)})["different"] == []
+
+
+def test_benchmark_scores_an_imbalanced_erp_task_with_balanced_accuracy():
+    task = SyntheticErp(subjects=6, seconds=30)
+    decoder = ErpDecoder(picks=task.picks, rate=task.rate, trial=(0.0, 0.8))
+    report = run_benchmark(task, decoder, workers=2, lsl_subjects=(1,), speeds=(), n_folds=3,
+                           conditions=["blinks 150 uV"], cheats=["blinks mostly on one class 150 uV"],
+                           log=lambda m: None)
+    assert report["metric"] == "balanced accuracy" and report["chance"] == 0.5
+    assert all(not c["different"] for c in report["checks"].values())
+    assert report["checks"]["uneven chunks == chunks of 10"]["subjects"] == 1
+    assert report["clean"]["mean"] > 0.8
+    assert "Clean balanced accuracy" in render(report)
+
+
+def test_balanced_accuracy_does_not_reward_always_saying_the_common_class():
+    outputs = {"trials": [(0, 0)] * 9 + [(1, 0)]}
+    assert trial_accuracy(outputs) == 0.9
+    assert trial_accuracy(outputs, balanced=True) == 0.5
+    assert trial_accuracy({"trials": [(0, 0), (0, 1), (1, 1), (1, None)]}, balanced=True) == 0.625
+
+
+def test_cue_locked_eye_artifacts_use_the_dataset_labels_and_do_not_pile_up():
+    task = SyntheticErp()
+    runs = task.runs(1)
+    for name in ("cue blinks 150 uV", "blinks mostly on one class 150 uV"):
+        assert np.abs(corrupt(runs, name, task)[0].data - runs[0].data).max() > 50e-6
+    added = corrupt(runs, "saccades 50 uV", task)[0].data - runs[0].data
+    assert 25e-6 < np.abs(added).max() <= 50e-6 + 1e-12
 
 
 @pytest.mark.parametrize("decoder", [BandPowerDecoder(), RecenteredDecoder(), RecenteredDecoder(repair=True)])

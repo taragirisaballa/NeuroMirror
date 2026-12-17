@@ -111,6 +111,18 @@ class PhysionetBids(BidsDataset):
                       key=lambda p: int(re.search(r"_run-(\d+)_", p.name).group(1)))
 
 
+class MatrixSpeller(BidsDataset):
+    name = "OpenNeuro ds006593: P300 single-character speller, target vs non-target flashes, 19-channel dry EEG"
+    folder = "ds006593"
+    files = "*_eeg.vhdr"
+    rate = 300.0
+    classes = {"nontarget": 0, "target": 1}
+    picks = ["Fz", "Cz", "Pz", "P3", "P4", "T5", "T6", "O1", "O2"]
+    trial = (0.0, 0.8)
+    balanced = True
+    saccade_hold = 0.3
+
+
 class PhysionetImagery:
     name = "PhysioNet EEG motor imagery, left/right fist (runs 4, 8, 12)"
     rate = 160.0
