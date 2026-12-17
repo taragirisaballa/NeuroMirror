@@ -35,6 +35,13 @@ def assess(report, budget_ms=BUDGET_MS):
         ("No shortcut through eye movements", "flag" if cheats else "pass",
          ", ".join(cheats) or "accuracy doesn't depend on the eye artifacts it was trained with"),
     ]
+    if "letters" in report:
+        letters = report["letters"]
+        k, last = list(letters["curve"].items())[-1]
+        full = last["accuracy"]
+        rows.append(("Letters better than chance", "pass" if full["ci95"][0] > letters["chance"] else "fail",
+                     f"{full['mean']:.1%} after {k} flashes (CI {full['ci95'][0]:.1%} to {full['ci95'][1]:.1%}), "
+                     f"chance {letters['chance']:.1%}"))
     if "self-paced" in report:
         entry = report["self-paced"]["1 per minute"]
         better = entry["hit_rate"] > entry["random_hit_rate"] and entry["wrong_rate"] < entry["random_wrong_rate"]
@@ -62,8 +69,12 @@ def render(report, budget_ms=BUDGET_MS):
     lines += ["", "## Live vs offline", "", "| Check | Subjects | Different | Largest probability difference |",
               "|---|---|---|---|"]
     for name, c in report["checks"].items():
-        extra = f"{c['largest probability difference']:.1e}" if "largest probability difference" in c else \
-            f"{c['commands']:,} commands"
+        if "largest probability difference" in c:
+            extra = f"{c['largest probability difference']:.1e}"
+        elif "letters" in c:
+            extra = f"{c['letters']:,} letter decisions"
+        else:
+            extra = f"{c['commands']:,} commands"
         lines.append(f"| {name} | {c['subjects']} | {len(c['different'])} | {extra} |")
     lines += ["", "## Accuracy under stress", "",
               f"Clean {report.get('metric', 'accuracy')}: {report['clean']['mean']:.1%} (CI {report['clean']['ci95'][0]:.1%} to "
@@ -79,6 +90,21 @@ def render(report, budget_ms=BUDGET_MS):
     for name, c in report["cheating"].items():
         lines.append(f"| {name} | {c['same']['mean']:.1%} | {c['on clean']['mean']:.1%} | "
                      f"{gap_text(c['dependence'])} |")
+    if "letters" in report:
+        letters = report["letters"]
+        lines += ["", "## Letters", "",
+                  f"Evidence (log-likelihood ratio) summed per letter over the first k flashes of each inquiry, "
+                  f"highest wins. {letters['inquiries']:,} inquiries with a target, {letters['candidates']:g} "
+                  f"candidate letters each (chance {letters['chance']:.1%}), flashes "
+                  f"{letters['flash spacing']:.2f} s apart. ITR is Wolpaw's, with the time per letter from the "
+                  f"recordings." + (" Each letter is flashed only once per inquiry here, so with fewer flashes "
+                  f"the target often hasn't been shown yet: only the last row is a fair letter accuracy."
+                  if letters.get("repetitions", 2) <= 1 else ""), "",
+                  "| Flashes | Letter accuracy (95% CI) | Seconds per letter | ITR, bits/min |", "|---|---|---|---|"]
+        for k, e in letters["curve"].items():
+            a = e["accuracy"]
+            lines.append(f"| {k} | {a['mean']:.1%} ({a['ci95'][0]:.1%} to {a['ci95'][1]:.1%}) | "
+                         f"{e['seconds per letter']:.1f} | {e['itr']['mean']:.2f} |")
     if "self-paced" in report:
         lines += ["", "## Self-paced", "",
                   "CUSUM trigger, threshold picked on other subjects for each target false-alarm rate.", "",

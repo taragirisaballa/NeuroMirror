@@ -7,6 +7,7 @@ from neuromirror.datasets import Run
 from neuromirror.decoders import SENSORIMOTOR, BandPowerDecoder, ErpDecoder, RecenteredDecoder
 from neuromirror.recording import Channel, Event
 from neuromirror.report import assess, loss_level, render
+from neuromirror.speller import choices, inquiries, letter_report, same_letters, spell, wolpaw
 
 RATE = 160.0
 NAMES = SENSORIMOTOR + ["Fz", "Pz", "Oz"]
@@ -82,6 +83,89 @@ class SyntheticErp:
                     data[NAMES.index(name)] += weight * wave
         channels = [Channel(c, c, "eeg", "V") for c in NAMES]
         return [Run(subject, 1, subject * 100 + 1, self.rate, channels, events, data)]
+
+
+class SyntheticSpeller(SyntheticErp):
+    name = "synthetic speller"
+    inquiry_gap = 1.0
+    letters = "ABCDEF"
+
+    def __init__(self, subjects=4, inquiries=12, repetitions=4, size=4e-6, jitter=0.0021):
+        super().__init__(subjects=subjects, jitter=jitter)
+        self.inquiries, self.repetitions, self.size = inquiries, repetitions, size
+        self.seconds = 1.0 + inquiries * (len(self.letters) * repetitions * 0.25 + 2.0) + 1.0
+
+    def runs(self, subject):
+        rng = np.random.default_rng([subject, 11])
+        n = round(self.seconds * self.rate)
+        data = rng.normal(0, 10e-6, (len(NAMES), n))
+        t = np.arange(n) / self.rate
+        events, onset = [], 1.0 + self.jitter
+        for q in range(self.inquiries):
+            target = self.letters[(q + subject) % len(self.letters)]
+            if q == 1:
+                target = None
+            for _ in range(self.repetitions):
+                for letter in rng.permutation(list(self.letters)):
+                    label = "target" if letter == target else "nontarget"
+                    events += [Event(float(onset), 0.2, label), Event(float(onset), 0.2, str(letter))]
+                    if label == "target":
+                        wave = self.size * np.exp(-0.5 * ((t - onset - 0.3) / 0.05) ** 2)
+                        for name, weight in (("Cz", 0.6), ("Pz", 1.0), ("Oz", 0.7)):
+                            data[NAMES.index(name)] += weight * wave
+                    onset += 0.25
+            onset += 2.0
+        channels = [Channel(c, c, "eeg", "V") for c in NAMES]
+        return [Run(subject, 1, subject * 100 + 1, self.rate, channels, events, data)]
+
+
+def test_inquiries_follow_the_gaps_and_the_target_flashes():
+    task = SyntheticSpeller()
+    found = inquiries(task.runs(1)[0].events, task.classes, task.inquiry_gap)
+    assert len(found) == 12 and all(len(q["flashes"]) == 24 for q in found)
+    assert found[0]["target"] == "B" and found[1]["target"] is None
+    assert {f["letter"] for f in found[0]["flashes"]} == set(task.letters)
+
+
+def test_letters_add_up_evidence_and_itr_follows_wolpaw():
+    flashes = [{"letter": c} for c in "ABCABC"]
+    assert choices(flashes, [0.5, 1.0, -1.0, 0.8, -0.2, -1.0]) == ["A", "B", "B", "A", "A", "A"]
+    assert wolpaw(1.0, 4) == 2.0 and wolpaw(0.25, 4) == 0.0 and wolpaw(0.1, 4) == 0.0
+    assert abs(wolpaw(0.9, 10) - (np.log2(10) + 0.9 * np.log2(0.9) + 0.1 * np.log2(0.1 / 9))) < 1e-12
+
+
+def test_speller_letters_are_accurate_and_live_matches_offline():
+    task = SyntheticSpeller()
+    decoder = ErpDecoder(picks=task.picks, rate=task.rate, trial=(0.0, 0.8))
+    fitted = decoder.fit([decoder.prepare(task.runs(s), task) for s in (2, 3, 4)])
+    runs = task.runs(1)
+    meta = [{"events": r.events, "duration": r.n_samples / r.sampling_rate} for r in runs]
+    offline = spell(decoder.offline(fitted, decoder.prepare(runs, task)), meta, task, decoder.stop)
+    assert len(offline) == 11 and {q["candidates"] for q in offline} == {6}
+    for chunks in (10, 1, [1, 7, 50, 3]):
+        outputs = decoder.live_outputs(stream_runs(decoder.stream(fitted, NAMES, task), runs, chunks), task.classes)
+        live = spell(outputs, meta, task, decoder.stop)
+        assert same_letters({1: (live, offline)})["different"] == []
+    report = letter_report({1: offline}, {1: meta}, task)
+    curve = [report["curve"][k]["accuracy"]["mean"] for k in (1, 6, 12, 24)]
+    assert report["chance"] == 1 / 6 and curve[-1] >= 0.9 and report["repetitions"] == 4
+    assert curve[0] < curve[1] < curve[2] <= curve[3]
+    assert report["curve"][24]["itr"]["mean"] > report["curve"][6]["itr"]["mean"] > 0
+
+
+def test_benchmark_reports_letters_for_a_speller_and_not_for_motor_imagery():
+    task = SyntheticSpeller(subjects=6)
+    decoder = ErpDecoder(picks=task.picks, rate=task.rate, trial=(0.0, 0.8))
+    report = run_benchmark(task, decoder, workers=2, lsl_subjects=(1,), speeds=(), n_folds=3, conditions=[],
+                           cheats=[], log=lambda m: None)
+    assert all(not c["different"] for c in report["checks"].values())
+    assert report["checks"]["live letters == offline letters"]["subjects"] == 6
+    assert report["checks"]["uneven chunks letters == chunks of 10"]["subjects"] == 1
+    assert report["letters"]["curve"][24]["accuracy"]["mean"] >= 0.9
+    assert "## Letters" in render(report) and ("Letters better than chance", "pass") in [r[:2] for r in assess(report)]
+    plain = run_benchmark(Synthetic(subjects=6, seconds=40), RecenteredDecoder(), workers=2, lsl_subjects=(), speeds=(),
+                          n_folds=3, conditions=[], cheats=[], log=lambda m: None)
+    assert "letters" not in plain and not any("letters" in name for name in plain["checks"])
 
 
 @pytest.mark.parametrize("variant", [{}, {"jitter": 0.0021}, {"rate": 125.0, "ties": True}])

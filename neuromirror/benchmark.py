@@ -13,6 +13,7 @@ from .decoding import summarize
 from .network import NetworkFaults
 from .scenarios import BadChannels, Blinks, CueBlinks, Drift, LineNoise, Muscle, Saccades
 from .self_paced import CusumTrigger, run_trigger, score_commands
+from .speller import letter_report, same_letters, spell
 
 START = 1000.0
 CHUNK = 10
@@ -377,6 +378,15 @@ def run_benchmark(task, decoder, workers=None, lsl_subjects=CHECK_SUBJECTS, spee
         transfer = {s: trial_accuracy(live[s][f"{name} | trained on it, tested clean"], balanced) for s in ids}
         report["cheating"][name] = {"same": summarize(same), "on clean": summarize(transfer),
                                     "dependence": paired(transfer, clean)}
+
+    if getattr(task, "inquiry_gap", None) is not None:
+        spelled = {s: spell(live[s]["clean"], meta[s], task, decoder.stop) for s in ids}
+        report["letters"] = letter_report(spelled, meta, task)
+        checks["live letters == offline letters"] = same_letters(
+            {s: (spelled[s], spell(offline[s], meta[s], task, decoder.stop)) for s in ids})
+        for name in ("chunks of 1", "uneven chunks"):
+            checks[f"{name} letters == chunks of 10"] = same_letters(
+                {s: (spell(live[s][name], meta[s], task, decoder.stop), spelled[s]) for s in ids if name in live[s]})
 
     if decoder.self_paced and task.states is not None:
         runs = {s: window_runs(live[s]["clean"], meta[s], task.rate) for s in ids}
