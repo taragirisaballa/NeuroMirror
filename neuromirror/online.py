@@ -139,7 +139,7 @@ class StreamDecoder:
             filtered = self.cleaner.process(filtered)
         self.buffer.write(filtered - filtered.mean(axis=0), stamps)
         self.filled.write(flags[None], stamps)
-        self._after_write()
+        self._after_write(float(stamps[-1]), arrival)
         cleaned = time.perf_counter()
         waiting = []
         for label, stamp in self.cues:
@@ -160,7 +160,7 @@ class StreamDecoder:
                                      (cleaned - began) / len(ready)))
         return made
 
-    def _after_write(self):
+    def _after_write(self, chunk_due, arrival):
         pass
 
     def _decide(self, label, start, chunk_due, arrival, clean_time):
@@ -214,8 +214,13 @@ class LiveDecoder(StreamDecoder):
 
 class LiveRiemannDecoder(StreamDecoder):
     def __init__(self, model, channels, picks, rate, band=(8.0, 30.0), window=1.0, step=0.25,
-                 memory=None, restart=None, **options):
+                 memory=None, restart=None, window_model=None, trigger=None, **options):
         super().__init__(model, channels, picks, rate, band=band, **options)
+        self.window_model = window_model
+        self.trigger = trigger
+        self.windows = []
+        self.commands = []
+        self.run = -1
         self.window = round(window * rate)
         self.step = round(step * rate)
         windows = None if memory is None else round(memory / step)
@@ -227,18 +232,39 @@ class LiveRiemannDecoder(StreamDecoder):
         self.next_end = self.window
         self.references = deque(maxlen=self.capacity // self.step + 1)
         self.seen_changes = 0
+        self.run += 1
+        if self.trigger is not None:
+            self.trigger.reset()
 
-    def _after_write(self):
+    def _after_write(self, chunk_due, arrival):
         if self.restart is not None and self.cleaner is not None:
             changes = len(self.cleaner.changes)
             if changes > self.seen_changes:
                 self.running.count = min(self.running.count, self.restart)
             self.seen_changes = changes
         while self.next_end <= self.buffer.count:
-            data = self.buffer.read(self.next_end - self.window, self.next_end)[0][self.picks]
-            self.running.update(covariances(data[None])[0])
+            t0 = time.perf_counter()
+            data, stamps = self.buffer.read(self.next_end - self.window, self.next_end)
+            covariance = covariances(data[self.picks][None])
+            self.running.update(covariance[0])
             self.references.append((self.next_end, self.running.value))
+            if self.window_model is not None:
+                self._decode_window(covariance, float(stamps[-1]), chunk_due, arrival, t0)
             self.next_end += self.step
+
+    def _decode_window(self, covariance, last_sample_due, chunk_due, arrival, t0):
+        vector = tangent_vectors(covariance, self.running.value)
+        t1 = time.perf_counter()
+        proba = self.window_model.predict_proba(vector)[0]
+        command = self.trigger.step(proba) if self.trigger is not None else None
+        t2 = time.perf_counter()
+        record = {"run": self.run, "sample": self.next_end, "proba": proba, "command": command,
+                  "last_sample_due": last_sample_due, "chunk_due": chunk_due, "arrival": arrival,
+                  "clean_ms": 0.0, "features_ms": (t1 - t0) * 1e3, "scale_ms": 0.0,
+                  "model_ms": (t2 - t1) * 1e3}
+        self.windows.append(record)
+        if command is not None:
+            self.commands.append(record)
 
     def reference(self, stop):
         for end, value in reversed(self.references):

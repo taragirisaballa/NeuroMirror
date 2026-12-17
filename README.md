@@ -421,6 +421,31 @@ I tried two fixes for the stale reference: forgetting (cap the update weight at 
 
 So the rule is: run this decoder with bad-channel repair on. It costs nothing on clean data (-0.2, CI -0.9 to +0.5), and with it the new decoder beats the old one in every condition here, worst case 62.7% against the old decoder's 60%-ish on clean data.
 
+### Self-paced decoding live (step 14)
+
+`LiveRiemannDecoder` can now also run step 11's self-paced decoder on the stream. Every 0.25 s, right after it updates the running mean, it maps the newest 1 s window to the tangent space at that mean, gets rest/left/right probabilities from a second model and feeds them to the CUSUM trigger, which may fire a command. The cue-paced trial decisions keep running next to it from the same stream.
+
+A unit test checks the window vectors and commands against an offline run of the same trigger, for chunk sizes of 1, 10 and 50 samples. Then over real LSL (`experiments/live_self_paced.py`), at the 1 false alarm per minute setting. Each subject's threshold is picked on the other subjects, exactly as in step 11:
+
+| Run | Subjects | Windows | Commands | Different from offline |
+|---|---|---|---|---|
+| Real time (1x) | 1, 42, 104 | 4,357 | 76 | 0 |
+| 10x speed | all 106 | 156,030 | 1,195 | 0 |
+
+Trial decisions didn't change either, and 1x and 10x gave identical commands. The offline side reproduces step 11 (0.93 false alarms/min, 13.0% of task periods hit, 3.7% wrong class), and so do the live commands at 10x, since they're the same commands. (The 1x run's own rates, 1.41/min and 27.8%, are just those 3 subjects.)
+
+Latency per window at 1x, from when the window's last sample was due:
+
+| Stage | Median / p99 |
+|---|---|
+| Waiting for the chunk | 0 / 0 ms |
+| Transport | 1.8 / 3.7 ms |
+| Covariance, running mean, tangent vector | 4.1 / 5.4 ms |
+| Model + trigger | 1.0 / 1.7 ms |
+| Total | 7.0 / 10.1 ms |
+
+There's no chunk wait because windows end every 40 samples and chunks are 10, so a window always ends on a chunk's last sample. A command goes out about 7 ms after the sample that triggered it, well inside the 250 ms between windows. One 10x window took 1.4 s (p99 there is 5.7 ms). That's a single stall in an 84-minute run; the commands still matched exactly, because the decoder catches up from the buffer instead of skipping.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -495,7 +520,6 @@ tests/
 
 ## Roadmap
 
-- Self-paced decoding live, with the re-centered decoder
 - A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it

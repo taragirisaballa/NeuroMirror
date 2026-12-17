@@ -10,7 +10,7 @@ from neuromirror.features import running_standardize
 from neuromirror.online import (LiveDecoder, LiveRiemannDecoder, RingBuffer, RunningStats,
                                 StreamingBandpass)
 from neuromirror.riemann import RunningMean, covariances, tangent_vectors
-from neuromirror.self_paced import window_ends
+from neuromirror.self_paced import CusumTrigger, run_trigger, window_ends
 
 
 @pytest.mark.parametrize("size", [1, 7, 10, 33])
@@ -170,3 +170,46 @@ def test_riemannian_decoder_restarts_its_reference_when_the_repair_changes(resta
     else:
         after = (data.shape[1] - 160 * 20) // 40 + 1
         assert counts[-1] == 8 + after
+
+
+class Softmax:
+    def __init__(self, size):
+        self.weights = np.random.default_rng(7).normal(0, 3, (size, 3))
+        self.rows = []
+
+    def predict_proba(self, X):
+        self.rows.append(X[0].copy())
+        scores = np.exp(X @ self.weights)
+        return scores / scores.sum(axis=1, keepdims=True)
+
+
+@pytest.mark.parametrize("size", [1, 10, 50])
+def test_self_paced_windows_and_commands_match_offline_exactly(size):
+    rate, names, picks = 160.0, ["C3", "Cz", "C4", "Pz", "Fz"], ["C3", "Cz", "C4"]
+    rng = np.random.default_rng(8)
+    runs = [rng.normal(0, 1e-5, (5, 160 * 40)) for _ in range(2)]
+    model = Softmax(6)
+    decoder = LiveRiemannDecoder(Spy(), names, picks, rate, window_model=model,
+                                 trigger=CusumTrigger(2.0, refractory=4))
+    running, vectors, commands = RunningMean(3), [], []
+    for r, data in enumerate(runs):
+        filtered = bandpass(data, rate, (8.0, 30.0), "causal")
+        filtered = (filtered - filtered.mean(axis=0))[:3]
+        ends = window_ends(data.shape[1], 160, 40)
+        mine = []
+        for end in ends:
+            covariance = covariances(filtered[None, :, end - 160 : end])
+            running.update(covariance[0])
+            mine.append(tangent_vectors(covariance, running.value)[0])
+        vectors += mine
+        proba = np.exp(np.array(mine) @ model.weights)
+        proba /= proba.sum(axis=1, keepdims=True)
+        commands += [(r, round(t * rate), c) for t, c in
+                     run_trigger(CusumTrigger(2.0, refractory=4), proba, ends / rate)]
+        decoder.start_run()
+        stamps = 100 + np.arange(data.shape[1]) / rate
+        for i in range(0, data.shape[1], size):
+            decoder.push_data(data[:, i : i + size], stamps[i : i + size], 0.0)
+    np.testing.assert_array_equal(np.array(model.rows), np.array(vectors))
+    assert len(commands) > 3
+    assert [(c["run"], c["sample"], c["command"]) for c in decoder.commands] == commands
