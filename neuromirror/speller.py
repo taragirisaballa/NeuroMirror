@@ -90,6 +90,7 @@ def letter_report(spelled, meta, task):
         curve[k] = {"accuracy": summarize(scores), "seconds per letter": float(np.mean(list(seconds.values()))),
                     "itr": summarize(itr), "per subject": scores}
     return {"inquiries": sum(len(spelled[s]) for s in ids), "candidates": n, "chance": 1 / n,
+            "repetitions": longest / n,
             "flash spacing": float(np.mean([v[0] for v in sizes.values()])), "curve": curve}
 
 

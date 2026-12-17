@@ -97,7 +97,9 @@ def render(report, budget_ms=BUDGET_MS):
                   f"highest wins. {letters['inquiries']:,} inquiries with a target, {letters['candidates']:g} "
                   f"candidate letters each (chance {letters['chance']:.1%}), flashes "
                   f"{letters['flash spacing']:.2f} s apart. ITR is Wolpaw's, with the time per letter from the "
-                  f"recordings.", "",
+                  f"recordings." + (" Each letter is flashed only once per inquiry here, so with fewer flashes "
+                  f"the target often hasn't been shown yet: only the last row is a fair letter accuracy."
+                  if letters.get("repetitions", 2) <= 1 else ""), "",
                   "| Flashes | Letter accuracy (95% CI) | Seconds per letter | ITR, bits/min |", "|---|---|---|---|"]
         for k, e in letters["curve"].items():
             a = e["accuracy"]

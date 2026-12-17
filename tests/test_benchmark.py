@@ -148,7 +148,7 @@ def test_speller_letters_are_accurate_and_live_matches_offline():
         assert same_letters({1: (live, offline)})["different"] == []
     report = letter_report({1: offline}, {1: meta}, task)
     curve = [report["curve"][k]["accuracy"]["mean"] for k in (1, 6, 12, 24)]
-    assert report["chance"] == 1 / 6 and curve[-1] >= 0.9
+    assert report["chance"] == 1 / 6 and curve[-1] >= 0.9 and report["repetitions"] == 4
     assert curve[0] < curve[1] < curve[2] <= curve[3]
     assert report["curve"][24]["itr"]["mean"] > report["curve"][6]["itr"]["mean"] > 0
 
