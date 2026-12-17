@@ -396,6 +396,31 @@ So the better decoder costs nothing in speed: covariances cost about the same as
 
 Building this turned up a bug from step 9: the live decoder got a `speed` setting so it can tell a gap from fast replay, but `live_decoding.py` never passed it, so its 10x run would have stopped with an "out of order" error. The tests set speed themselves, so they didn't notice. Fixed, the error now asks whether speed matches the replay, and step 5 was rerun: identical predictions at 1x and 10x, 0 mismatches.
 
+### The stress tests again, on the new decoder (step 13)
+
+`experiments/riemann_stress.py` reruns steps 6-9 on the re-centered decoder, 51 conditions, all 106 subjects. Everything goes through `LiveRiemannDecoder` itself (streamed in-process in 10-sample chunks, faults and all), recording the exact tangent vectors it computes, so there's no second copy of the pipeline that could quietly differ. Models are trained on clean data from other subjects (with repair on, if the test has repair on). Check first: the clean condition reproduces step 12 exactly for every subject (66.5%).
+
+- **Artifacts** (blinks, muscle, drift up to 800 µV): no effect, all within ±0.1. Only 500 µV line noise costs anything, -0.9 (CI -1.8 to -0.0), the same as CSP in step 6.
+- **Eye confounds**: no cheating. Trained on blinks that mostly come with left-hand trials, then tested on clean data: +0.0 in the 0.5-3.5 s window, -0.1 in the 0-3 s window. Saccades nothing either. Covariances at 8-30 Hz just don't see eye movements.
+- **Dropouts**: gap filling holds it within 0.6 points at 10% loss. Ignoring gaps costs more than it did for band power (-3.3 at 10%, 50 ms bursts), so filling stays on.
+- **Bad channels** are the weak spot:
+
+| Condition | Old: boosting / CSP | New, no repair | New, repair on |
+|---|---|---|---|
+| Clean | 60.0% / 60.8% | 66.5% | 66.3% |
+| C3 flat from start | 57.6% / 52.0% | 63.8% | 65.9% |
+| C3 flat at 60 s | 58.0% / 56.6% | 61.3% | 64.8% |
+| C4 noisy from start | 57.1% / 57.3% | 62.5% | 65.5% |
+| C4 noisy at 60 s | 57.0% / 59.1% | **54.7%** | 63.9% |
+| Both from start | 54.6% / 51.8% | 59.5% | 63.8% |
+| Both at 60 s | 55.2% / 56.3% | **52.2%** | 62.7% |
+
+(Old columns are step 7 without repair, except clean.) Without repair, a channel that fails partway through hurts the new decoder more than the old one: -11.8 and -14.3 points. A noisy channel bends the whole covariance matrix, not just its own features, and the re-centering reference is still built from the healthy part of the session. When the channel is bad from the start, re-centering soaks most of it up, which is why "from start" is milder. In this test the channel fails 60 s into every run and is fine again at the start of the next, so the geometry flips back and forth three times per subject.
+
+I tried two fixes for the stale reference: forgetting (cap the update weight at 1/N, so the mean tracks roughly the last 30, 60 or 120 s), and restarting the mean's count whenever the bad-channel detector changes something. Neither is a clear win. A 30 s memory gets C4 noisy at 60 s from -11.8 to -9.9 but costs a little on clean data and on the from-start cases, and the restart helps some conditions and hurts others about equally. All of them are in `results/riemann_stress.json` under "variants"; the default stays the plain running mean.
+
+So the rule is: run this decoder with bad-channel repair on. It costs nothing on clean data (-0.2, CI -0.9 to +0.5), and with it the new decoder beats the old one in every condition here, worst case 62.7% against the old decoder's 60%-ish on clean data.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -470,7 +495,6 @@ tests/
 
 ## Roadmap
 
-- The stress tests (bad channels, eye confounds, dropouts) rerun on the re-centered decoder
 - Self-paced decoding live, with the re-centered decoder
 - A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader

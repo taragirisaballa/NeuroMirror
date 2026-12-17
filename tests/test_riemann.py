@@ -66,3 +66,26 @@ def test_tangent_space_transformer_uses_training_mean():
     model = TangentSpace().fit(covs[:20])
     np.testing.assert_allclose(model.transform(covs[20:]),
                                tangent_vectors(covs[20:], mean(covs[:20])))
+
+
+def test_memory_caps_the_update_weight():
+    _, covs = random_covariances(n=30)
+    plain, forgetful = RunningMean(6), RunningMean(6, memory=10)
+    for c in covs[:10]:
+        plain.update(c), forgetful.update(c)
+    np.testing.assert_allclose(forgetful.value, plain.value, rtol=1e-12)
+    expected = plain.value
+    for c in covs[10:]:
+        forgetful.update(c)
+        expected = geodesic(expected, c, 0.1)
+    np.testing.assert_allclose(forgetful.value, expected, rtol=1e-10)
+
+
+def test_memory_follows_a_change_that_the_plain_mean_misses():
+    _, before = random_covariances(n=400, seed=0)
+    _, after = random_covariances(n=200, seed=5)
+    plain, forgetful = RunningMean(6), RunningMean(6, memory=40)
+    for c in np.concatenate([before, after]):
+        plain.update(c), forgetful.update(c)
+    target = mean(after)
+    assert distance(forgetful.value, target) < 0.5 * distance(plain.value, target)

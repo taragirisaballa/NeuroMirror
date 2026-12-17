@@ -214,18 +214,26 @@ class LiveDecoder(StreamDecoder):
 
 class LiveRiemannDecoder(StreamDecoder):
     def __init__(self, model, channels, picks, rate, band=(8.0, 30.0), window=1.0, step=0.25,
-                 **options):
+                 memory=None, restart=None, **options):
         super().__init__(model, channels, picks, rate, band=band, **options)
         self.window = round(window * rate)
         self.step = round(step * rate)
-        self.running = RunningMean(len(picks))
+        windows = None if memory is None else round(memory / step)
+        self.restart = None if restart is None else round(restart / step)
+        self.running = RunningMean(len(picks), memory=windows)
 
     def start_run(self):
         super().start_run()
         self.next_end = self.window
         self.references = deque(maxlen=self.capacity // self.step + 1)
+        self.seen_changes = 0
 
     def _after_write(self):
+        if self.restart is not None and self.cleaner is not None:
+            changes = len(self.cleaner.changes)
+            if changes > self.seen_changes:
+                self.running.count = min(self.running.count, self.restart)
+            self.seen_changes = changes
         while self.next_end <= self.buffer.count:
             data = self.buffer.read(self.next_end - self.window, self.next_end)[0][self.picks]
             self.running.update(covariances(data[None])[0])

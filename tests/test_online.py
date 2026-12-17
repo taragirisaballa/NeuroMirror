@@ -135,3 +135,38 @@ def test_riemannian_decoder_matches_offline_exactly_across_runs(size):
             decoder.push_data(data[:, i : i + size], stamps[i : i + size], 0.0)
     assert len(decoder.decisions) == 6
     np.testing.assert_array_equal(np.array(spy.rows), np.array(expected))
+
+
+class FlagAt:
+    delay = 0
+
+    def __init__(self, sample):
+        self.sample = sample
+
+    def reset(self):
+        self.changes, self.position = [], 0
+
+    def process(self, chunk):
+        if self.position < self.sample <= self.position + chunk.shape[1]:
+            self.changes.append({"sample": self.sample})
+        self.position += chunk.shape[1]
+        return chunk
+
+
+@pytest.mark.parametrize("restart", [None, 2.0])
+def test_riemannian_decoder_restarts_its_reference_when_the_repair_changes(restart):
+    names = ["C3", "Cz", "C4", "Pz"]
+    data = np.random.default_rng(6).normal(0, 1e-5, (4, 160 * 30))
+    decoder = LiveRiemannDecoder(Spy(), names, ["C3", "Cz", "C4"], 160.0, restart=restart,
+                                 cleaner=FlagAt(160 * 20))
+    decoder.start_run()
+    counts = []
+    for i in range(0, data.shape[1], 10):
+        decoder.push_data(data[:, i : i + 10], 100 + np.arange(i, i + 10) / 160.0, 0.0)
+        counts.append(decoder.running.count)
+    windows = (data.shape[1] - 160) // 40 + 1
+    if restart is None:
+        assert counts[-1] == windows
+    else:
+        after = (data.shape[1] - 160 * 20) // 40 + 1
+        assert counts[-1] == 8 + after

@@ -69,8 +69,9 @@ def tangent_vectors(matrices, reference):
 
 
 class RunningMean:
-    def __init__(self, size, prior=None):
+    def __init__(self, size, prior=None, memory=None):
         self.prior = np.eye(size) if prior is None else prior
+        self.memory = memory
         self.reset()
 
     def reset(self):
@@ -78,7 +79,10 @@ class RunningMean:
 
     def update(self, matrix):
         self.count += 1
-        self.value = geodesic(self.value, matrix, 1.0 / self.count)
+        weight = 1.0 / self.count
+        if self.memory is not None:
+            weight = max(weight, 1.0 / self.memory)
+        self.value = geodesic(self.value, matrix, weight)
 
 
 class TangentSpace(BaseEstimator, TransformerMixin):
