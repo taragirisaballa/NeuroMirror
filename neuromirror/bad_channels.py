@@ -54,11 +54,20 @@ def _correlation(a, b):
     return np.divide((a * b).sum(axis=1), scale, out=np.zeros(len(a)), where=scale > 0)
 
 
+def _fisher(correlation):
+    return np.arctanh(np.clip(correlation, -0.999, 0.999))
+
+
+def calibrate(surveys, quantile=5.0):
+    names = [n for n in surveys[0] if all(n in s for s in surveys)]
+    return {n: float(np.percentile(np.concatenate([s[n] for s in surveys]), quantile)) for n in names}
+
+
 class BadChannelRepair:
     delay = 0
 
     def __init__(self, rate, channels, window=1.0, step=0.25, good=0.8, broken=0.3,
-                 alarm=4.0, recovery=8.0, flat=0.01, max_bad=0.5, positions=None):
+                 alarm=4.0, recovery=8.0, flat=0.01, max_bad=0.5, positions=None, normal=None):
         self.names = list(channels)
         self.channels = len(self.names)
         self.rate = rate
@@ -66,7 +75,10 @@ class BadChannelRepair:
         self.spline = SphericalSpline(positions)
         self.step = max(1, round(step * rate))
         self.window = self.step * max(1, round(window * rate / self.step))
-        self.reference = (np.arctanh(good) + np.arctanh(broken)) / 2
+        good = np.full(self.channels, np.arctanh(good))
+        if normal is not None:
+            good = np.minimum(good, [normal.get(n, np.inf) for n in self.names])
+        self.reference = (good + np.arctanh(broken)) / 2
         self.alarm, self.recovery, self.flat = alarm, recovery, flat
         self.max_bad = int(max_bad * self.channels)
         self._blend = (1 - np.cos(np.pi * np.arange(1, self.step + 1) / self.step)) / 2
@@ -87,6 +99,16 @@ class BadChannelRepair:
     def apply(self, data):
         self.reset()
         return self.process(data)
+
+    def survey(self, data):
+        self.reset()
+        scores = []
+        for end in range(self.window, data.shape[1] + 1, self.step):
+            measured = self.measure(data[:, end - self.window : end])
+            if measured is not None:
+                scores.append(_fisher(measured["correlation"]))
+        scores = np.array(scores).reshape(-1, self.channels)
+        return {n: scores[:, i] for i, n in enumerate(self.names)}
 
     def process(self, chunk):
         pieces = []
@@ -129,7 +151,7 @@ class BadChannelRepair:
         measured = self.measure(np.hstack(self._history))
         if measured is None:
             return
-        score = np.arctanh(np.clip(measured["correlation"], -0.999, 0.999))
+        score = _fisher(measured["correlation"])
         step = np.where(self.bad, score - self.reference, self.reference - score)
         self.evidence = np.maximum(0.0, self.evidence + step)
         switch = self.bad & (self.evidence > self.recovery)

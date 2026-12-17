@@ -5,7 +5,7 @@ from mne.channels.interpolation import _make_interpolation_matrix
 
 from neuromirror import open_recording
 from neuromirror.asr import ASR
-from neuromirror.bad_channels import BadChannelRepair, SphericalSpline, unit_sphere
+from neuromirror.bad_channels import BadChannelRepair, SphericalSpline, calibrate, unit_sphere
 from neuromirror.features import band_features, running_standardize
 from neuromirror.motor_imagery import load_trials
 from neuromirror.online import LiveDecoder
@@ -28,6 +28,47 @@ def scalp(seconds=40, seed=0, names=NAMES):
     activity = activity - np.array([np.convolve(a, np.ones(64) / 64, "same") for a in activity])
     signal = weights @ activity
     return 1e-5 * (signal + 0.02 * signal.std() * rng.normal(size=signal.shape))
+
+
+def weak_t7_recordings(count=5, seconds=40):
+    data = scalp(seconds=count * seconds)
+    t7 = NAMES.index("T7")
+    data[t7] += 1.6 * data[t7].std() * np.random.default_rng(5).normal(size=data.shape[1])
+    n = round(seconds * RATE)
+    return [data[:, i * n : (i + 1) * n] for i in range(count)]
+
+
+def learned_normal(recordings):
+    return calibrate([BadChannelRepair(RATE, NAMES).survey(r) for r in recordings])
+
+
+def test_calibration_learns_each_channels_own_normal():
+    surveys = [BadChannelRepair(RATE, NAMES).survey(r) for r in weak_t7_recordings()[:4]]
+    normal = calibrate(surveys)
+    assert set(normal) == set(NAMES)
+    assert normal["T7"] == np.percentile(np.concatenate([s["T7"] for s in surveys]), 5)
+    assert np.tanh(normal["T7"]) < 0.5 < 0.9 < np.tanh(normal["C3"])
+
+
+def test_channel_with_lower_but_normal_correlation_is_not_flagged():
+    *training, recording = weak_t7_recordings()
+    old = BadChannelRepair(RATE, NAMES)
+    old.apply(recording)
+    assert "T7" in {c["channel"] for c in old.changes if c["bad"]}
+    repair = BadChannelRepair(RATE, NAMES, normal=learned_normal(training))
+    np.testing.assert_array_equal(repair.apply(recording), recording)
+    assert repair.changes == []
+
+
+@pytest.mark.parametrize("channel", ["T7", "C3"])
+def test_calibrated_repair_still_catches_a_dead_channel(channel):
+    *training, recording = weak_t7_recordings()
+    recording = recording.copy()
+    recording[NAMES.index(channel), round(20 * RATE) :] = 0.0
+    repair = BadChannelRepair(RATE, NAMES, normal=learned_normal(training))
+    repair.apply(recording)
+    assert [(c["channel"], c["bad"]) for c in repair.changes] == [(channel, True)]
+    assert 20.0 < repair.changes[0]["time"] < 25.0
 
 
 def test_spline_matches_mne():
@@ -109,12 +150,14 @@ def test_full_cap_still_releases_and_queues_channels():
     assert repair.bad_names == ["Fz", "Pz"]
 
 
+@pytest.mark.parametrize("calibrated", [False, True])
 @pytest.mark.parametrize("size", [1, 7, 40, 1000])
-def test_output_does_not_depend_on_chunk_size(size):
+def test_output_does_not_depend_on_chunk_size(size, calibrated):
     data = BadChannels(RATE, NAMES, round(40 * RATE), names=["C3", "Pz"], mode="flat",
                        onset=12.0).transform(scalp(), 0)
-    whole = BadChannelRepair(RATE, NAMES).apply(data)
-    repair = BadChannelRepair(RATE, NAMES)
+    normal = learned_normal(weak_t7_recordings()[:4]) if calibrated else None
+    whole = BadChannelRepair(RATE, NAMES, normal=normal).apply(data)
+    repair = BadChannelRepair(RATE, NAMES, normal=normal)
     pieces = [repair.process(data[:, i : i + size]) for i in range(0, data.shape[1], size)]
     np.testing.assert_array_equal(np.concatenate(pieces, axis=1), whole)
     assert len(repair.changes) == 2
@@ -139,7 +182,8 @@ class Spy:
         return [len(self.rows) % 2]
 
 
-def test_live_decoder_with_repair_matches_offline_exactly(tmp_path):
+@pytest.mark.parametrize("calibrated", [False, True])
+def test_live_decoder_with_repair_matches_offline_exactly(tmp_path, calibrated):
     info = mne.create_info(NAMES, RATE, "eeg")
     raw = mne.io.RawArray(scalp(seed=4), info, verbose="error")
     raw.set_annotations(mne.Annotations([1, 6, 11, 16, 21, 26, 31], [4] * 7,
@@ -150,7 +194,8 @@ def test_live_decoder_with_repair_matches_offline_exactly(tmp_path):
     def corrupt(recording):
         return [BadChannels.from_recording(recording, names=["C3"], mode="flat", onset=14.0)]
 
-    offline = BadChannelRepair(RATE, NAMES)
+    normal = learned_normal(weak_t7_recordings()[:4]) if calibrated else None
+    offline = BadChannelRepair(RATE, NAMES, normal=normal)
     trials, labels, channels, rate = load_trials([path], method="causal", scenarios=corrupt,
                                                  cleaner=offline.apply)
     assert [(c["channel"], c["bad"]) for c in offline.changes] == [("C3", True)]
@@ -158,7 +203,7 @@ def test_live_decoder_with_repair_matches_offline_exactly(tmp_path):
     rows = [channels.index(p) for p in picks]
     features = band_features(trials[:, rows], rate, picks)[0]
     prior = (features.mean(0), features.std(0))
-    spy, live = Spy(), BadChannelRepair(RATE, NAMES)
+    spy, live = Spy(), BadChannelRepair(RATE, NAMES, normal=normal)
     decoder = LiveDecoder(spy, *prior, channels, picks, lambda t: band_features(t, rate, picks)[0],
                           rate, warmup=2, cleaner=live)
     recording = open_recording(path)

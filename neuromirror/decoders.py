@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .bad_channels import BadChannelRepair
+from .bad_channels import BadChannelRepair, calibrate
 from .decoding import gradient_boosting
 from .features import band_features, running_standardize
 from .motor_imagery import bandpass
@@ -37,6 +37,7 @@ def cue_samples(run, classes, rate, stop):
 class Decoder:
     name = "decoder"
     self_paced = False
+    calibrated = False
 
     def __init__(self, picks=SENSORIMOTOR, rate=160.0, trial=(0.5, 3.5)):
         self.picks, self.rate, self.trial = list(picks), rate, trial
@@ -46,9 +47,8 @@ class Decoder:
     def cleaner(self, channels):
         return None
 
-    def filtered(self, run, band):
+    def filtered(self, run, band, cleaner=None):
         data = bandpass(run.data, self.rate, band, "causal")
-        cleaner = self.cleaner(run.names)
         if cleaner is not None:
             data = cleaner.apply(data)
         return (data - data.mean(axis=0))[[run.names.index(c) for c in self.picks]]
@@ -65,7 +65,7 @@ class BandPowerDecoder(Decoder):
     def prepare(self, runs, task):
         rows, labels = [], []
         for run in runs:
-            data = self.filtered(run, (1.0, 40.0))
+            data = self.filtered(run, (1.0, 40.0), self.cleaner(run.names))
             cues = cue_samples(run, task.classes, self.rate, self.stop)
             if cues:
                 trials = np.stack([data[:, c + self.start : c + self.stop] for c, _ in cues])
@@ -99,18 +99,23 @@ class RecenteredDecoder(Decoder):
 
     def __init__(self, band=(8.0, 30.0), window=1.0, step=0.25, repair=False, **options):
         super().__init__(**options)
-        self.band, self.repair = band, repair
+        self.band, self.repair, self.calibrated = band, repair, repair
         self.window, self.step = round(window * self.rate), round(step * self.rate)
         self.name = "re-centered tangent space" + (", bad-channel repair" if repair else "")
 
-    def cleaner(self, channels):
-        return BadChannelRepair(self.rate, channels) if self.repair else None
+    def cleaner(self, channels, fitted=None):
+        if not self.repair or fitted is None:
+            return None
+        return BadChannelRepair(self.rate, channels, normal=fitted[2])
 
-    def prepare(self, runs, task):
+    def prepare(self, runs, task, fitted=None):
         running = RunningMean(len(self.picks))
-        out = {"trials": [], "labels": [], "windows": [], "window_labels": [], "window_ends": []}
+        out = {"trials": [], "labels": [], "windows": [], "window_labels": [], "window_ends": [], "survey": []}
         for run in runs:
-            data = self.filtered(run, self.band)
+            if self.repair and fitted is None:
+                out["survey"].append(BadChannelRepair(self.rate, run.names).survey(
+                    bandpass(run.data, self.rate, self.band, "causal")))
+            data = self.filtered(run, self.band, self.cleaner(run.names, fitted))
             ends = window_ends(run.n_samples, self.window, self.step)
             references = []
             window_covs = covariances(np.stack([data[:, e - self.window : e] for e in ends]))
@@ -133,14 +138,15 @@ class RecenteredDecoder(Decoder):
     def fit(self, prepared):
         trials = linear().fit(np.vstack([p["trials"] for p in prepared]),
                               np.concatenate([p["labels"] for p in prepared]))
+        normal = calibrate([s for p in prepared for s in p["survey"]]) if self.repair else None
         if not prepared[0]["window_labels"]:
-            return trials, None
+            return trials, None, normal
         X = np.vstack([w for p in prepared for w in p["windows"]])
         y = np.concatenate([w for p in prepared for w in p["window_labels"]])
-        return trials, linear().fit(X[y >= 0], y[y >= 0])
+        return trials, linear().fit(X[y >= 0], y[y >= 0]), normal
 
     def offline(self, fitted, prepared):
-        trials, windows = fitted
+        trials, windows = fitted[:2]
         predictions = trials.predict(prepared["trials"])
         out = []
         for run, (rows, ends) in enumerate(zip(prepared["windows"], prepared["window_ends"])):
@@ -151,11 +157,11 @@ class RecenteredDecoder(Decoder):
                 "windows": out}
 
     def stream(self, fitted, channels, task, speed=1.0, **options):
-        trials, windows = fitted
+        trials, windows = fitted[:2]
         return LiveRiemannDecoder(trials, channels, self.picks, self.rate, band=self.band,
                                   window=self.window / self.rate, step=self.step / self.rate,
                                   window_model=windows, tmin=self.trial[0], tmax=self.trial[1],
-                                  labels=tuple(task.classes), cleaner=self.cleaner(channels),
+                                  labels=tuple(task.classes), cleaner=self.cleaner(channels, fitted),
                                   speed=speed, **options)
 
 
@@ -202,7 +208,7 @@ class ErpDecoder(Decoder):
     def prepare(self, runs, task):
         rows, labels, keys = [], [], []
         for k, run in enumerate(runs):
-            data = self.filtered(run, self.band)
+            data = self.filtered(run, self.band, self.cleaner(run.names))
             cues = cue_samples(run, task.classes, self.rate, self.stop)
             if cues:
                 rows.append(self.featurize(np.stack([data[:, c + self.start : c + self.stop] for c, _ in cues])))
