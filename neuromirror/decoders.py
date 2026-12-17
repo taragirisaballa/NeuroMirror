@@ -1,0 +1,146 @@
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+from .bad_channels import BadChannelRepair
+from .decoding import gradient_boosting
+from .features import band_features, running_standardize
+from .motor_imagery import bandpass
+from .online import LiveDecoder, LiveRiemannDecoder
+from .riemann import RunningMean, covariances, tangent_vectors
+from .self_paced import window_ends, window_labels
+
+SENSORIMOTOR = [p + s for p in ("Fc", "C", "Cp") for s in ("5", "3", "1", "z", "2", "4", "6")]
+
+
+def linear():
+    return make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000))
+
+
+def cue_samples(run, classes, rate, stop):
+    cues = []
+    for event in run.events:
+        onset = round(event.onset * rate)
+        if event.label in classes and onset + stop <= run.n_samples:
+            cues.append((onset, classes[event.label]))
+    return cues
+
+
+class Decoder:
+    name = "decoder"
+    self_paced = False
+
+    def __init__(self, picks=SENSORIMOTOR, rate=160.0, trial=(0.5, 3.5)):
+        self.picks, self.rate, self.trial = list(picks), rate, trial
+        self.start, self.stop = round(trial[0] * rate), round(trial[1] * rate)
+
+    def cleaner(self, channels):
+        return None
+
+    def filtered(self, run, band):
+        data = bandpass(run.data, self.rate, band, "causal")
+        cleaner = self.cleaner(run.names)
+        if cleaner is not None:
+            data = cleaner.apply(data)
+        return (data - data.mean(axis=0))[[run.names.index(c) for c in self.picks]]
+
+    def live_outputs(self, live, classes):
+        trials = [(classes[d["label"]], d["prediction"]) for d in live.decisions]
+        windows = [(w["run"], w["sample"], w["proba"]) for w in getattr(live, "windows", [])]
+        return {"trials": trials, "windows": windows}
+
+
+class BandPowerDecoder(Decoder):
+    name = "band power + boosting"
+
+    def prepare(self, runs, task):
+        rows, labels = [], []
+        for run in runs:
+            data = self.filtered(run, (1.0, 40.0))
+            cues = cue_samples(run, task.classes, self.rate, self.stop)
+            if cues:
+                trials = np.stack([data[:, c + self.start : c + self.stop] for c, _ in cues])
+                rows.append(band_features(trials, self.rate, self.picks)[0])
+                labels += [label for _, label in cues]
+        return {"rows": np.vstack(rows), "labels": np.array(labels)}
+
+    def fit(self, prepared):
+        X = np.vstack([p["rows"] for p in prepared])
+        prior = (X.mean(axis=0), X.std(axis=0))
+        scaled = np.vstack([running_standardize(p["rows"], *prior) for p in prepared])
+        model = gradient_boosting().fit(scaled, np.concatenate([p["labels"] for p in prepared]))
+        return model, prior
+
+    def offline(self, fitted, prepared):
+        model, prior = fitted
+        predictions = model.predict(running_standardize(prepared["rows"], *prior))
+        return {"trials": [(int(y), int(p)) for y, p in zip(prepared["labels"], predictions)],
+                "windows": []}
+
+    def stream(self, fitted, channels, task, speed=1.0, **options):
+        model, prior = fitted
+        return LiveDecoder(model, *prior, channels, self.picks,
+                           lambda t: band_features(t, self.rate, self.picks)[0], self.rate,
+                           tmin=self.trial[0], tmax=self.trial[1], labels=tuple(task.classes),
+                           cleaner=self.cleaner(channels), speed=speed, **options)
+
+
+class RecenteredDecoder(Decoder):
+    self_paced = True
+
+    def __init__(self, band=(8.0, 30.0), window=1.0, step=0.25, repair=False, **options):
+        super().__init__(**options)
+        self.band, self.repair = band, repair
+        self.window, self.step = round(window * self.rate), round(step * self.rate)
+        self.name = "re-centered tangent space" + (", bad-channel repair" if repair else "")
+
+    def cleaner(self, channels):
+        return BadChannelRepair(self.rate, channels) if self.repair else None
+
+    def prepare(self, runs, task):
+        running = RunningMean(len(self.picks))
+        out = {"trials": [], "labels": [], "windows": [], "window_labels": [], "window_ends": []}
+        for run in runs:
+            data = self.filtered(run, self.band)
+            ends = window_ends(run.n_samples, self.window, self.step)
+            references = []
+            window_covs = covariances(np.stack([data[:, e - self.window : e] for e in ends]))
+            for c in window_covs:
+                running.update(c)
+                references.append(running.value)
+            out["windows"].append(np.stack([tangent_vectors(c, r) for c, r in zip(window_covs, references)]))
+            out["window_labels"].append(window_labels(ends, self.window, self.rate, run.events,
+                                                      states=task.states))
+            out["window_ends"].append(ends)
+            for cue, label in cue_samples(run, task.classes, self.rate, self.stop):
+                k = np.searchsorted(ends, cue + self.stop, side="right") - 1
+                trial = covariances(data[None, :, cue + self.start : cue + self.stop])[0]
+                out["trials"].append(tangent_vectors(trial, references[k]))
+                out["labels"].append(label)
+        out["trials"], out["labels"] = np.stack(out["trials"]), np.array(out["labels"])
+        return out
+
+    def fit(self, prepared):
+        trials = linear().fit(np.vstack([p["trials"] for p in prepared]),
+                              np.concatenate([p["labels"] for p in prepared]))
+        X = np.vstack([w for p in prepared for w in p["windows"]])
+        y = np.concatenate([w for p in prepared for w in p["window_labels"]])
+        return trials, linear().fit(X[y >= 0], y[y >= 0])
+
+    def offline(self, fitted, prepared):
+        trials, windows = fitted
+        predictions = trials.predict(prepared["trials"])
+        out = []
+        for run, (rows, ends) in enumerate(zip(prepared["windows"], prepared["window_ends"])):
+            out += [(run, int(e), p) for e, p in zip(ends, windows.predict_proba(rows))]
+        return {"trials": [(int(y), int(p)) for y, p in zip(prepared["labels"], predictions)],
+                "windows": out}
+
+    def stream(self, fitted, channels, task, speed=1.0, **options):
+        trials, windows = fitted
+        return LiveRiemannDecoder(trials, channels, self.picks, self.rate, band=self.band,
+                                  window=self.window / self.rate, step=self.step / self.rate,
+                                  window_model=windows, tmin=self.trial[0], tmax=self.trial[1],
+                                  labels=tuple(task.classes), cleaner=self.cleaner(channels),
+                                  speed=speed, **options)

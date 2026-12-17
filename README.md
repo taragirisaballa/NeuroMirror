@@ -446,6 +446,42 @@ Latency per window at 1x, from when the window's last sample was due:
 
 There's no chunk wait because windows end every 40 samples and chunks are 10, so a window always ends on a chunk's last sample. A command goes out about 7 ms after the sample that triggered it, well inside the 250 ms between windows. One 10x window took 1.4 s (p99 there is 5.7 ms). That's a single stall in an 84-minute run; the commands still matched exactly, because the decoder catches up from the buffer instead of skipping.
 
+## The live benchmark (step 15)
+
+Steps 5-14 were each their own script, written for one decoder. `neuromirror/benchmark.py` turns all of it into one run: give it a dataset and a decoder, and it trains leave-subjects-out, streams every subject through the decoder live under 29 conditions, checks live against offline and writes a live-readiness report (`results/live_readiness.md`).
+
+A decoder (`neuromirror/decoders.py`) has to provide:
+
+- `prepare(runs, task)`: whatever it needs from a subject for training, computed offline. This runs once per subject in parallel and gets cached, so 10 folds don't redo the work.
+- `fit(prepared)`: train on the training subjects.
+- `stream(fitted, channels, task)`: a live decoder that takes samples and events as they arrive.
+- `offline(fitted, prepared)`: the same decoder run offline, used as the reference the live version has to match.
+
+A dataset (`neuromirror/datasets.py`) lists subjects, gives each subject's runs and says which events are classes and which are rest. PhysioNet is the only one so far.
+
+What a run does:
+
+1. **Live vs offline**: every subject live (10-sample chunks) against the offline reference; 3 subjects again in chunks of 1 and in uneven chunks (1, 7, 50, 3, 23, 160); the same 3 over real LSL at 1x and 10x. Decisions and commands have to be identical. Probabilities can differ in the last digits: averaging across channels for a 1-sample chunk adds the numbers in a different order than for a 10-sample chunk, so the rounding changes around 1e-13. The report shows the largest difference.
+2. **Stress**: blinks, muscle, line noise and drift (3 sizes each), C3/C4 failing from the start or at 60 s, and 5 network loss patterns, each scored as a paired gap against clean.
+3. **Shortcut check**: trained with cue-locked blinks or saccades, tested on clean data.
+4. **Self-paced**: if the decoder scores windows, CUSUM thresholds are picked on other subjects for 0.5, 1 and 2 false alarms a minute, then scored against random commands.
+5. **Latency**: per stage, over real LSL at 1x and 10x.
+
+The report turns these into pass/flag lines with the rules written out: live must match offline exactly, p99 latency under 100 ms at 1x, accuracy CI above chance, no condition losing more than 1 point (CI below 0), no shortcut losing 2 points or more.
+
+Check first: the benchmark is new code doing what steps 5-14 did, so it has to give the same answers. `experiments/live_benchmark.py` runs it for three decoders and compares 40 numbers against the earlier results. All 40 match: step 12's offline accuracy for every subject, every step 13 condition (with and without repair), step 14's self-paced commands for every subject, and step 5's band-power accuracy for every subject when run with step 5's folds. A few summary numbers differ in the last digit (about 1e-16) because the old scripts added subjects up in fold order. The trial counts are identical.
+
+| | Band power | Re-centered | Re-centered + repair |
+|---|---|---|---|
+| Live matches offline | pass | pass | pass |
+| p99 latency at 1x | 70.1 ms | 63.8 ms | 64.8 ms |
+| Clean accuracy | 59.1% | 66.5% | 66.3% |
+| Worst stress condition | -4.3 (both bad, from start) | -14.3 (both bad, at 60 s) | -3.6 (both bad, at 60 s) |
+| Shortcut through eye movements | none | none | none |
+| Self-paced at ~1 false alarm/min | not supported | 13.0% hit (random 5.6%) | 12.5% hit (random 5.6%) |
+
+The whole run takes about 25 minutes for band power and 40-45 minutes for the re-centered decoders on this laptop, including 20 minutes of real-time LSL each. Adding a decoder means writing those four methods; adding a dataset means listing subjects and runs.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -514,13 +550,17 @@ neuromirror/
   network.py        packet loss (Gilbert-Elliott) and stalls
   self_paced.py     sliding-window decoding and command triggers (CUSUM, dwell)
   riemann.py        covariance geometry: Karcher mean, tangent space, running re-centering
+  datasets.py       datasets for the benchmark (PhysioNet motor imagery)
+  decoders.py       benchmark decoders: band power, re-centered tangent space
+  benchmark.py      the live benchmark: training, streaming under stress, live vs offline checks
+  report.py         live-readiness report
 experiments/        runnable analyses
 tests/
 ```
 
 ## Roadmap
 
-- A live benchmark: any dataset, any decoder and a set of stress scenarios, giving a live-readiness report
+- More datasets in the benchmark, to show it works beyond PhysioNet
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did

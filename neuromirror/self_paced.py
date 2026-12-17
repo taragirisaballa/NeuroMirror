@@ -7,15 +7,15 @@ def window_ends(n_samples, length, step):
     return np.arange(length, n_samples + 1, step)
 
 
-def window_labels(ends, length, rate, events, settle=0.5):
+def window_labels(ends, length, rate, events, settle=0.5, states=STATES):
     labels = np.full(len(ends), -1)
     for event in events:
-        if event.label not in STATES:
+        if event.label not in states:
             continue
         first = round((event.onset + settle) * rate)
         last = round((event.onset + event.duration) * rate)
         inside = (ends - length >= first) & (ends <= last)
-        labels[inside] = STATES[event.label]
+        labels[inside] = states[event.label]
     return labels
 
 
@@ -74,9 +74,9 @@ def run_trigger(trigger, probabilities, times):
     return commands
 
 
-def score_commands(commands, events, duration, grace=1.0):
-    tasks = [(e.onset, e.onset + e.duration + grace, STATES[e.label]) for e in events
-             if e.label in ("T1", "T2")]
+def score_commands(commands, events, duration, grace=1.0, states=STATES):
+    tasks = [(e.onset, e.onset + e.duration + grace, states[e.label]) for e in events
+             if states.get(e.label, 0) > 0]
     hits = wrong = 0
     delays, used = [], set()
     for start, stop, label in tasks:
