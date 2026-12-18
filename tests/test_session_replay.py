@@ -1,0 +1,64 @@
+import numpy as np
+import pytest
+
+pytest.importorskip("pynwb")
+
+from neuromirror.session import open_session
+from neuromirror.session_replay import WATERMARK, SessionReplay, compare_session, receive_session, trial_events
+from test_session import write_nwb
+
+
+def poisson_spikes(units=4, seconds=2.0, rate=40.0, seed=0):
+    rng = np.random.default_rng(seed)
+    return [np.unique(rng.integers(1, round(seconds * 1000), rng.poisson(rate * seconds))) / 1000
+            for _ in range(units)]
+
+
+def stream(session, name, **options):
+    replay = SessionReplay(session, name=name, linger=0.5, **options)
+    replay.start(wait_for_receiver=10)
+    received = receive_session(name, timeout=10, idle=1.0)
+    replay.join()
+    return replay, received
+
+
+@pytest.mark.parametrize("speed", [1.0, 10.0])
+def test_spikes_behavior_and_events_arrive_exactly(tmp_path, speed):
+    with open_session(write_nwb(tmp_path / "s.nwb", spikes=poisson_spikes())) as session:
+        replay, received = stream(session, f"nm-test-session-{speed:g}", signals=("hand_vel",), speed=speed)
+        report = compare_session(replay, received)
+        assert replay.state == "finished"
+        assert report["spikes received"] == report["spikes sent"] == session.spikes.count
+        assert all(v for k, v in report.items() if not k.startswith("spikes "))
+        stamps = received.spike_stamps[received.spikes[:, 0] != WATERMARK]
+        ticks = received.spikes[received.spikes[:, 0] != WATERMARK, 1]
+        np.testing.assert_allclose(np.diff(stamps), np.diff(ticks) * 0.001 / speed, atol=1e-9)
+        assert np.all(received.arrivals - received.spike_stamps > -1e-3)
+
+
+def test_watermarks_close_every_period_even_without_spikes(tmp_path):
+    with open_session(write_nwb(tmp_path / "s.nwb", spikes=[[0.001], [1.999]])) as session:
+        replay, received = stream(session, "nm-test-quiet", speed=10.0, period=0.05)
+        marks = received.spikes[received.spikes[:, 0] == WATERMARK, 1]
+        assert marks.tolist() == list(range(50, 2001, 50))
+        assert compare_session(replay, received)["watermarks contiguous"]
+
+
+def test_window_keeps_only_spikes_inside_it(tmp_path):
+    with open_session(write_nwb(tmp_path / "s.nwb", spikes=[[0.101, 0.5, 0.9, 1.5]])) as session:
+        replay = SessionReplay(session, start=0.5, stop=1.0)
+        assert replay.ticks.tolist() == [500, 900]
+        assert [label for _, label in replay.events] == ["trial 0 stop"]
+
+
+def test_trial_events_skip_missing_times():
+    trials = {"start_time": np.array([0.0, 1.0]), "move_onset_time": np.array([0.3, np.nan]),
+              "split": np.array(["a", "b"])}
+    assert trial_events(trials) == [(0.0, "trial 0 start"), (0.3, "trial 0 move_onset"), (1.0, "trial 1 start")]
+
+
+def test_irregular_signal_is_refused(tmp_path):
+    with open_session(write_nwb(tmp_path / "s.nwb")) as session:
+        session.signals["hand_vel"].rate = None
+        with pytest.raises(ValueError, match="irregular"):
+            SessionReplay(session, signals=("hand_vel",))
