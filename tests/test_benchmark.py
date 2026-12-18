@@ -223,7 +223,8 @@ def test_live_decoders_match_their_offline_reference(decoder):
     task = Synthetic()
     fitted = decoder.fit([decoder.prepare(task.runs(s), task) for s in (2, 3, 4)])
     runs = task.runs(1)
-    offline = decoder.offline(fitted, decoder.prepare(runs, task))
+    prepared = decoder.prepare(runs, task, fitted) if decoder.calibrated else decoder.prepare(runs, task)
+    offline = decoder.offline(fitted, prepared)
     for chunks in (10, [1, 7, 50, 3]):
         live = decoder.live_outputs(stream_runs(decoder.stream(fitted, NAMES, task), runs, chunks), task.classes)
         assert live["trials"] == offline["trials"]
@@ -292,9 +293,10 @@ def test_loss_levels_follow_the_stated_rules():
     assert loss_level({"mean": -0.08, "ci95": (-0.10, -0.06)}) == "large loss"
 
 
-def test_benchmark_runs_end_to_end_on_a_small_dataset():
+@pytest.mark.parametrize("repair", [False, True])
+def test_benchmark_runs_end_to_end_on_a_small_dataset(repair):
     task = Synthetic(subjects=6, runs=2, seconds=40)
-    report = run_benchmark(task, RecenteredDecoder(), workers=2, lsl_subjects=(1,), speeds=(), n_folds=3,
+    report = run_benchmark(task, RecenteredDecoder(repair=repair), workers=2, lsl_subjects=(1,), speeds=(), n_folds=3,
                            conditions=["blinks 150 uV", list(BAD_CHANNELS)[1], "loss 5%, 50 ms bursts"],
                            cheats=[list(CHEATS)[1]], log=lambda m: None)
     assert report["subjects"] == 6 and report["chance"] == 0.5

@@ -119,6 +119,13 @@ def _prepare(job):
         return subject, meta, {n: decoder.prepare(corrupt(runs, n, task), task) for n in names}
 
 
+def _prepare_calibrated(job):
+    task, decoder, subject, fitted = job
+    mne.set_log_level("error")
+    with threadpool_limits(1):
+        return subject, decoder.prepare(task.runs(subject), task, fitted)
+
+
 def _stream(job):
     task, decoder, subject, plan = job
     mne.set_log_level("error")
@@ -336,6 +343,9 @@ def run_benchmark(task, decoder, workers=None, lsl_subjects=CHECK_SUBJECTS, spee
                 for s in test:
                     fitted[s, name] = model
         log("trained")
+        tested_on = {s: prepared[s]["clean"] for s in ids}
+        if decoder.calibrated:
+            tested_on = dict(pool.map(_prepare_calibrated, [(task, decoder, s, fitted[s, "clean"]) for s in ids]))
 
         plans = []
         for s in ids:
@@ -349,7 +359,7 @@ def run_benchmark(task, decoder, workers=None, lsl_subjects=CHECK_SUBJECTS, spee
         live = dict(pool.map(_stream, plans))
         log(f"streamed {len(tested) + len(cheats)} conditions + checks, {(time.monotonic() - began) / 60:.1f} min")
 
-    offline = {s: decoder.offline(fitted[s, "clean"], prepared[s]["clean"]) for s in ids}
+    offline = {s: decoder.offline(fitted[s, "clean"], tested_on[s]) for s in ids}
     balanced = getattr(task, "balanced", False)
     clean = {s: trial_accuracy(live[s]["clean"], balanced) for s in ids}
     report = {"dataset": task.name, "decoder": decoder.name, "chance": 1 / len(task.classes),
