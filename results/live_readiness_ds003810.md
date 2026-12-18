@@ -5,7 +5,7 @@ Dataset: OpenNeuro ds003810: hand motor imagery vs rest, 15-channel low-cost EEG
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 76.9 ms at 1x (budget 100 ms) |
+| Keeps up in real time | **pass** | p99 total latency 79.6 ms at 1x (budget 100 ms) |
 | Better than chance | **pass** | 56.5% (CI 52.7% to 60.3%) |
 | Holds up under stress | **flag** | loss 5%, 500 ms bursts: small loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
@@ -68,24 +68,24 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 40.00 / 72.00 ms |
-| transport | 0.76 / 3.19 ms |
-| filter, cleaning, running mean | 0.11 / 0.65 ms |
-| features | 0.68 / 6.15 ms |
-| scaling | 0.01 / 0.14 ms |
-| model | 1.28 / 14.50 ms |
-| total | 41.89 / 76.93 ms |
+| transport | 1.55 / 3.43 ms |
+| filter, cleaning, running mean | 0.39 / 0.50 ms |
+| features | 1.66 / 3.05 ms |
+| scaling | 0.04 / 0.08 ms |
+| model | 3.26 / 5.06 ms |
+| total | 45.45 / 79.62 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 4.00 / 7.20 ms |
-| transport | 0.63 / 2.00 ms |
-| filter, cleaning, running mean | 0.04 / 0.30 ms |
-| features | 0.40 / 1.78 ms |
-| scaling | 0.01 / 0.05 ms |
-| model | 0.81 / 3.15 ms |
-| total | 5.91 / 12.95 ms |
+| transport | 1.18 / 3.04 ms |
+| filter, cleaning, running mean | 0.20 / 0.39 ms |
+| features | 1.36 / 2.10 ms |
+| scaling | 0.03 / 0.06 ms |
+| model | 2.83 / 3.87 ms |
+| total | 9.36 / 14.33 ms |
 
 ## Rules
 
@@ -102,7 +102,7 @@ Dataset: OpenNeuro ds003810: hand motor imagery vs rest, 15-channel low-cost EEG
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 80.5 ms at 1x (budget 100 ms) |
+| Keeps up in real time | **pass** | p99 total latency 79.5 ms at 1x (budget 100 ms) |
 | Better than chance | **pass** | 73.2% (CI 67.2% to 79.1%) |
 | Holds up under stress | **flag** | muscle 30 uV: small loss, muscle 90 uV: large loss, line noise 500 uV: large loss, C3 flat from start: large loss, C3 flat at 60 s: large loss, C4 noisy from start: large loss, C4 noisy at 60 s: large loss, C3 flat + C4 noisy from start: large loss, C3 flat + C4 noisy at 60 s: large loss, loss 1%, 50 ms bursts: small loss, loss 5%, 50 ms bursts: large loss, loss 10%, 50 ms bursts: large loss, loss 5%, 500 ms bursts: small loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
@@ -165,24 +165,24 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 40.00 / 72.00 ms |
-| transport | 1.16 / 3.55 ms |
-| filter, cleaning, running mean | 0.55 / 4.12 ms |
-| features | 1.73 / 4.01 ms |
+| transport | 1.40 / 3.25 ms |
+| filter, cleaning, running mean | 0.47 / 3.36 ms |
+| features | 2.05 / 3.13 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.67 / 1.93 ms |
-| total | 41.34 / 80.52 ms |
+| model | 0.83 / 1.47 ms |
+| total | 42.09 / 79.53 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 4.00 / 7.20 ms |
-| transport | 1.02 / 2.26 ms |
-| filter, cleaning, running mean | 0.21 / 2.28 ms |
-| features | 1.30 / 3.28 ms |
+| transport | 1.22 / 2.39 ms |
+| filter, cleaning, running mean | 0.20 / 2.16 ms |
+| features | 1.35 / 2.02 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.56 / 1.03 ms |
-| total | 7.50 / 12.75 ms |
+| model | 0.60 / 1.02 ms |
+| total | 7.39 / 12.57 ms |
 
 ## Rules
 
@@ -199,9 +199,9 @@ Dataset: OpenNeuro ds003810: hand motor imagery vs rest, 15-channel low-cost EEG
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 79.6 ms at 1x (budget 100 ms) |
-| Better than chance | **pass** | 69.0% (CI 63.4% to 74.6%) |
-| Holds up under stress | **flag** | line noise 500 uV: large loss, C3 flat at 60 s: small loss, C4 noisy from start: small loss, C4 noisy at 60 s: small loss, C3 flat + C4 noisy from start: large loss, C3 flat + C4 noisy at 60 s: large loss, loss 10%, 50 ms bursts: large loss |
+| Keeps up in real time | **pass** | p99 total latency 79.9 ms at 1x (budget 100 ms) |
+| Better than chance | **pass** | 73.3% (CI 67.8% to 78.8%) |
+| Holds up under stress | **flag** | muscle 10 uV: small loss, muscle 30 uV: small loss, muscle 90 uV: large loss, line noise 500 uV: large loss, C3 flat from start: large loss, C3 flat at 60 s: large loss, C4 noisy from start: large loss, C4 noisy at 60 s: large loss, C3 flat + C4 noisy from start: large loss, C3 flat + C4 noisy at 60 s: large loss, loss 1%, 50 ms bursts: small loss, loss 5%, 50 ms bursts: large loss, loss 10%, 50 ms bursts: large loss, loss 5%, 500 ms bursts: small loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
 | Self-paced commands beat random | **not scored** | needs a decoder with window output and a dataset with rest/task periods |
 
@@ -217,33 +217,33 @@ Dataset: OpenNeuro ds003810: hand motor imagery vs rest, 15-channel low-cost EEG
 
 ## Accuracy under stress
 
-Clean accuracy: 69.0% (CI 63.4% to 74.6%). Gaps are paired against clean, in points.
+Clean accuracy: 73.3% (CI 67.8% to 78.8%). Gaps are paired against clean, in points.
 
 | Condition | Accuracy | Gap (95% CI) | Verdict |
 |---|---|---|---|
-| blinks 75 uV | 69.0% | -0.0 (-0.2 to +0.2) | no loss |
-| blinks 150 uV | 69.2% | +0.2 (-0.0 to +0.4) | no loss |
-| blinks 300 uV | 68.9% | -0.1 (-0.6 to +0.3) | no loss |
-| muscle 10 uV | 68.4% | -0.6 (-1.9 to +0.8) | no loss |
-| muscle 30 uV | 67.5% | -1.5 (-3.4 to +0.3) | no loss |
-| muscle 90 uV | 66.7% | -2.3 (-5.0 to +0.5) | no loss |
-| line noise 20 uV | 69.1% | +0.1 (-0.3 to +0.4) | no loss |
-| line noise 100 uV | 69.1% | +0.1 (-1.3 to +1.5) | no loss |
-| line noise 500 uV | 60.9% | -8.1 (-13.1 to -3.1) | large loss |
-| drift 50 uV | 69.0% | +0.0 (+0.0 to +0.0) | no loss |
-| drift 200 uV | 69.1% | +0.1 (-0.1 to +0.2) | no loss |
-| drift 800 uV | 69.1% | +0.1 (-0.1 to +0.3) | no loss |
-| C3 flat from start | 67.2% | -1.9 (-4.5 to +0.7) | no loss |
-| C3 flat at 60 s | 66.4% | -2.6 (-5.2 to -0.0) | small loss |
-| C4 noisy from start | 64.4% | -4.6 (-6.3 to -2.9) | small loss |
-| C4 noisy at 60 s | 65.4% | -3.6 (-5.8 to -1.4) | small loss |
-| C3 flat + C4 noisy from start | 59.1% | -9.9 (-11.8 to -8.0) | large loss |
-| C3 flat + C4 noisy at 60 s | 57.1% | -11.9 (-17.0 to -6.7) | large loss |
-| loss 1%, 50 ms bursts | 66.7% | -2.3 (-5.1 to +0.5) | no loss |
-| loss 5%, 50 ms bursts | 65.4% | -3.6 (-8.0 to +0.8) | no loss |
-| loss 10%, 50 ms bursts | 62.5% | -6.5 (-9.3 to -3.6) | large loss |
-| loss 1%, 500 ms bursts | 68.9% | -0.1 (-1.4 to +1.3) | no loss |
-| loss 5%, 500 ms bursts | 67.1% | -1.9 (-4.1 to +0.3) | no loss |
+| blinks 75 uV | 73.3% | +0.0 (-0.2 to +0.2) | no loss |
+| blinks 150 uV | 73.2% | -0.1 (-0.2 to +0.1) | no loss |
+| blinks 300 uV | 73.3% | +0.0 (-0.3 to +0.3) | no loss |
+| muscle 10 uV | 71.7% | -1.6 (-2.7 to -0.5) | small loss |
+| muscle 30 uV | 69.2% | -4.1 (-5.4 to -2.8) | small loss |
+| muscle 90 uV | 66.9% | -6.4 (-9.2 to -3.6) | large loss |
+| line noise 20 uV | 73.3% | +0.1 (-0.5 to +0.6) | no loss |
+| line noise 100 uV | 71.4% | -1.9 (-4.2 to +0.5) | no loss |
+| line noise 500 uV | 61.8% | -11.4 (-16.2 to -6.7) | large loss |
+| drift 50 uV | 73.3% | +0.0 (+0.0 to +0.0) | no loss |
+| drift 200 uV | 73.3% | +0.0 (+0.0 to +0.0) | no loss |
+| drift 800 uV | 73.2% | -0.1 (-0.2 to +0.1) | no loss |
+| C3 flat from start | 65.8% | -7.5 (-11.4 to -3.5) | large loss |
+| C3 flat at 60 s | 66.3% | -7.0 (-10.9 to -3.1) | large loss |
+| C4 noisy from start | 66.6% | -6.7 (-9.5 to -3.8) | large loss |
+| C4 noisy at 60 s | 65.5% | -7.8 (-10.5 to -5.1) | large loss |
+| C3 flat + C4 noisy from start | 56.3% | -17.0 (-20.2 to -13.8) | large loss |
+| C3 flat + C4 noisy at 60 s | 57.5% | -15.8 (-20.7 to -10.9) | large loss |
+| loss 1%, 50 ms bursts | 69.2% | -4.1 (-6.2 to -2.0) | small loss |
+| loss 5%, 50 ms bursts | 65.9% | -7.4 (-10.7 to -4.1) | large loss |
+| loss 10%, 50 ms bursts | 64.0% | -9.3 (-13.2 to -5.4) | large loss |
+| loss 1%, 500 ms bursts | 72.6% | -0.7 (-1.3 to -0.1) | no loss |
+| loss 5%, 500 ms bursts | 69.6% | -3.7 (-5.2 to -2.2) | small loss |
 
 ## Shortcut check
 
@@ -251,35 +251,35 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 
 | Artifact during training | Tested with it | Tested clean | Change on clean (95% CI) |
 |---|---|---|---|
-| cue blinks 150 uV | 69.2% | 69.2% | +0.2 (-0.0 to +0.4) |
-| blinks mostly on one class 150 uV | 69.3% | 69.3% | +0.2 (-0.1 to +0.6) |
-| saccades 25 uV | 69.0% | 69.5% | +0.5 (-0.2 to +1.2) |
-| saccades 50 uV | 68.9% | 70.5% | +1.4 (+0.5 to +2.4) |
-| saccades 100 uV | 69.1% | 70.9% | +1.9 (+0.1 to +3.8) |
+| cue blinks 150 uV | 72.7% | 73.1% | -0.2 (-0.4 to +0.0) |
+| blinks mostly on one class 150 uV | 73.0% | 73.2% | -0.1 (-0.4 to +0.3) |
+| saccades 25 uV | 72.8% | 73.1% | -0.2 (-0.8 to +0.4) |
+| saccades 50 uV | 72.4% | 72.9% | -0.4 (-1.4 to +0.6) |
+| saccades 100 uV | 72.4% | 72.9% | -0.4 (-2.3 to +1.5) |
 
 ## Latency over real LSL at 1x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 40.00 / 72.00 ms |
-| transport | 1.76 / 3.48 ms |
-| filter, cleaning, running mean | 0.69 / 5.45 ms |
-| features | 2.62 / 4.30 ms |
+| transport | 1.60 / 3.30 ms |
+| filter, cleaning, running mean | 0.51 / 4.47 ms |
+| features | 2.18 / 3.10 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.98 / 1.46 ms |
-| total | 44.20 / 79.57 ms |
+| model | 0.84 / 1.55 ms |
+| total | 44.06 / 79.93 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 4.00 / 7.20 ms |
-| transport | 1.07 / 2.05 ms |
-| filter, cleaning, running mean | 0.21 / 2.88 ms |
-| features | 1.22 / 1.87 ms |
+| transport | 0.85 / 2.34 ms |
+| filter, cleaning, running mean | 0.19 / 2.87 ms |
+| features | 1.16 / 1.99 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.56 / 0.77 ms |
-| total | 7.42 / 12.81 ms |
+| model | 0.48 / 0.85 ms |
+| total | 7.13 / 12.55 ms |
 
 ## Rules
 

@@ -457,7 +457,7 @@ A decoder (`neuromirror/decoders.py`) has to provide:
 - `stream(fitted, channels, task)`: a live decoder that takes samples and events as they arrive.
 - `offline(fitted, prepared)`: the same decoder run offline, used as the reference the live version has to match.
 
-A dataset (`neuromirror/datasets.py`) lists subjects, gives each subject's runs and says which events are classes and which are rest. PhysioNet is the only one so far.
+A dataset (`neuromirror/datasets.py`) lists subjects, gives each subject's runs and says which events are classes and which are rest. PhysioNet was the only one at this point; step 16 adds four from OpenNeuro.
 
 What a run does:
 
@@ -481,6 +481,71 @@ Check first: the benchmark is new code doing what steps 5-14 did, so it has to g
 | Self-paced at ~1 false alarm/min | not supported | 13.0% hit (random 5.6%) | 12.5% hit (random 5.6%) |
 
 The whole run takes about 25 minutes for band power and 40-45 minutes for the re-centered decoders on this laptop, including 20 minutes of real-time LSL each. Adding a decoder means writing those four methods; adding a dataset means listing subjects and runs.
+
+## More datasets from OpenNeuro (step 16)
+
+Everything up to step 15 ran on PhysioNet, so the obvious question was whether any of it holds up on other recordings. I went through the EEG datasets on OpenNeuro (487 of them) and picked four that each test something different:
+
+| Dataset | What it is | Why it's here |
+|---|---|---|
+| ds003810 | motor imagery vs rest, 10 people, 15-channel low-cost headset at 125 Hz | cheap hardware, sparse montage, 50 Hz mains |
+| ds004362 | the same PhysioNet recordings, converted to BIDS (EEGLAB files) | same data, different format: results should be identical |
+| ds006593 | P300 speller, 21 people, 19-channel dry headset at 300 Hz | a completely different kind of BCI (flashes, not imagery) |
+| ds005342 | sit/stand motor imagery, one 64-minute recording per person | long recordings, and the original BCI's own online decisions are in the events |
+
+`neuromirror/openneuro.py` downloads them. OpenNeuro's S3 bucket only gives about 33-75 KB/s per connection from here, so it opens 16 at once and resumes partial files.
+
+### What broke
+
+Running new data through the benchmark found real bugs, which was kind of the point:
+
+- **Blank units.** ds003810's EDF files leave the unit field empty, so the reader took them as volts and every channel came out around 100 V. Now the reader falls back to the sidecar's unit when the header says nothing, and flags any recording whose amplitude isn't plausible EEG. (A first version of this fix scaled EEGLAB files twice, since MNE already converts those. Caught by the same amplitude check.)
+- **Decimal commas.** ds005342's events.tsv writes onsets like `5,004`, so every event was skipped. Parsed now, with one issue in the report.
+- **Off-by-one trials.** At 125 Hz the offline trial end rounded to 438 samples and the live one to 437, so the re-centered decoder disagreed with itself on 7 of 10 subjects. PhysioNet's 160 Hz hid it. The trial length is rounded once now.
+- **Half-sample cues.** Cues that land exactly halfway between two samples rounded one way offline and the other way live, because live compares float timestamps (0.0039999999 vs 0.0040000001). Both now use the same rule. Only two trials on two subjects, but live == offline is supposed to be exact.
+- **PhysioNet assumptions.** The muscle scenario only knew PhysioNet's temporal channel names, line noise was always 60 Hz, and the cue-locked blink scenario looked for PhysioNet's labels (T1/T2), so on every other dataset it added nothing at all and the shortcut check was testing clean data. All three follow the dataset now.
+- **LSL discovery.** One run died because the receiver never found a stream. LSL finds streams over UDP, and one lost packet was enough. The benchmark retries discovery now.
+
+After all of that, PhysioNet still reproduces the earlier steps exactly (33 of 33 checks; see the repair change below for why it's 33 now).
+
+### Results
+
+| | ds003810 (low-cost) | ds004362 (PhysioNet in BIDS) | ds006593 (P300) |
+|---|---|---|---|
+| Live matches offline | pass, all 10 subjects | pass | pass, all 21 subjects |
+| p99 latency at 1x | 80 ms | 59-64 ms | 33 ms |
+| Band power | 56.5% | 59.1% | |
+| Re-centered | 73.2% | 66.5% | |
+| Re-centered + repair | 73.3% | 66.3% | |
+| ERP (shrinkage LDA) | | | 61.9% balanced per flash, 23.5% letters (chance 10%) |
+
+- **ds004362 matches the PhysioNet EDF run on all 90 comparisons**, every subject and every condition. Same recordings, different file format, same answers. Good sign the reader is doing its job.
+- **The re-centered decoder does better on the cheap headset (73%) than on PhysioNet (66%).** Different task though: imagery vs rest is easier than left vs right.
+- **Bad channels hurt more on 15 channels.** C3 or C4 failing costs 7-10 points and both together 14-17, with or without repair. A flat channel is always detected, so this isn't the detector: rebuilding C3 from neighbours 6 cm away just doesn't recover a focal mu rhythm. On PhysioNet's 64 channels repair got most of it back.
+- **Muscle and line noise matter here** (up to -6 and -11 points at the biggest sizes), where on PhysioNet they cost nothing. Fewer channels to average them out, and the decoder uses all 15 instead of a sensorimotor subset.
+
+### Bad-channel repair on a sparse headset
+
+The first ds003810 run had repair costing 4 points on clean data (69.0% vs 73.2%). The detector predicts each channel from the others and flags it when the correlation drops, with fixed thresholds tuned on PhysioNet. On 15 channels the edge electrodes (F7, F8, T3, T4) are far from everything, so even healthy ones only correlate about 0.55-0.9 with their prediction, and they kept getting flagged on and off. Cutting PhysioNet down to the same 15 channels showed the same thing, so it's the montage, not the headset.
+
+Fix: the detector now learns each channel's normal correlation from the training subjects (5th percentile) and only flags a big drop below that. Central channels keep the old thresholds. It still catches the real problems (subject 9's Pz is nearly dead and gets flagged 99.8% of the time).
+
+- ds003810: repair now costs nothing (73.3% vs 73.2% without).
+- PhysioNet, all 106 subjects, paired against the old detector: every one of 23 conditions within half a point, every CI includes 0, clean +0.1. Band power and plain re-centered came out bit-identical, as they should.
+
+The 7 reproduction checks that compared repair against step 13 were dropped, since step 13 used the old detector.
+
+### The P300 speller
+
+New decoder for this one: band-pass 0.5-12 Hz (causal), average each channel in 50 ms bins over 0-0.8 s after the flash, shrinkage LDA with equal priors (Blankertz et al. 2011). Only 1 in 11 flashes is a target, so the benchmark scores balanced accuracy here; plain accuracy would give 91% for always saying "not a target".
+
+A speller doesn't decide per flash: it adds up the evidence for each letter over the inquiry and picks the best one. The benchmark does that too, and live picks exactly the same letters as offline (18,900 letters). 23.5% after a full inquiry against 10% chance, about 0.9 bits/min. Low, but this is a dry headset with no calibration on the person, trained on everyone else. This dataset only flashes each letter once per inquiry, so the "fewer flashes" rows in the report mostly measure whether the target has been shown yet.
+
+What the stress tests say about it: slow drift wrecks it (-5 to -11 points), because the P300 is slow, so the filter has to let low frequencies through. Blinks barely matter (-1 point at 300 uV), and network loss doesn't matter.
+
+### Not done yet
+
+ds005342 (sit/stand) got through band power (75.3% clean, every live check passing) before the laptop ran low on memory and the run was stopped. Its recordings are 64 minutes each, and the benchmark keeps copies in every worker. It needs a rerun with fewer workers.
 
 ## Getting started
 
@@ -550,8 +615,10 @@ neuromirror/
   network.py        packet loss (Gilbert-Elliott) and stalls
   self_paced.py     sliding-window decoding and command triggers (CUSUM, dwell)
   riemann.py        covariance geometry: Karcher mean, tangent space, running re-centering
-  datasets.py       datasets for the benchmark (PhysioNet motor imagery)
-  decoders.py       benchmark decoders: band power, re-centered tangent space
+  datasets.py       datasets for the benchmark (PhysioNet and four OpenNeuro datasets)
+  openneuro.py      parallel downloader for OpenNeuro datasets
+  decoders.py       benchmark decoders: band power, re-centered tangent space, ERP
+  speller.py        letter-level scoring for P300 spellers
   benchmark.py      the live benchmark: training, streaming under stress, live vs offline checks
   report.py         live-readiness report
 experiments/        runnable analyses
@@ -560,7 +627,7 @@ tests/
 
 ## Roadmap
 
-- More datasets in the benchmark, to show it works beyond PhysioNet
+- ds005342 through the whole benchmark, and a comparison against the original online BCI's decisions that are saved in its events
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did
@@ -574,6 +641,14 @@ tests/
 PhysioNet EEG Motor Movement/Imagery Dataset:
 - Schalk, G., McFarland, D.J., Hinterberger, T., Birbaumer, N., Wolpaw, J.R. (2004). BCI2000: A General-Purpose Brain-Computer Interface (BCI) System. *IEEE Transactions on Biomedical Engineering*, 51(6), 1034-1043.
 - Goldberger, A.L., et al. (2000). PhysioBank, PhysioToolkit, and PhysioNet. *Circulation*, 101(23), e215-e220.
+
+OpenNeuro datasets used in the benchmark (all CC0):
+- ds003810: Peterson, V., Galvan, C.M., Hernández, H.S., Spies, R. Motor Imagery vs Rest - Low-Cost EEG System. doi:10.18112/openneuro.ds003810.v1.0.0. Paper: https://www.sciencedirect.com/science/article/pii/S240584402030270X
+- ds004362: the PhysioNet dataset above, in BIDS. doi:10.18112/openneuro.ds004362.v1.0.1
+- ds005342: Triana-Guzman, N., Orjuela-Cañon, A.D., Jutinico, A.L., Mendoza-Montoya, O., Antelis, J.M. (2022). Decoding EEG rhythms offline and online during motor imagery for standing and sitting based on a brain-computer interface. *Frontiers in Neuroinformatics*, 16, 961089. doi:10.18112/openneuro.ds005342.v1.0.2
+- ds006593: Celik, B., Memmott, T., Lawhead, M., Ananthoju, S., Erdogmus, D. cBCI Matrix Multimodal Dataset. doi:10.18112/openneuro.ds006593.v1.0.0
+
+The P300 decoder follows Blankertz, B., Lemm, S., Treder, M., Haufe, S., Müller, K.-R. (2011). Single-trial analysis and classification of ERP components: a tutorial. *NeuroImage*, 56(2), 814-825.
 
 OpenNeuro ds005385 (resting state, eyes open/closed) is also used for testing the reader.
 
