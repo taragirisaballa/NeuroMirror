@@ -9,7 +9,7 @@ from neuromirror.bad_channels import BadChannelRepair, SphericalSpline, calibrat
 from neuromirror.features import band_features, running_standardize
 from neuromirror.motor_imagery import load_trials
 from neuromirror.online import LiveDecoder
-from neuromirror.scenarios import BadChannels, electrode_positions
+from neuromirror.scenarios import BadChannels, LineNoise, electrode_positions
 
 NAMES = ["Fp1", "Fp2", "F7", "F3", "Fz", "F4", "F8", "Fc5", "Fc1", "Fc2", "Fc6", "T7", "C5",
          "C3", "C1", "Cz", "C2", "C4", "C6", "T8", "Cp5", "Cp3", "Cp1", "Cp2", "Cp4", "Cp6",
@@ -161,6 +161,45 @@ def test_output_does_not_depend_on_chunk_size(size, calibrated):
     pieces = [repair.process(data[:, i : i + size]) for i in range(0, data.shape[1], size)]
     np.testing.assert_array_equal(np.concatenate(pieces, axis=1), whole)
     assert len(repair.changes) == 2
+
+
+def with_line_noise(data, seed=1):
+    noise = LineNoise(RATE, NAMES, data.shape[1], 60.0, 3 * data.std(), seed=seed)
+    return noise.transform(data, 0)
+
+
+def test_line_noise_is_not_mistaken_for_bad_channels():
+    noisy = with_line_noise(scalp())
+    blind = BadChannelRepair(RATE, NAMES)
+    blind.apply(noisy)
+    assert any(c["bad"] for c in blind.changes)
+    repair = BadChannelRepair(RATE, NAMES, line_frequency=60.0)
+    np.testing.assert_array_equal(repair.apply(noisy), noisy)
+    assert repair.changes == []
+
+
+def test_dead_channel_is_still_caught_through_line_noise():
+    data = scalp()
+    data[NAMES.index("C3"), round(20 * RATE) :] = 0.0
+    repair = BadChannelRepair(RATE, NAMES, line_frequency=60.0)
+    repair.apply(with_line_noise(data))
+    assert [(c["channel"], c["bad"]) for c in repair.changes] == [("C3", True)]
+    assert 20.0 < repair.changes[0]["time"] < 25.0
+
+
+@pytest.mark.parametrize("size", [1, 7, 1000])
+def test_notch_does_not_depend_on_chunk_size(size):
+    data = with_line_noise(BadChannels(RATE, NAMES, round(40 * RATE), names=["C3"], mode="flat",
+                                       onset=12.0).transform(scalp(), 0))
+    whole = BadChannelRepair(RATE, NAMES, line_frequency=60.0).apply(data)
+    repair = BadChannelRepair(RATE, NAMES, line_frequency=60.0)
+    pieces = [repair.process(data[:, i : i + size]) for i in range(0, data.shape[1], size)]
+    np.testing.assert_array_equal(np.concatenate(pieces, axis=1), whole)
+    assert [(c["channel"], c["bad"]) for c in repair.changes] == [("C3", True)]
+
+
+def test_line_frequency_above_nyquist_is_ignored():
+    assert BadChannelRepair(100.0, NAMES, line_frequency=60.0).notch is None
 
 
 def test_future_samples_never_change_past_output():

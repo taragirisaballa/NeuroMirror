@@ -103,19 +103,20 @@ class RecenteredDecoder(Decoder):
         self.window, self.step = round(window * self.rate), round(step * self.rate)
         self.name = "re-centered tangent space" + (", bad-channel repair" if repair else "")
 
-    def cleaner(self, channels, fitted=None):
+    def cleaner(self, channels, fitted=None, line_frequency=None):
         if not self.repair or fitted is None:
             return None
-        return BadChannelRepair(self.rate, channels, normal=fitted[2])
+        return BadChannelRepair(self.rate, channels, normal=fitted[2], line_frequency=line_frequency)
 
     def prepare(self, runs, task, fitted=None):
         running = RunningMean(len(self.picks))
+        line = getattr(task, "line_frequency", None)
         out = {"trials": [], "labels": [], "windows": [], "window_labels": [], "window_ends": [], "survey": []}
         for run in runs:
             if self.repair and fitted is None:
-                out["survey"].append(BadChannelRepair(self.rate, run.names).survey(
+                out["survey"].append(BadChannelRepair(self.rate, run.names, line_frequency=line).survey(
                     bandpass(run.data, self.rate, self.band, "causal")))
-            data = self.filtered(run, self.band, self.cleaner(run.names, fitted))
+            data = self.filtered(run, self.band, self.cleaner(run.names, fitted, line))
             ends = window_ends(run.n_samples, self.window, self.step)
             references = []
             window_covs = covariances(np.stack([data[:, e - self.window : e] for e in ends]))
@@ -158,10 +159,11 @@ class RecenteredDecoder(Decoder):
 
     def stream(self, fitted, channels, task, speed=1.0, **options):
         trials, windows = fitted[:2]
+        line = getattr(task, "line_frequency", None)
         return LiveRiemannDecoder(trials, channels, self.picks, self.rate, band=self.band,
                                   window=self.window / self.rate, step=self.step / self.rate,
                                   window_model=windows, tmin=self.trial[0], tmax=self.trial[1],
-                                  labels=tuple(task.classes), cleaner=self.cleaner(channels, fitted),
+                                  labels=tuple(task.classes), cleaner=self.cleaner(channels, fitted, line),
                                   speed=speed, **options)
 
 

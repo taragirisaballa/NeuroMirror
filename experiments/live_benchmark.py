@@ -75,21 +75,24 @@ def reproduction(results, task):
     return checks
 
 
-def main(name="physionet"):
+def main(name="physionet", *only):
     mne.set_log_level("error")
     task = DATASETS[name]()
     lsl = {} if name == "physionet" else {"lsl_subjects": task.subjects()[:1]}
     suffix = "" if name == "physionet" else f"_{name}"
-    results = {}
+    output = Path(f"results/live_benchmark{suffix}.json")
+    results = json.loads(output.read_text()) if only else {}
     for label, decoder in decoders(task).items():
+        if only and label not in only:
+            continue
         print(f"\n{label}", flush=True)
-        results[label] = run_benchmark(task, decoder, workers=getattr(task, "workers", None), speeds=(1.0, 10.0), **lsl,
+        results[label] = run_benchmark(task, decoder, workers=getattr(task, "workers", None),
+                                       speeds=(1.0, 10.0), **lsl,
                                        log=lambda m: print(f"  {m}", flush=True))
         r = results[label]
         print(f"  clean {r['clean']['mean']:.1%}, {r['minutes']:.1f} min")
         for check, outcome in r["checks"].items():
             print(f"  {check}: {outcome}", flush=True)
-    output = Path(f"results/live_benchmark{suffix}.json")
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(results, indent=1, default=int))
     write_report(results, suffix)
