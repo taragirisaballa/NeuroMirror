@@ -14,6 +14,24 @@ from neuromirror.decoders import BandPowerDecoder, RecenteredDecoder
 
 PARTS = {"sit-to-stand": ("1", "2"), "stand-to-sit": ("3", "4")}
 OFFLINE_TRIALS = 90
+WINDOWS, RUN = 60, 5
+
+
+def five_in_a_row(p, windows=WINDOWS, run=RUN):
+    streak = np.zeros(run)
+    streak[0] = 1.0
+    done = 0.0
+    for _ in range(windows):
+        done += streak[-1] * p
+        streak = np.concatenate([[streak.sum() * (1 - p)], streak[:-1] * p])
+    return float(done)
+
+
+def rule_chance():
+    epochs = WINDOWS // RUN
+    return {f"{p:.0%} per window": {"any 5 in a row": five_in_a_row(p),
+                                    "5 in one 1 s epoch": float(1 - (1 - p**RUN) ** epochs)}
+            for p in (0.5, 0.6, 0.7, 0.8)}
 
 
 def is_decision(event):
@@ -87,7 +105,8 @@ def summary(results):
         "online trials": sum(len(r["truth"]) for r in results),
         "correct output within 15 s": float(np.mean([o is not None for r in results for o in r["original"]])),
         "wrong outputs logged": wrong,
-        "seconds to correct output, median": float(np.median(seconds))}}
+        "seconds to correct output, median": float(np.median(seconds)),
+        "correct output within 12 s of 0.2 s windows, by per-window accuracy": rule_chance()}}
     for name in results[0]["ours"]:
         scores = {s: accuracy(r["ours"][name]["predictions"], r["truth"]) for s, r in zip(subjects, results)}
         parts = {}

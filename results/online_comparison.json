@@ -4,7 +4,25 @@
    "online trials": 1919,
    "correct output within 15 s": 0.9562272016675352,
    "wrong outputs logged": 0,
-   "seconds to correct output, median": 3.6639999999999873
+   "seconds to correct output, median": 3.6639999999999873,
+   "correct output within 12 s of 0.2 s windows, by per-window accuracy": {
+    "50% per window": {
+     "any 5 in a row": 0.6225845364064257,
+     "5 in one 1 s epoch": 0.31681143890437935
+    },
+    "60% per window": {
+     "any 5 in a row": 0.8876607549208676,
+     "5 in one 1 s epoch": 0.6214463329303788
+    },
+    "70% per window": {
+     "any 5 in a row": 0.9876177958222878,
+     "5 in one 1 s epoch": 0.8900889323168315
+    },
+    "80% per window": {
+     "any 5 in a row": 0.999773622139559,
+     "5 in one 1 s epoch": 0.9914707200587928
+    }
+   }
   },
   "band power": {
    "online accuracy, trained on offline trials": 0.7983492231638418,
