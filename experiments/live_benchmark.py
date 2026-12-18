@@ -82,6 +82,7 @@ def main(name="physionet", *only):
     suffix = "" if name == "physionet" else f"_{name}"
     output = Path(f"results/live_benchmark{suffix}.json")
     results = json.loads(output.read_text()) if only else {}
+    results = {k: v for k, v in results.items() if isinstance(v, dict) and "decoder" in v}
     for label, decoder in decoders(task).items():
         if only and label not in only:
             continue

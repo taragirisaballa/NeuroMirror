@@ -516,7 +516,7 @@ After all of that, PhysioNet still reproduces the earlier steps exactly (33 of 3
 | p99 latency at 1x | 80 ms | 59-64 ms | 33 ms |
 | Band power | 56.5% | 59.1% | |
 | Re-centered | 73.2% | 66.5% | |
-| Re-centered + repair | 73.3% | 66.3% | |
+| Re-centered + repair | 73.2% | 66.4% | |
 | ERP (shrinkage LDA) | | | 61.9% balanced per flash, 23.5% letters (chance 10%) |
 
 - **ds004362 matches the PhysioNet EDF run on all 90 comparisons**, every subject and every condition. Same recordings, different file format, same answers. Good sign the reader is doing its job.
@@ -530,7 +530,7 @@ The first ds003810 run had repair costing 4 points on clean data (69.0% vs 73.2%
 
 Fix: the detector now learns each channel's normal correlation from the training subjects (5th percentile) and only flags a big drop below that. Central channels keep the old thresholds. It still catches the real problems (subject 9's Pz is nearly dead and gets flagged 99.8% of the time).
 
-- ds003810: repair now costs nothing (73.3% vs 73.2% without).
+- ds003810: repair now costs nothing (73.2%, same as without).
 - PhysioNet, all 106 subjects, paired against the old detector: every one of 23 conditions within half a point, every CI includes 0, clean +0.1. Band power and plain re-centered came out bit-identical, as they should.
 
 The 7 reproduction checks that compared repair against step 13 were dropped, since step 13 used the old detector.
@@ -543,9 +543,66 @@ A speller doesn't decide per flash: it adds up the evidence for each letter over
 
 What the stress tests say about it: slow drift wrecks it (-5 to -11 points), because the P300 is slow, so the filter has to let low frequencies through. Blinks barely matter (-1 point at 300 uV), and network loss doesn't matter.
 
-### Not done yet
+### Sit/stand (ds005342)
 
-ds005342 (sit/stand) got through band power (75.3% clean, every live check passing) before the laptop ran low on memory and the run was stopped. Its recordings are 64 minutes each, and the benchmark keeps copies in every worker. It needs a rerun with fewer workers.
+32 people, imagining standing up or sitting down vs staying idle. The first try ran the laptop out of memory (64-minute recordings, copied into every worker), so this dataset runs with 4 workers.
+
+| | Band power | Re-centered | Re-centered + repair |
+|---|---|---|---|
+| Clean | 75.3% | 76.3% | 76.0% |
+| Live matches offline | all 32 | all 32 | all 32 |
+| p99 latency at 1x | 53 ms | 39 ms | 39 ms |
+
+- **C4 going noisy costs band power 13 points**, the re-centered decoder 3, and with repair nothing (-0.7). Same pattern as PhysioNet: repair earns its keep when a channel goes bad.
+- **Muscle is the big one**: -10 to -13 points at 90 uV for every decoder, repair included.
+
+### Training on the person, then decoding their online trials
+
+This dataset is the only one here with a real online session. Each person did 90 cued trials per movement to calibrate the original BCI, then 30 online trials where it was controlling things. So instead of training on other people, I trained on each person's own 90 offline trials per movement and decoded their 30 online ones, live and offline.
+
+| | Band power | Re-centered |
+|---|---|---|
+| Online accuracy | 79.8% (77.0-82.7) | 84.1% (80.6-87.6) |
+| Sit-to-stand / stand-to-sit | 80.4% / 79.3% | 83.5% / 84.7% |
+| Subjects above chance (binomial p < 0.05) | 32 of 32 | 30 of 32 |
+| Live matches offline | all 32, largest difference 0 | all 32, largest difference 0 |
+
+Training on the person beats training on everyone else (84% vs 76% for re-centered). Not surprising, but nice to see it hold up on trials recorded later, under a different setup (online, with feedback).
+
+### Comparing with the original BCI
+
+The plan was to line our decisions up against the original BCI's, trial by trial. That doesn't work. Its markers only log the first correct output: 1,919 online trials, 95.6% of them get a correct marker (median 3.7 s), 4.4% time out at 15 s, and 0 wrong outputs are logged anywhere. The paper (Triana-Guzman et al. 2022) reports 94.7% and 96.6% online accuracy, which is the same number: correct within 15 s.
+
+That's a different kind of number. Their BCI labels a 0.2 s window at a time and issues a command once it sees the same label 5 times in a row, and it keeps going until it gets the right one or runs out of time. Under that rule even a coin flip scores well. With about 12 s of windows (exact calculation, in `experiments/online_comparison.py`):
+
+| Per-window accuracy | Any 5 in a row | 5 in one 1 s epoch |
+|---|---|---|
+| 50% (guessing) | 62% | 32% |
+| 60% | 89% | 62% |
+| 70% | 99% | 89% |
+| 80% | 100% | 99% |
+
+The paper doesn't say whether the 5 have to fit in one epoch, so it's somewhere between the two columns. Either way, 95% means roughly 65-75% per window, a normal motor imagery decoder. Not a knock on the paper, but it's why a live score needs chance worked out under the same rule. The benchmark's self-paced scoring does that (commands vs random commands).
+
+So there's nothing to fix on our side, and the fair comparison is the one above: same training data (their offline trials), same test trials.
+
+### Line noise fooling the detector
+
+The first sit/stand run had repair losing 14 points under heavy line noise (500 uV), while the same decoder without repair lost under 1. The decoder filters to 8-30 Hz before the detector sees anything, but a 4th-order Butterworth only takes 60 Hz down by about 39 dB, which leaves around 6 uV, about as big as the EEG itself. The scenario gives every channel its own phase, so that leftover doesn't line up across channels, and the detector (which predicts each channel from its neighbours) decided healthy channels were broken and started replacing them.
+
+Fix: the detector now notches out the mains frequency on its own copy of the data before judging channels, and still repairs the real data. That's what PREP does too (remove line noise before looking for bad channels). The decoder's input doesn't change, so the steps 11-14 reproduction checks still apply. New tests check that line noise alone isn't flagged, that a dead channel is still caught through it, and that the notch doesn't care about chunk size.
+
+Repair reran on all four motor imagery datasets; band power and plain re-centered are untouched (bit-identical).
+
+| Repair under 500 uV line noise | Before | After |
+|---|---|---|
+| ds005342 (sit/stand) | -14.3 | -1.1 |
+| ds003810 (low-cost) | -11.4 | -10.0 |
+| PhysioNet | -0.9 | -1.0 |
+
+Nothing else moved by more than 0.6 points. PhysioNet still reproduces 33 of 33 earlier checks, and ds004362 still matches it on 90 of 90.
+
+The -10 on ds003810 is left over from the decoder itself (plain re-centered loses 9.8 there too). At 125 Hz the 50 Hz mains sits much closer to the filter's 30 Hz edge. A notch in the decoder would fix that, but it would change every earlier result, so for now it's a documented weak spot rather than a quiet change.
 
 ## Getting started
 
@@ -627,7 +684,6 @@ tests/
 
 ## Roadmap
 
-- ds005342 through the whole benchmark, and a comparison against the original online BCI's decisions that are saved in its events
 - A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did

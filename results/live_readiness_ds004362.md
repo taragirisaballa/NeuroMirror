@@ -199,9 +199,9 @@ Dataset: OpenNeuro ds004362: the PhysioNet motor imagery runs 4, 8, 12 in BIDS (
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 63.7 ms at 1x (budget 100 ms) |
-| Better than chance | **pass** | 66.3% (CI 63.3% to 69.3%) |
-| Holds up under stress | **flag** | C3 flat at 60 s: small loss, C4 noisy at 60 s: small loss, C3 flat + C4 noisy from start: small loss, C3 flat + C4 noisy at 60 s: small loss |
+| Keeps up in real time | **pass** | p99 total latency 83.7 ms at 1x (budget 100 ms) |
+| Better than chance | **pass** | 66.4% (CI 63.5% to 69.3%) |
+| Holds up under stress | **flag** | C3 flat from start: small loss, C3 flat at 60 s: small loss, C4 noisy at 60 s: small loss, C3 flat + C4 noisy from start: small loss, C3 flat + C4 noisy at 60 s: small loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
 | Self-paced commands beat random | **not scored** | needs a decoder with window output and a dataset with rest/task periods |
 
@@ -217,33 +217,33 @@ Dataset: OpenNeuro ds004362: the PhysioNet motor imagery runs 4, 8, 12 in BIDS (
 
 ## Accuracy under stress
 
-Clean accuracy: 66.3% (CI 63.3% to 69.3%). Gaps are paired against clean, in points.
+Clean accuracy: 66.4% (CI 63.5% to 69.3%). Gaps are paired against clean, in points.
 
 | Condition | Accuracy | Gap (95% CI) | Verdict |
 |---|---|---|---|
-| blinks 75 uV | 66.2% | -0.1 (-0.2 to +0.0) | no loss |
-| blinks 150 uV | 66.3% | -0.0 (-0.2 to +0.1) | no loss |
-| blinks 300 uV | 66.2% | -0.1 (-0.2 to +0.1) | no loss |
-| muscle 10 uV | 66.3% | -0.0 (-0.2 to +0.1) | no loss |
-| muscle 30 uV | 66.2% | -0.1 (-0.4 to +0.2) | no loss |
-| muscle 90 uV | 66.4% | +0.1 (-0.3 to +0.5) | no loss |
-| line noise 20 uV | 66.3% | -0.0 (-0.2 to +0.1) | no loss |
-| line noise 100 uV | 66.4% | +0.1 (-0.3 to +0.4) | no loss |
-| line noise 500 uV | 65.5% | -0.9 (-1.8 to +0.1) | no loss |
-| drift 50 uV | 66.3% | +0.0 (-0.1 to +0.1) | no loss |
-| drift 200 uV | 66.5% | +0.1 (+0.0 to +0.3) | no loss |
-| drift 800 uV | 66.4% | +0.1 (-0.2 to +0.3) | no loss |
-| C3 flat from start | 65.9% | -0.4 (-1.4 to +0.5) | no loss |
-| C3 flat at 60 s | 64.8% | -1.5 (-2.4 to -0.5) | small loss |
-| C4 noisy from start | 65.5% | -0.8 (-2.0 to +0.4) | no loss |
-| C4 noisy at 60 s | 63.9% | -2.5 (-3.5 to -1.4) | small loss |
-| C3 flat + C4 noisy from start | 63.8% | -2.5 (-3.8 to -1.2) | small loss |
-| C3 flat + C4 noisy at 60 s | 62.7% | -3.6 (-4.7 to -2.5) | small loss |
-| loss 1%, 50 ms bursts | 66.5% | +0.2 (-0.2 to +0.6) | no loss |
-| loss 5%, 50 ms bursts | 66.4% | +0.0 (-0.7 to +0.7) | no loss |
-| loss 10%, 50 ms bursts | 66.1% | -0.2 (-0.9 to +0.5) | no loss |
-| loss 1%, 500 ms bursts | 66.4% | +0.1 (-0.2 to +0.3) | no loss |
-| loss 5%, 500 ms bursts | 66.0% | -0.3 (-0.9 to +0.2) | no loss |
+| blinks 75 uV | 66.5% | +0.0 (-0.1 to +0.1) | no loss |
+| blinks 150 uV | 66.4% | -0.0 (-0.1 to +0.1) | no loss |
+| blinks 300 uV | 66.4% | +0.0 (-0.1 to +0.1) | no loss |
+| muscle 10 uV | 66.4% | -0.0 (-0.1 to +0.1) | no loss |
+| muscle 30 uV | 66.4% | -0.0 (-0.2 to +0.1) | no loss |
+| muscle 90 uV | 66.4% | -0.1 (-0.3 to +0.2) | no loss |
+| line noise 20 uV | 66.4% | -0.0 (-0.1 to +0.0) | no loss |
+| line noise 100 uV | 66.5% | +0.1 (-0.3 to +0.4) | no loss |
+| line noise 500 uV | 65.5% | -0.9 (-1.8 to -0.1) | no loss |
+| drift 50 uV | 66.5% | +0.0 (-0.1 to +0.1) | no loss |
+| drift 200 uV | 66.4% | -0.0 (-0.2 to +0.2) | no loss |
+| drift 800 uV | 66.4% | -0.1 (-0.3 to +0.1) | no loss |
+| C3 flat from start | 65.4% | -1.0 (-1.9 to -0.1) | small loss |
+| C3 flat at 60 s | 64.6% | -1.8 (-2.8 to -0.8) | small loss |
+| C4 noisy from start | 65.3% | -1.1 (-2.3 to +0.1) | no loss |
+| C4 noisy at 60 s | 64.0% | -2.4 (-3.4 to -1.5) | small loss |
+| C3 flat + C4 noisy from start | 63.4% | -3.0 (-4.3 to -1.8) | small loss |
+| C3 flat + C4 noisy at 60 s | 62.4% | -4.0 (-5.2 to -2.8) | small loss |
+| loss 1%, 50 ms bursts | 66.3% | -0.1 (-0.4 to +0.2) | no loss |
+| loss 5%, 50 ms bursts | 66.1% | -0.3 (-1.0 to +0.3) | no loss |
+| loss 10%, 50 ms bursts | 65.8% | -0.6 (-1.3 to +0.1) | no loss |
+| loss 1%, 500 ms bursts | 66.3% | -0.1 (-0.4 to +0.2) | no loss |
+| loss 5%, 500 ms bursts | 66.0% | -0.5 (-1.0 to +0.1) | no loss |
 
 ## Shortcut check
 
@@ -251,35 +251,35 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 
 | Artifact during training | Tested with it | Tested clean | Change on clean (95% CI) |
 |---|---|---|---|
-| cue blinks 150 uV | 66.3% | 66.3% | -0.0 (-0.1 to +0.1) |
-| blinks mostly on one class 150 uV | 66.4% | 66.3% | -0.0 (-0.1 to +0.1) |
-| saccades 25 uV | 66.3% | 66.3% | +0.0 (-0.1 to +0.1) |
-| saccades 50 uV | 66.5% | 66.4% | +0.1 (-0.0 to +0.3) |
-| saccades 100 uV | 66.4% | 66.3% | -0.0 (-0.2 to +0.2) |
+| cue blinks 150 uV | 66.4% | 66.5% | +0.0 (-0.1 to +0.1) |
+| blinks mostly on one class 150 uV | 66.4% | 66.4% | +0.0 (-0.1 to +0.1) |
+| saccades 25 uV | 66.5% | 66.5% | +0.1 (-0.0 to +0.1) |
+| saccades 50 uV | 66.4% | 66.4% | -0.0 (-0.2 to +0.1) |
+| saccades 100 uV | 66.4% | 66.4% | -0.1 (-0.3 to +0.1) |
 
 ## Latency over real LSL at 1x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 25.00 / 50.00 ms |
-| transport | 1.79 / 14.33 ms |
-| filter, cleaning, running mean | 0.83 / 7.06 ms |
-| features | 2.89 / 4.13 ms |
+| transport | 1.48 / 3.70 ms |
+| filter, cleaning, running mean | 0.62 / 6.51 ms |
+| features | 2.00 / 3.89 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.97 / 1.32 ms |
-| total | 32.49 / 63.67 ms |
+| model | 0.84 / 23.08 ms |
+| total | 29.37 / 83.73 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 2.50 / 5.00 ms |
-| transport | 0.95 / 1.86 ms |
-| filter, cleaning, running mean | 0.21 / 3.30 ms |
-| features | 1.25 / 1.83 ms |
+| transport | 0.93 / 1.82 ms |
+| filter, cleaning, running mean | 0.29 / 3.85 ms |
+| features | 1.16 / 2.20 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.55 / 0.77 ms |
-| total | 5.92 / 11.55 ms |
+| model | 0.44 / 0.94 ms |
+| total | 6.00 / 12.08 ms |
 
 ## Rules
 

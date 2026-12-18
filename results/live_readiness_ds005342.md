@@ -199,9 +199,9 @@ Dataset: OpenNeuro ds005342: sit-to-stand and stand-to-sit motor imagery vs idle
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 38.9 ms at 1x (budget 100 ms) |
+| Keeps up in real time | **pass** | p99 total latency 42.2 ms at 1x (budget 100 ms) |
 | Better than chance | **pass** | 76.0% (CI 72.2% to 79.9%) |
-| Holds up under stress | **flag** | muscle 10 uV: small loss, muscle 30 uV: large loss, muscle 90 uV: large loss, line noise 500 uV: large loss, C3 flat + C4 noisy from start: small loss, C3 flat + C4 noisy at 60 s: large loss |
+| Holds up under stress | **flag** | muscle 10 uV: small loss, muscle 30 uV: large loss, muscle 90 uV: large loss, C3 flat + C4 noisy from start: small loss, C3 flat + C4 noisy at 60 s: large loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
 | Self-paced commands beat random | **not scored** | needs a decoder with window output and a dataset with rest/task periods |
 
@@ -224,12 +224,12 @@ Clean accuracy: 76.0% (CI 72.2% to 79.9%). Gaps are paired against clean, in poi
 | blinks 75 uV | 76.1% | +0.0 (-0.0 to +0.1) | no loss |
 | blinks 150 uV | 76.1% | +0.1 (-0.0 to +0.1) | no loss |
 | blinks 300 uV | 76.1% | +0.1 (-0.0 to +0.2) | no loss |
-| muscle 10 uV | 71.4% | -4.7 (-6.0 to -3.3) | small loss |
+| muscle 10 uV | 71.4% | -4.6 (-6.0 to -3.3) | small loss |
 | muscle 30 uV | 67.2% | -8.9 (-10.7 to -7.0) | large loss |
 | muscle 90 uV | 65.6% | -10.5 (-12.4 to -8.5) | large loss |
-| line noise 20 uV | 75.8% | -0.3 (-0.6 to +0.1) | no loss |
-| line noise 100 uV | 75.1% | -0.9 (-2.4 to +0.5) | no loss |
-| line noise 500 uV | 61.7% | -14.3 (-18.0 to -10.6) | large loss |
+| line noise 20 uV | 75.9% | -0.2 (-0.4 to +0.1) | no loss |
+| line noise 100 uV | 75.9% | -0.1 (-0.9 to +0.6) | no loss |
+| line noise 500 uV | 74.9% | -1.1 (-2.3 to +0.0) | no loss |
 | drift 50 uV | 76.0% | +0.0 (+0.0 to +0.0) | no loss |
 | drift 200 uV | 76.0% | +0.0 (-0.0 to +0.0) | no loss |
 | drift 800 uV | 76.0% | +0.0 (-0.0 to +0.0) | no loss |
@@ -241,9 +241,9 @@ Clean accuracy: 76.0% (CI 72.2% to 79.9%). Gaps are paired against clean, in poi
 | C3 flat + C4 noisy at 60 s | 70.5% | -5.5 (-7.7 to -3.4) | large loss |
 | loss 1%, 50 ms bursts | 76.0% | -0.0 (-0.4 to +0.3) | no loss |
 | loss 5%, 50 ms bursts | 75.7% | -0.3 (-0.7 to +0.2) | no loss |
-| loss 10%, 50 ms bursts | 75.7% | -0.3 (-0.8 to +0.3) | no loss |
-| loss 1%, 500 ms bursts | 76.1% | +0.0 (-0.3 to +0.3) | no loss |
-| loss 5%, 500 ms bursts | 75.5% | -0.5 (-1.1 to +0.2) | no loss |
+| loss 10%, 50 ms bursts | 75.8% | -0.3 (-0.8 to +0.3) | no loss |
+| loss 1%, 500 ms bursts | 76.1% | +0.1 (-0.2 to +0.3) | no loss |
+| loss 5%, 500 ms bursts | 75.6% | -0.5 (-1.1 to +0.2) | no loss |
 
 ## Shortcut check
 
@@ -251,7 +251,7 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 
 | Artifact during training | Tested with it | Tested clean | Change on clean (95% CI) |
 |---|---|---|---|
-| cue blinks 150 uV | 76.1% | 76.0% | +0.0 (-0.1 to +0.1) |
+| cue blinks 150 uV | 76.1% | 76.0% | -0.0 (-0.1 to +0.1) |
 | blinks mostly on one class 150 uV | 76.1% | 76.1% | +0.1 (-0.0 to +0.2) |
 | saccades 25 uV | 76.1% | 75.9% | -0.1 (-0.3 to +0.1) |
 | saccades 50 uV | 75.9% | 75.9% | -0.1 (-0.4 to +0.2) |
@@ -262,24 +262,24 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 16.00 / 32.00 ms |
-| transport | 1.55 / 3.05 ms |
-| filter, cleaning, running mean | 0.39 / 3.98 ms |
-| features | 2.08 / 2.95 ms |
+| transport | 1.63 / 3.73 ms |
+| filter, cleaning, running mean | 0.51 / 5.60 ms |
+| features | 2.33 / 4.43 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.72 / 1.11 ms |
-| total | 21.39 / 38.88 ms |
+| model | 0.93 / 3.41 ms |
+| total | 22.78 / 42.18 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 1.60 / 3.20 ms |
-| transport | 0.83 / 1.39 ms |
-| filter, cleaning, running mean | 0.07 / 1.04 ms |
-| features | 0.62 / 1.13 ms |
+| transport | 0.54 / 1.21 ms |
+| filter, cleaning, running mean | 0.06 / 1.07 ms |
+| features | 0.55 / 0.76 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.33 / 0.54 ms |
-| total | 3.65 / 6.08 ms |
+| model | 0.30 / 0.51 ms |
+| total | 3.33 / 5.69 ms |
 
 ## Rules
 
