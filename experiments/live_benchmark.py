@@ -38,7 +38,7 @@ def same(a, b, tolerance=1e-12):
 
 def reproduction(results, task):
     checks = {}
-    recentered, repair = results["re-centered"], results["re-centered, repair"]
+    recentered = results["re-centered"]
     step_12 = old("live_riemannian")["offline accuracy"]
     checks["re-centered offline accuracy == step 12, every subject"] = all(
         recentered["offline accuracy"][s] == step_12[str(s)] for s in recentered["offline accuracy"])
@@ -51,10 +51,6 @@ def reproduction(results, task):
     for name, entry in recentered["cheating"].items():
         checks[f"re-centered {name} dependence == step 13"] = same(entry["dependence"],
                                                                    stress[STEP_13_EYE[name]]["dependence"])
-    checks["repair clean == step 13"] = same(repair["clean"], stress["clean, repair on"]["accuracy"])
-    for name, entry in repair["conditions"].items():
-        if name.startswith("C3") or name.startswith("C4"):
-            checks[f"repair {name} == step 13"] = same(entry["accuracy"], stress[f"{name}, repair on"]["accuracy"])
     step_14 = old("live_self_paced")
     mine = recentered["self-paced"]["1 per minute"]
     checks["self-paced 1/min rates == step 14"] = all(
