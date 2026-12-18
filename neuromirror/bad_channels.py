@@ -1,5 +1,6 @@
 import numpy as np
 from numpy.polynomial.legendre import legval
+from scipy.signal import iirnotch, sosfilt, tf2sos
 
 from .scenarios import electrode_positions
 
@@ -67,7 +68,8 @@ class BadChannelRepair:
     delay = 0
 
     def __init__(self, rate, channels, window=1.0, step=0.25, good=0.8, broken=0.3,
-                 alarm=4.0, recovery=8.0, flat=0.01, max_bad=0.5, positions=None, normal=None):
+                 alarm=4.0, recovery=8.0, flat=0.01, max_bad=0.5, positions=None, normal=None,
+                 line_frequency=None):
         self.names = list(channels)
         self.channels = len(self.names)
         self.rate = rate
@@ -81,6 +83,9 @@ class BadChannelRepair:
         self.reference = (good + np.arctanh(broken)) / 2
         self.alarm, self.recovery, self.flat = alarm, recovery, flat
         self.max_bad = int(max_bad * self.channels)
+        self.notch = None
+        if line_frequency is not None and line_frequency < rate / 2:
+            self.notch = tf2sos(*iirnotch(line_frequency, 30.0, fs=rate))
         self._blend = (1 - np.cos(np.pi * np.arange(1, self.step + 1) / self.step)) / 2
         self.reset()
 
@@ -95,13 +100,22 @@ class BadChannelRepair:
         self.bad = np.zeros(self.channels, dtype=bool)
         self.evidence = np.zeros(self.channels)
         self.changes = []
+        if self.notch is not None:
+            self._notch_state = np.zeros((len(self.notch), self.channels, 2))
 
     def apply(self, data):
         self.reset()
         return self.process(data)
 
+    def _without_line(self, data):
+        if self.notch is None:
+            return data
+        data, self._notch_state = sosfilt(self.notch, data, axis=-1, zi=self._notch_state)
+        return data
+
     def survey(self, data):
         self.reset()
+        data = self._without_line(data)
         scores = []
         for end in range(self.window, data.shape[1] + 1, self.step):
             measured = self.measure(data[:, end - self.window : end])
@@ -142,7 +156,7 @@ class BadChannelRepair:
         return (1 - weight) * old + weight * new
 
     def _advance(self):
-        self._history.append(self._block.copy())
+        self._history.append(self._without_line(self._block.copy()))
         self._history = self._history[-(self.window // self.step) :]
         self._filled = 0
         self._previous, self._identity = self._current, (self._identity[1], self._identity[1])
