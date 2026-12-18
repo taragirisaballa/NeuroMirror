@@ -91,6 +91,7 @@ class SitStandImagery(BidsDataset):
     name = "OpenNeuro ds005342: sit-to-stand and stand-to-sit motor imagery vs idle, 17-channel EEG"
     folder = "ds005342"
     files = "*_eeg.set"
+    workers = 4
     rate = 250.0
     classes = {"1": 1, "2": 0, "3": 1, "4": 0}
     picks = ["F3", "Fz", "F4", "FC5", "FC1", "FC2", "FC6", "C3", "Cz", "C4", "CP5", "CP1", "CP2", "CP6",

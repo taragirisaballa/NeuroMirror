@@ -83,7 +83,7 @@ def main(name="physionet"):
     results = {}
     for label, decoder in decoders(task).items():
         print(f"\n{label}", flush=True)
-        results[label] = run_benchmark(task, decoder, speeds=(1.0, 10.0), **lsl,
+        results[label] = run_benchmark(task, decoder, workers=getattr(task, "workers", None), speeds=(1.0, 10.0), **lsl,
                                        log=lambda m: print(f"  {m}", flush=True))
         r = results[label]
         print(f"  clean {r['clean']['mean']:.1%}, {r['minutes']:.1f} min")
