@@ -5,10 +5,11 @@ Dataset: OpenNeuro ds006593: P300 single-character speller, target vs non-target
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every decision identical in every check |
-| Keeps up in real time | **pass** | p99 total latency 34.1 ms at 1x (budget 100 ms) |
+| Keeps up in real time | **pass** | p99 total latency 33.3 ms at 1x (budget 100 ms) |
 | Better than chance | **pass** | 61.9% (CI 58.8% to 65.1%) |
 | Holds up under stress | **flag** | blinks 300 uV: small loss, drift 50 uV: large loss, drift 200 uV: large loss, drift 800 uV: large loss |
 | No shortcut through eye movements | **pass** | accuracy doesn't depend on the eye artifacts it was trained with |
+| Letters better than chance | **pass** | 23.5% after 10 flashes (CI 19.5% to 27.5%), chance 10.0% |
 | Self-paced commands beat random | **not scored** | needs a decoder with window output and a dataset with rest/task periods |
 
 ## Live vs offline
@@ -18,6 +19,9 @@ Dataset: OpenNeuro ds006593: P300 single-character speller, target vs non-target
 | live == offline | 21 | 0 | 5.8e-15 |
 | chunks of 1 == chunks of 10 | 1 | 0 | 2.2e-16 |
 | uneven chunks == chunks of 10 | 1 | 0 | 1.1e-16 |
+| live letters == offline letters | 21 | 0 | 18,900 letter decisions |
+| chunks of 1 letters == chunks of 10 | 1 | 0 | 900 letter decisions |
+| uneven chunks letters == chunks of 10 | 1 | 0 | 900 letter decisions |
 | real LSL at 1x == in-process | 1 | 0 | 0.0e+00 |
 | real LSL at 10x == in-process | 1 | 0 | 0.0e+00 |
 
@@ -63,29 +67,46 @@ Trained on data with the artifact, then tested with and without it. A drop on cl
 | saccades 50 uV | 63.7% | 62.6% | +0.7 (-0.1 to +1.4) |
 | saccades 100 uV | 65.9% | 61.6% | -0.4 (-1.6 to +0.9) |
 
+## Letters
+
+Evidence (log-likelihood ratio) summed per letter over the first k flashes of each inquiry, highest wins. 1,890 inquiries with a target, 10 candidate letters each (chance 10.0%), flashes 0.34 s apart. ITR is Wolpaw's, with the time per letter from the recordings. Each letter is flashed only once per inquiry here, so with fewer flashes the target often hasn't been shown yet: only the last row is a fair letter accuracy.
+
+| Flashes | Letter accuracy (95% CI) | Seconds per letter | ITR, bits/min |
+|---|---|---|---|
+| 1 | 11.6% (10.4% to 12.9%) | 6.2 | 0.06 |
+| 2 | 13.4% (11.5% to 15.3%) | 6.5 | 0.17 |
+| 3 | 14.6% (12.6% to 16.5%) | 6.9 | 0.21 |
+| 4 | 16.6% (14.6% to 18.7%) | 7.2 | 0.34 |
+| 5 | 16.7% (14.1% to 19.2%) | 7.5 | 0.37 |
+| 6 | 18.1% (14.9% to 21.3%) | 7.9 | 0.51 |
+| 7 | 19.2% (15.9% to 22.4%) | 8.2 | 0.58 |
+| 8 | 21.1% (17.2% to 24.9%) | 8.5 | 0.76 |
+| 9 | 22.2% (18.2% to 26.1%) | 8.9 | 0.84 |
+| 10 | 23.5% (19.5% to 27.5%) | 9.2 | 0.93 |
+
 ## Latency over real LSL at 1x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 13.33 / 30.00 ms |
-| transport | 1.69 / 3.61 ms |
-| filter, cleaning, running mean | 0.49 / 0.74 ms |
-| features | 0.05 / 0.10 ms |
+| transport | 1.52 / 3.39 ms |
+| filter, cleaning, running mean | 0.36 / 0.52 ms |
+| features | 0.04 / 0.07 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.77 / 1.33 ms |
-| total | 16.05 / 34.05 ms |
+| model | 0.53 / 0.81 ms |
+| total | 15.93 / 33.31 ms |
 
 ## Latency over real LSL at 10x
 
 | Stage | decisions, median / p99 |
 |---|---|
 | waiting for the chunk | 1.33 / 3.00 ms |
-| transport | 0.96 / 1.80 ms |
-| filter, cleaning, running mean | 0.09 / 0.39 ms |
+| transport | 0.88 / 1.76 ms |
+| filter, cleaning, running mean | 0.10 / 0.16 ms |
 | features | 0.02 / 0.03 ms |
 | scaling | 0.00 / 0.00 ms |
-| model | 0.33 / 0.65 ms |
-| total | 2.78 / 5.10 ms |
+| model | 0.28 / 0.35 ms |
+| total | 2.66 / 4.90 ms |
 
 ## Rules
 
