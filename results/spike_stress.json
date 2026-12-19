@@ -1,0 +1,1706 @@
+{
+ "bin width ms": 20,
+ "dropout onset s": 60.0,
+ "normalizer halflife bins": 3000,
+ "dropout order": [
+  "3801",
+  "2501",
+  "5101",
+  "9101",
+  "1901",
+  "401",
+  "601",
+  "2601",
+  "2201",
+  "6401",
+  "5701",
+  "1902",
+  "4702",
+  "9601",
+  "3401",
+  "6602",
+  "801",
+  "7601",
+  "2701",
+  "8801",
+  "3601",
+  "3604",
+  "5501",
+  "4001",
+  "306",
+  "4701",
+  "3603",
+  "101",
+  "2001",
+  "1302",
+  "2301",
+  "6901",
+  "6101",
+  "9401",
+  "4101",
+  "6902",
+  "7201",
+  "6601",
+  "7202",
+  "305",
+  "301",
+  "5201",
+  "304",
+  "8501",
+  "8401",
+  "9001",
+  "6801",
+  "302",
+  "8901"
+ ],
+ "scenarios": {
+  "dropout, top 5 units": {
+   "kind": "unit dropout",
+   "units": [
+    15,
+    21,
+    29,
+    35,
+    61
+   ],
+   "onset": 60.0
+  },
+  "dropout, top 10 units": {
+   "kind": "unit dropout",
+   "units": [
+    7,
+    8,
+    15,
+    19,
+    21,
+    22,
+    29,
+    35,
+    42,
+    61
+   ],
+   "onset": 60.0
+  },
+  "dropout, top 20 units": {
+   "kind": "unit dropout",
+   "units": [
+    7,
+    8,
+    9,
+    15,
+    16,
+    19,
+    21,
+    22,
+    23,
+    24,
+    29,
+    33,
+    35,
+    39,
+    42,
+    44,
+    54,
+    58,
+    61,
+    64
+   ],
+   "onset": 60.0
+  },
+  "missed spikes 10%": {
+   "kind": "missed spikes",
+   "seed": 1,
+   "fraction": 0.1
+  },
+  "missed spikes 30%": {
+   "kind": "missed spikes",
+   "seed": 1,
+   "fraction": 0.3
+  },
+  "missed spikes 50%": {
+   "kind": "missed spikes",
+   "seed": 1,
+   "fraction": 0.5
+  },
+  "false spikes 2 Hz": {
+   "kind": "false spikes",
+   "seed": 1,
+   "rate": 2.0,
+   "stop": 2223.44
+  },
+  "false spikes 5 Hz": {
+   "kind": "false spikes",
+   "seed": 1,
+   "rate": 5.0,
+   "stop": 2223.44
+  },
+  "false spikes 10 Hz": {
+   "kind": "false spikes",
+   "seed": 1,
+   "rate": 10.0,
+   "stop": 2223.44
+  },
+  "merged units, 5 pairs": {
+   "kind": "merged units",
+   "pairs": [
+    [
+     29,
+     16
+    ],
+    [
+     46,
+     5
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     24,
+     28
+    ],
+    [
+     61,
+     48
+    ]
+   ]
+  },
+  "merged units, 10 pairs": {
+   "kind": "merged units",
+   "pairs": [
+    [
+     1,
+     51
+    ],
+    [
+     35,
+     6
+    ],
+    [
+     44,
+     19
+    ],
+    [
+     54,
+     8
+    ],
+    [
+     41,
+     22
+    ],
+    [
+     15,
+     57
+    ],
+    [
+     0,
+     49
+    ],
+    [
+     30,
+     27
+    ],
+    [
+     16,
+     36
+    ],
+    [
+     9,
+     38
+    ]
+   ]
+  },
+  "merged units, 20 pairs": {
+   "kind": "merged units",
+   "pairs": [
+    [
+     32,
+     42
+    ],
+    [
+     7,
+     43
+    ],
+    [
+     33,
+     5
+    ],
+    [
+     41,
+     48
+    ],
+    [
+     36,
+     62
+    ],
+    [
+     27,
+     35
+    ],
+    [
+     29,
+     61
+    ],
+    [
+     60,
+     15
+    ],
+    [
+     25,
+     44
+    ],
+    [
+     6,
+     51
+    ],
+    [
+     22,
+     64
+    ],
+    [
+     13,
+     56
+    ],
+    [
+     54,
+     9
+    ],
+    [
+     28,
+     0
+    ],
+    [
+     19,
+     20
+    ],
+    [
+     24,
+     23
+    ],
+    [
+     39,
+     46
+    ],
+    [
+     57,
+     58
+    ],
+    [
+     38,
+     1
+    ],
+    [
+     4,
+     2
+    ]
+   ]
+  },
+  "rate drift, sd 0.25": {
+   "kind": "rate drift",
+   "seed": 1,
+   "spread": 0.25,
+   "stop": 2223.44,
+   "smear": 0.01
+  },
+  "rate drift, sd 0.5": {
+   "kind": "rate drift",
+   "seed": 1,
+   "spread": 0.5,
+   "stop": 2223.44,
+   "smear": 0.01
+  },
+  "rate drift, sd 1": {
+   "kind": "rate drift",
+   "seed": 1,
+   "spread": 1.0,
+   "stop": 2223.44,
+   "smear": 0.01
+  },
+  "jitter 2 ms": {
+   "kind": "timing jitter",
+   "seed": 1,
+   "sd": 0.002
+  },
+  "jitter 5 ms": {
+   "kind": "timing jitter",
+   "seed": 1,
+   "sd": 0.005
+  },
+  "jitter 20 ms": {
+   "kind": "timing jitter",
+   "seed": 1,
+   "sd": 0.02
+  }
+ },
+ "offline": {
+  "clean": {
+   "spikes": 1017465,
+   "unit-bins flagged silent": 0.006827992953738902,
+   "Wiener filter": {
+    "active": 0.6422126161329451,
+    "passive": 0.27073432099444533,
+    "mean": 0.4564734685636952
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.6377653161114791,
+    "passive": 0.2602762281306317,
+    "mean": 0.4490207721210554
+   },
+   "Wiener filter, normalized": {
+    "active": 0.644364047754747,
+    "passive": 0.25285843398673064,
+    "mean": 0.4486112408707388
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6403361133632077,
+    "passive": 0.24820189661880537,
+    "mean": 0.4442690049910065
+   },
+   "Kalman filter": {
+    "active": 0.40792279419618727,
+    "passive": -0.023768954248344187,
+    "mean": 0.19207691997392154
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.41247743673225584,
+    "passive": -0.021034117108717387,
+    "mean": 0.19572165981176923
+   },
+   "Kalman filter, normalized": {
+    "active": 0.40557929657516195,
+    "passive": -0.027613907386198455,
+    "mean": 0.18898269459448175
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.4116832920995068,
+    "passive": -0.016731948098098914,
+    "mean": 0.19747567200070396
+   }
+  },
+  "dropout, top 5 units": {
+   "spikes": 853882,
+   "unit-bins flagged silent": 0.10378439145960258,
+   "Wiener filter": {
+    "active": 0.29619560459551164,
+    "passive": -0.11432565783870519,
+    "mean": 0.09093497337840323
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.5312147208834461,
+    "passive": 0.16121001522936884,
+    "mean": 0.3462123680564075
+   },
+   "Wiener filter, normalized": {
+    "active": 0.35012501767890253,
+    "passive": 0.09343355910186385,
+    "mean": 0.2217792883903832
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.5279582631726276,
+    "passive": 0.15693663002609398,
+    "mean": 0.34244744659936077
+   },
+   "Kalman filter": {
+    "active": 0.07390797811490779,
+    "passive": -0.6940358913852546,
+    "mean": -0.3100639566351734
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.1649691130988577,
+    "passive": -0.21899954322392434,
+    "mean": -0.02701521506253332
+   },
+   "Kalman filter, normalized": {
+    "active": 0.17165907903955496,
+    "passive": -0.08234764137119638,
+    "mean": 0.04465571883417929
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.16830087219991507,
+    "passive": -0.20958299945266978,
+    "mean": -0.020641063626377354
+   }
+  },
+  "dropout, top 10 units": {
+   "spikes": 774926,
+   "unit-bins flagged silent": 0.20249593018943987,
+   "Wiener filter": {
+    "active": -0.0426168635079463,
+    "passive": -0.8890190828330313,
+    "mean": -0.4658179731704888
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.44128426695232315,
+    "passive": 0.14543583480878025,
+    "mean": 0.2933600508805517
+   },
+   "Wiener filter, normalized": {
+    "active": 0.20323008822789906,
+    "passive": 0.0504296051399461,
+    "mean": 0.12682984668392258
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.4392972172673856,
+    "passive": 0.12652296570853422,
+    "mean": 0.28291009148795987
+   },
+   "Kalman filter": {
+    "active": -0.40530653782183756,
+    "passive": -2.7174662741418674,
+    "mean": -1.5613864059818525
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.10958001459568545,
+    "passive": -0.3943231652439194,
+    "mean": -0.14237157532411698
+   },
+   "Kalman filter, normalized": {
+    "active": 0.13341988511568842,
+    "passive": -0.14259448525304108,
+    "mean": -0.004587300068676331
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.10984341957180693,
+    "passive": -0.40391931065510667,
+    "mean": -0.14703794554164987
+   }
+  },
+  "dropout, top 20 units": {
+   "spikes": 601644,
+   "unit-bins flagged silent": 0.39898058313024054,
+   "Wiener filter": {
+    "active": 0.0019334472395211577,
+    "passive": -0.37880441806832105,
+    "mean": -0.18843548541439994
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.3082727848059012,
+    "passive": 0.14573520756378255,
+    "mean": 0.22700399618484188
+   },
+   "Wiener filter, normalized": {
+    "active": 0.10733805392496437,
+    "passive": 0.04904787504842695,
+    "mean": 0.07819296448669566
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.3122188086182607,
+    "passive": 0.12867551567671298,
+    "mean": 0.22044716214748683
+   },
+   "Kalman filter": {
+    "active": -0.39915326227321246,
+    "passive": -2.393750254048162,
+    "mean": -1.3964517581606872
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.07635195393295918,
+    "passive": -0.5008604646601688,
+    "mean": -0.2122542553636048
+   },
+   "Kalman filter, normalized": {
+    "active": 0.09294018529763409,
+    "passive": -0.1470575273902865,
+    "mean": -0.0270586710463262
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.07538320891833067,
+    "passive": -0.5630454490329072,
+    "mean": -0.24383112005728827
+   }
+  },
+  "missed spikes 10%": {
+   "spikes": 915808,
+   "unit-bins flagged silent": 0.008426178372619152,
+   "Wiener filter": {
+    "active": 0.6149020450420648,
+    "passive": 0.2737278015891008,
+    "mean": 0.4443149233155828
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.6101561729286952,
+    "passive": 0.2665807012034087,
+    "mean": 0.43836843706605194
+   },
+   "Wiener filter, normalized": {
+    "active": 0.6190816802089393,
+    "passive": 0.2241287059616872,
+    "mean": 0.42160519308531325
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6139293015650813,
+    "passive": 0.22219163029648092,
+    "mean": 0.4180604659307811
+   },
+   "Kalman filter": {
+    "active": 0.40479574772100846,
+    "passive": -0.03942587410039644,
+    "mean": 0.182684936810306
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.40958016190391217,
+    "passive": -0.02609556082264386,
+    "mean": 0.19174230054063415
+   },
+   "Kalman filter, normalized": {
+    "active": 0.3995513797379557,
+    "passive": -0.046555097442179005,
+    "mean": 0.17649814114788834
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.40591126380442694,
+    "passive": -0.030835667621804952,
+    "mean": 0.187537798091311
+   }
+  },
+  "missed spikes 30%": {
+   "spikes": 712278,
+   "unit-bins flagged silent": 0.014225245381857272,
+   "Wiener filter": {
+    "active": 0.554281773435676,
+    "passive": 0.29410673289566386,
+    "mean": 0.42419425316566994
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.5484173794533748,
+    "passive": 0.29498696264355373,
+    "mean": 0.42170217104846425
+   },
+   "Wiener filter, normalized": {
+    "active": 0.5827823053319653,
+    "passive": 0.203459405777338,
+    "mean": 0.39312085555465165
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.5733593655443154,
+    "passive": 0.2099304665712483,
+    "mean": 0.39164491605778184
+   },
+   "Kalman filter": {
+    "active": 0.36159455782875083,
+    "passive": -0.1244947056658029,
+    "mean": 0.11854992608147397
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.36117983453634234,
+    "passive": -0.08666647573881481,
+    "mean": 0.13725667939876376
+   },
+   "Kalman filter, normalized": {
+    "active": 0.3859367970869173,
+    "passive": -0.05441781497400078,
+    "mean": 0.16575949105645826
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.38765776724478795,
+    "passive": -0.03373108806692726,
+    "mean": 0.17696333958893035
+   }
+  },
+  "missed spikes 50%": {
+   "spikes": 509092,
+   "unit-bins flagged silent": 0.02808297787506324,
+   "Wiener filter": {
+    "active": 0.455374908050203,
+    "passive": 0.2521274377963735,
+    "mean": 0.3537511729232882
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.4495953805252231,
+    "passive": 0.2419504501486624,
+    "mean": 0.34577291533694277
+   },
+   "Wiener filter, normalized": {
+    "active": 0.5264698568031436,
+    "passive": 0.15412697617169335,
+    "mean": 0.3402984164874185
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.5120370743568053,
+    "passive": 0.13733213114159787,
+    "mean": 0.32468460274920163
+   },
+   "Kalman filter": {
+    "active": 0.25980354419287355,
+    "passive": -0.3853682144130399,
+    "mean": -0.06278233511008319
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.24889830513892064,
+    "passive": -0.34365232159801323,
+    "mean": -0.0473770082295463
+   },
+   "Kalman filter, normalized": {
+    "active": 0.35285218112363725,
+    "passive": -0.0956291222231459,
+    "mean": 0.12861152945024568
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.3546431511718633,
+    "passive": -0.06994266250473691,
+    "mean": 0.1423502443335632
+   }
+  },
+  "false spikes 2 Hz": {
+   "spikes": 1306997,
+   "unit-bins flagged silent": 0.0009358544986735024,
+   "Wiener filter": {
+    "active": 0.5708136906287018,
+    "passive": -0.08610216149545347,
+    "mean": 0.24235576456662417
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.5672647768377397,
+    "passive": -0.08735541066876668,
+    "mean": 0.2399546830844865
+   },
+   "Wiener filter, normalized": {
+    "active": 0.604372884791798,
+    "passive": 0.18497338053369855,
+    "mean": 0.3946731326627483
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6018175206676899,
+    "passive": 0.184667060101543,
+    "mean": 0.39324229038461644
+   },
+   "Kalman filter": {
+    "active": 0.3924465096083066,
+    "passive": -0.1457869283954248,
+    "mean": 0.12332979060644092
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.39253011732022686,
+    "passive": -0.1401000628657092,
+    "mean": 0.12621502722725883
+   },
+   "Kalman filter, normalized": {
+    "active": 0.41922788862296484,
+    "passive": -0.03232519460096123,
+    "mean": 0.1934513470110018
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.41840552134583087,
+    "passive": -0.02562537842544993,
+    "mean": 0.19639007146019047
+   }
+  },
+  "false spikes 5 Hz": {
+   "spikes": 1740854,
+   "unit-bins flagged silent": 8.829855116946933e-05,
+   "Wiener filter": {
+    "active": 0.4591278262939453,
+    "passive": -0.6178536831013004,
+    "mean": -0.07936292840367756
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.45794433605021195,
+    "passive": -0.6189622495053027,
+    "mean": -0.08050895672754535
+   },
+   "Wiener filter, normalized": {
+    "active": 0.5667181053404255,
+    "passive": 0.1057652909050742,
+    "mean": 0.33624169812274984
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.5657367297486463,
+    "passive": 0.10592173723674558,
+    "mean": 0.33582923349269594
+   },
+   "Kalman filter": {
+    "active": 0.3372215908886414,
+    "passive": -0.5074381697255445,
+    "mean": -0.08510828941845153
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.33785946148593876,
+    "passive": -0.5044377586792133,
+    "mean": -0.08328914859663725
+   },
+   "Kalman filter, normalized": {
+    "active": 0.4260262168906173,
+    "passive": -0.03492694319307593,
+    "mean": 0.1955496368487707
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.4260483389488979,
+    "passive": -0.03305591407534797,
+    "mean": 0.19649621243677495
+   }
+  },
+  "false spikes 10 Hz": {
+   "spikes": 2463796,
+   "unit-bins flagged silent": 3.1207388147213693e-06,
+   "Wiener filter": {
+    "active": 0.2685324294481021,
+    "passive": -1.705109296915729,
+    "mean": -0.7182884337338136
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.2685324294481021,
+    "passive": -1.705109296915729,
+    "mean": -0.7182884337338136
+   },
+   "Wiener filter, normalized": {
+    "active": 0.51518927497752,
+    "passive": 0.023431839480918315,
+    "mean": 0.26931055722921915
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.5151880275064564,
+    "passive": 0.02342489431797684,
+    "mean": 0.26930646091221666
+   },
+   "Kalman filter": {
+    "active": 0.05788365690598529,
+    "passive": -1.5723009558229504,
+    "mean": -0.7572086494584825
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.05788365690598529,
+    "passive": -1.5723009558229504,
+    "mean": -0.7572086494584825
+   },
+   "Kalman filter, normalized": {
+    "active": 0.38135694134386044,
+    "passive": -0.03908279256555075,
+    "mean": 0.17113707438915485
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.38136283491101475,
+    "passive": -0.03909124585658347,
+    "mean": 0.17113579452721564
+   }
+  },
+  "merged units, 5 pairs": {
+   "spikes": 1017465,
+   "unit-bins flagged silent": 0.10720361976330849,
+   "Wiener filter": {
+    "active": 0.6064913726574459,
+    "passive": 0.2175894146006751,
+    "mean": 0.41204039362906053
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.60582903340181,
+    "passive": 0.1983193591660911,
+    "mean": 0.4020741962839506
+   },
+   "Wiener filter, normalized": {
+    "active": 0.6201560645143032,
+    "passive": 0.27348107005922667,
+    "mean": 0.44681856728676494
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6148148026626685,
+    "passive": 0.2670816783360313,
+    "mean": 0.4409482404993499
+   },
+   "Kalman filter": {
+    "active": 0.39478158185434203,
+    "passive": -0.02101821742480947,
+    "mean": 0.18688168221476628
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.39924389836570406,
+    "passive": -0.03520030310592537,
+    "mean": 0.18202179762988935
+   },
+   "Kalman filter, normalized": {
+    "active": 0.3921785988412177,
+    "passive": -0.024170387951353678,
+    "mean": 0.184004105444932
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.3944113706622352,
+    "passive": -0.02357420072890598,
+    "mean": 0.1854185849666646
+   }
+  },
+  "merged units, 10 pairs": {
+   "spikes": 1017465,
+   "unit-bins flagged silent": 0.20750508313281057,
+   "Wiener filter": {
+    "active": 0.3470139695064573,
+    "passive": -0.03627572945342755,
+    "mean": 0.15536912002651487
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.3592106655467826,
+    "passive": -0.14997541535459719,
+    "mean": 0.10461762509609271
+   },
+   "Wiener filter, normalized": {
+    "active": 0.5203027645596066,
+    "passive": 0.21464369561870933,
+    "mean": 0.36747323008915794
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.5487485626879873,
+    "passive": 0.16412893893248082,
+    "mean": 0.3564387508102341
+   },
+   "Kalman filter": {
+    "active": 0.29797277151223567,
+    "passive": -0.14006141420257034,
+    "mean": 0.07895567865483266
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.21003877940064342,
+    "passive": -0.5027977047614309,
+    "mean": -0.14637946268039376
+   },
+   "Kalman filter, normalized": {
+    "active": 0.37353456392242085,
+    "passive": -0.016162600323972043,
+    "mean": 0.1786859817992244
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.3570249277172397,
+    "passive": -0.24181631294678507,
+    "mean": 0.057604307385227316
+   }
+  },
+  "merged units, 20 pairs": {
+   "spikes": 1017465,
+   "unit-bins flagged silent": 0.40684594638056715,
+   "Wiener filter": {
+    "active": 0.11732995979722771,
+    "passive": -0.5021548234984002,
+    "mean": -0.19241243185058626
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.40638573833379854,
+    "passive": -0.4471277091743408,
+    "mean": -0.02037098542027113
+   },
+   "Wiener filter, normalized": {
+    "active": 0.33272859609905,
+    "passive": -0.03841607761742771,
+    "mean": 0.14715625924081113
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.4533668976193488,
+    "passive": -0.12168965641934876,
+    "mean": 0.16583862060000001
+   },
+   "Kalman filter": {
+    "active": -0.1825051565659182,
+    "passive": -0.32906753088897045,
+    "mean": -0.25578634372744435
+   },
+   "Kalman filter, silence guard": {
+    "active": -0.24516908237273988,
+    "passive": -0.38379306624707565,
+    "mean": -0.3144810743099078
+   },
+   "Kalman filter, normalized": {
+    "active": 0.10119401284824814,
+    "passive": -0.08481813079922695,
+    "mean": 0.008187941024510592
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.10051306721233955,
+    "passive": -0.34977683215893773,
+    "mean": -0.1246318824732991
+   }
+  },
+  "rate drift, sd 0.25": {
+   "spikes": 1040179,
+   "unit-bins flagged silent": 0.007516391221692145,
+   "Wiener filter": {
+    "active": 0.6028922709915416,
+    "passive": 0.22932100302469727,
+    "mean": 0.41610663700811945
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.5978537690450224,
+    "passive": 0.21552953475678926,
+    "mean": 0.40669165190090584
+   },
+   "Wiener filter, normalized": {
+    "active": 0.6227681649112383,
+    "passive": 0.24817382861008125,
+    "mean": 0.4354709967606598
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6186381132397885,
+    "passive": 0.2402581482382461,
+    "mean": 0.4294481307390173
+   },
+   "Kalman filter": {
+    "active": 0.3522671182573738,
+    "passive": -0.11211379406766042,
+    "mean": 0.12007666209485668
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.35392655805335227,
+    "passive": -0.09626690162652979,
+    "mean": 0.12882982821341124
+   },
+   "Kalman filter, normalized": {
+    "active": 0.38760560207109385,
+    "passive": -0.028187714129261354,
+    "mean": 0.17970894397091625
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.3928022103383733,
+    "passive": -0.007652721198722567,
+    "mean": 0.19257474456982537
+   }
+  },
+  "rate drift, sd 0.5": {
+   "spikes": 1109957,
+   "unit-bins flagged silent": 0.008182944317942338,
+   "Wiener filter": {
+    "active": 0.5500755062133753,
+    "passive": 0.12897209684312227,
+    "mean": 0.3395238015282488
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.543859091565504,
+    "passive": 0.11452148479434487,
+    "mean": 0.32919028817992446
+   },
+   "Wiener filter, normalized": {
+    "active": 0.6074931345346912,
+    "passive": 0.23395922723374013,
+    "mean": 0.42072618088421565
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6039030466453287,
+    "passive": 0.22603977711549744,
+    "mean": 0.4149714118804131
+   },
+   "Kalman filter": {
+    "active": 0.2714162275783605,
+    "passive": -0.2181859414721865,
+    "mean": 0.026615143053086987
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.27242647353742866,
+    "passive": -0.21442765404667558,
+    "mean": 0.028999409745376542
+   },
+   "Kalman filter, normalized": {
+    "active": 0.3770935359742497,
+    "passive": -0.04485205178698615,
+    "mean": 0.16612074209363178
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.3841123716031564,
+    "passive": -0.029503659552846895,
+    "mean": 0.17730435602515476
+   }
+  },
+  "rate drift, sd 1": {
+   "spikes": 1452287,
+   "unit-bins flagged silent": 0.011223828933581132,
+   "Wiener filter": {
+    "active": 0.17857774598559906,
+    "passive": -0.67644228850913,
+    "mean": -0.24893227126176548
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.1589375291286152,
+    "passive": -0.8990223911435726,
+    "mean": -0.3700424310074787
+   },
+   "Wiener filter, normalized": {
+    "active": 0.5847485292276924,
+    "passive": 0.24106317596443083,
+    "mean": 0.4129058525960616
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.5794297201758007,
+    "passive": 0.2291677550108165,
+    "mean": 0.4042987375933086
+   },
+   "Kalman filter": {
+    "active": -0.26365293528560074,
+    "passive": -1.0899246117645398,
+    "mean": -0.6767887735250703
+   },
+   "Kalman filter, silence guard": {
+    "active": -0.2989098287563846,
+    "passive": -1.2517018180984096,
+    "mean": -0.7753058234273971
+   },
+   "Kalman filter, normalized": {
+    "active": 0.36328577088027475,
+    "passive": -0.04385805697822781,
+    "mean": 0.15971385695102347
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.3715859852556665,
+    "passive": -0.029009389973541577,
+    "mean": 0.17128829764106246
+   }
+  },
+  "jitter 2 ms": {
+   "spikes": 1017465,
+   "unit-bins flagged silent": 0.006832031556910895,
+   "Wiener filter": {
+    "active": 0.6403071533368407,
+    "passive": 0.26336467218301324,
+    "mean": 0.45183591275992696
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.6358286586315559,
+    "passive": 0.25169812718511175,
+    "mean": 0.44376339290833383
+   },
+   "Wiener filter, normalized": {
+    "active": 0.6423846534760852,
+    "passive": 0.24820368034763995,
+    "mean": 0.4452941669118626
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6383879457999874,
+    "passive": 0.2423956706031637,
+    "mean": 0.44039180820157553
+   },
+   "Kalman filter": {
+    "active": 0.4069411465118125,
+    "passive": -0.020172197329670127,
+    "mean": 0.1933844745910712
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.41168282112793997,
+    "passive": -0.017402022765092673,
+    "mean": 0.19714039918142365
+   },
+   "Kalman filter, normalized": {
+    "active": 0.4046974922629613,
+    "passive": -0.023565554627180463,
+    "mean": 0.19056596881789042
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.4109696296512478,
+    "passive": -0.012677519991094954,
+    "mean": 0.1991460548300764
+   }
+  },
+  "jitter 5 ms": {
+   "spikes": 1017465,
+   "unit-bins flagged silent": 0.006841210200483604,
+   "Wiener filter": {
+    "active": 0.6398476224351451,
+    "passive": 0.2658733083708167,
+    "mean": 0.4528604654029809
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.6345624129282518,
+    "passive": 0.2538033063066905,
+    "mean": 0.44418285961747117
+   },
+   "Wiener filter, normalized": {
+    "active": 0.6415956170523918,
+    "passive": 0.2571802116283024,
+    "mean": 0.4493879143403471
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6368591778543489,
+    "passive": 0.25039002537201815,
+    "mean": 0.4436246016131835
+   },
+   "Kalman filter": {
+    "active": 0.40702539384614705,
+    "passive": -0.02067686414488712,
+    "mean": 0.19317426485062997
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.41142720936595234,
+    "passive": -0.02089391626202164,
+    "mean": 0.19526664655196535
+   },
+   "Kalman filter, normalized": {
+    "active": 0.40370713712803324,
+    "passive": -0.019341609341070154,
+    "mean": 0.19218276389348155
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.4094880536067434,
+    "passive": -0.011985451843739836,
+    "mean": 0.19875130088150178
+   }
+  },
+  "jitter 20 ms": {
+   "spikes": 1017465,
+   "unit-bins flagged silent": 0.0068188143101661925,
+   "Wiener filter": {
+    "active": 0.6322878634232821,
+    "passive": 0.23138361562497817,
+    "mean": 0.4318357395241301
+   },
+   "Wiener filter, silence guard": {
+    "active": 0.6271800302331945,
+    "passive": 0.21940554171429577,
+    "mean": 0.4232927859737451
+   },
+   "Wiener filter, normalized": {
+    "active": 0.6294230224014277,
+    "passive": 0.23912398215012798,
+    "mean": 0.4342735022757778
+   },
+   "Wiener filter, normalized, silence guard": {
+    "active": 0.6248693021378742,
+    "passive": 0.23184333911748806,
+    "mean": 0.42835632062768114
+   },
+   "Kalman filter": {
+    "active": 0.40171533491875266,
+    "passive": -0.01700818486563105,
+    "mean": 0.1923535750265608
+   },
+   "Kalman filter, silence guard": {
+    "active": 0.40589513828265755,
+    "passive": -0.018981838179415345,
+    "mean": 0.1934566500516211
+   },
+   "Kalman filter, normalized": {
+    "active": 0.3963621693323199,
+    "passive": -0.004864944634577373,
+    "mean": 0.19574861234887125
+   },
+   "Kalman filter, normalized, silence guard": {
+    "active": 0.40174693676013423,
+    "passive": 0.0002680590633997171,
+    "mean": 0.20100749791176697
+   }
+  }
+ },
+ "network": {
+  "burst s": 0.05,
+  "packet loss 1%": {
+   "periods lost": 0.010564663023679418,
+   "bins incomplete": 0.012530133486849171,
+   "Wiener filter": {
+    "active": 0.6364336428366922,
+    "passive": 0.27133970744654773,
+    "mean": 0.45388667514161996
+   },
+   "Wiener filter, gap aware": {
+    "active": 0.6405842566691404,
+    "passive": 0.269656492014911,
+    "mean": 0.4551203743420257
+   },
+   "Kalman filter": {
+    "active": 0.4052556675465647,
+    "passive": -0.02350180246467415,
+    "mean": 0.1908769325409453
+   },
+   "Kalman filter, gap aware": {
+    "active": 0.40635795851943407,
+    "passive": -0.023349129587211137,
+    "mean": 0.19150441446611147
+   }
+  },
+  "packet loss 5%": {
+   "periods lost": 0.04877105399266905,
+   "bins incomplete": 0.058683841254992264,
+   "Wiener filter": {
+    "active": 0.6250137956336037,
+    "passive": 0.26108037234397014,
+    "mean": 0.4430470839887869
+   },
+   "Wiener filter, gap aware": {
+    "active": 0.6322303471797397,
+    "passive": 0.25154462963349944,
+    "mean": 0.44188748840661957
+   },
+   "Kalman filter": {
+    "active": 0.4029506857136633,
+    "passive": -0.06383218696382453,
+    "mean": 0.1695592493749194
+   },
+   "Kalman filter, gap aware": {
+    "active": 0.4039826195648471,
+    "passive": -0.0620975266161376,
+    "mean": 0.17094254647435475
+   }
+  },
+  "packet loss 20%": {
+   "periods lost": 0.19961771121455396,
+   "bins incomplete": 0.23989853560248986,
+   "Wiener filter": {
+    "active": 0.5789711548957335,
+    "passive": 0.24704797606340556,
+    "mean": 0.4130095654795695
+   },
+   "Wiener filter, gap aware": {
+    "active": 0.6015206071061394,
+    "passive": 0.21433423976978472,
+    "mean": 0.40792742343796207
+   },
+   "Kalman filter": {
+    "active": 0.38226152646893546,
+    "passive": -0.13855227028586004,
+    "mean": 0.12185462809153771
+   },
+   "Kalman filter, gap aware": {
+    "active": 0.3879515637093661,
+    "passive": -0.12783636128772913,
+    "mean": 0.1300576012108185
+   }
+  }
+ },
+ "live": {
+  "packet loss 5%": {
+   "timing": {
+    "bins": 111172,
+    "late spikes": 0,
+    "gaps": 2217,
+    "incomplete bins": 6524,
+    "bin closed to decoded, ms": {
+     "median": 0.3437912091612816,
+     "p99": 0.7999400608241553,
+     "max": 33.51445775479078
+    },
+    "transport, ms": {
+     "median": 0.23612473160028458,
+     "p99": 0.46008266508579254,
+     "max": 31.397249549627304
+    },
+    "binning + decoders, ms": {
+     "median": 0.09837467223405838,
+     "p99": 0.49584071151912107,
+     "max": 3.706791438162327
+    },
+    "sender lateness, ms": {
+     "median": 0.0002905726432800293,
+     "p99": 0.01079123467206955,
+     "max": 57.6985003426671
+    }
+   },
+   "Wiener filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, gap aware": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, gap aware": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   }
+  },
+  "dropout, top 10 units": {
+   "timing": {
+    "bins": 111172,
+    "late spikes": 0,
+    "gaps": 0,
+    "incomplete bins": 0,
+    "bin closed to decoded, ms": {
+     "median": 0.5168337374925613,
+     "p99": 0.7869704160839317,
+     "max": 46.41062580049038
+    },
+    "transport, ms": {
+     "median": 0.23047951981425285,
+     "p99": 0.45566633343696594,
+     "max": 2.6000412181019783
+    },
+    "binning + decoders, ms": {
+     "median": 0.2765837125480175,
+     "p99": 0.43192856013774844,
+     "max": 46.04545887559652
+    },
+    "sender lateness, ms": {
+     "median": 0.0002915039658546448,
+     "p99": 0.010416433215141295,
+     "max": 6.0478756204247475
+    }
+   },
+   "Wiener filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   }
+  },
+  "missed spikes 30%": {
+   "timing": {
+    "bins": 111172,
+    "late spikes": 0,
+    "gaps": 0,
+    "incomplete bins": 0,
+    "bin closed to decoded, ms": {
+     "median": 0.49345847219228745,
+     "p99": 1.982547957450134,
+     "max": 18.778208643198013
+    },
+    "transport, ms": {
+     "median": 0.23087486624717712,
+     "p99": 0.47025084495544434,
+     "max": 13.450625352561474
+    },
+    "binning + decoders, ms": {
+     "median": 0.23962510749697685,
+     "p99": 1.7993569467216726,
+     "max": 17.882082611322403
+    },
+    "sender lateness, ms": {
+     "median": 0.0002915039658546448,
+     "p99": 0.01079123467206955,
+     "max": 9.444708935916424
+    }
+   },
+   "Wiener filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   }
+  },
+  "false spikes 5 Hz": {
+   "timing": {
+    "bins": 111172,
+    "late spikes": 0,
+    "gaps": 0,
+    "incomplete bins": 0,
+    "bin closed to decoded, ms": {
+     "median": 0.4532495513558388,
+     "p99": 0.6847074255347252,
+     "max": 18.191291019320488
+    },
+    "transport, ms": {
+     "median": 0.23579131811857224,
+     "p99": 0.4536248743534088,
+     "max": 2.568500116467476
+    },
+    "binning + decoders, ms": {
+     "median": 0.21345913410186768,
+     "p99": 0.3191372845321891,
+     "max": 17.04141590744257
+    },
+    "sender lateness, ms": {
+     "median": 0.0002915039658546448,
+     "p99": 0.01095794141292572,
+     "max": 5.627375096082687
+    }
+   },
+   "Wiener filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   }
+  },
+  "merged units, 10 pairs": {
+   "timing": {
+    "bins": 111172,
+    "late spikes": 0,
+    "gaps": 0,
+    "incomplete bins": 0,
+    "bin closed to decoded, ms": {
+     "median": 0.5153743550181389,
+     "p99": 0.7822200097143648,
+     "max": 26.374916546046734
+    },
+    "transport, ms": {
+     "median": 0.2293325960636139,
+     "p99": 0.4516784567385909,
+     "max": 24.758833460509777
+    },
+    "binning + decoders, ms": {
+     "median": 0.2759993076324463,
+     "p99": 0.4276251420378685,
+     "max": 3.680790774524212
+    },
+    "sender lateness, ms": {
+     "median": 0.0002915039658546448,
+     "p99": 0.009731575846671961,
+     "max": 0.8080005645751953
+    }
+   },
+   "Wiener filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   }
+  },
+  "rate drift, sd 0.5": {
+   "timing": {
+    "bins": 111172,
+    "late spikes": 0,
+    "gaps": 0,
+    "incomplete bins": 0,
+    "bin closed to decoded, ms": {
+     "median": 0.4770420491695404,
+     "p99": 0.8013456501066683,
+     "max": 49.6712913736701
+    },
+    "transport, ms": {
+     "median": 0.2285623922944069,
+     "p99": 0.4543035849928853,
+     "max": 46.528708189725876
+    },
+    "binning + decoders, ms": {
+     "median": 0.21733436733484268,
+     "p99": 0.44788677245378467,
+     "max": 37.78874967247248
+    },
+    "sender lateness, ms": {
+     "median": 0.0002915039658546448,
+     "p99": 0.010126270353794098,
+     "max": 3.9163753390312195
+    }
+   },
+   "Wiener filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   }
+  },
+  "jitter 5 ms": {
+   "timing": {
+    "bins": 111172,
+    "late spikes": 0,
+    "gaps": 0,
+    "incomplete bins": 0,
+    "bin closed to decoded, ms": {
+     "median": 0.4942500963807106,
+     "p99": 3.0858392361551545,
+     "max": 203.53312510997057
+    },
+    "transport, ms": {
+     "median": 0.24066679179668427,
+     "p99": 0.6594121269881728,
+     "max": 72.51108344644308
+    },
+    "binning + decoders, ms": {
+     "median": 0.21979212760925293,
+     "p99": 2.5728442799299787,
+     "max": 202.52199936658144
+    },
+    "sender lateness, ms": {
+     "median": 0.00029243528842926025,
+     "p99": 0.013916753232479095,
+     "max": 10.072874836623669
+    }
+   },
+   "Wiener filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Wiener filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   },
+   "Kalman filter, normalized, silence guard": {
+    "bins compared": 111172,
+    "identical": true,
+    "largest difference": 0.0
+   }
+  }
+ }
+}

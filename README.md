@@ -24,6 +24,7 @@ Plenty of EEG datasets are public, but nearly all of them are finished files. Re
 - Reads NWB files: spikes, behavior and other time series, and trials, on one clock. Spike times become integer ticks so binning is exact.
 - Streams spikes over LSL with watermarks, so a live decoder knows when a bin is really finished, plus behavior streams and trial events.
 - Decodes hand velocity live (Wiener and Kalman filters), identical to offline on every bin. See step 17.
+- Stress scenarios for spikes (dropout, missed and false spikes, merged units, rate drift, jitter, packet loss) and three fixes. See step 18.
 
 **Checking receiver** (`neuromirror/receiver.py`)
 - Records everything that arrives and compares it with the source file: missing samples, exact values, timestamp gaps, early samples, delay and events.
@@ -642,6 +643,91 @@ python experiments/area2_live.py
 
 The NWB file goes in `data/raw/dandi/000127/` (from https://dandiarchive.org/dandiset/000127, 1.8 GB).
 
+## Spike stress tests (step 18)
+
+Same idea as step 6, but for implanted arrays, which fail differently than EEG caps. Each scenario is a seeded change to the spike list, so offline and live see exactly the same corruption:
+
+- **Unit dropout**: the most useful units go silent 60 s in (ranked by how much the Wiener filter leans on them).
+- **Missed spikes**: the sorter misses a fraction of every unit's spikes.
+- **False spikes**: noise crossings add Poisson spikes to every unit.
+- **Merged units**: the sorter lumps two neurons into one; the second unit goes empty.
+- **Rate drift**: each unit's rate slowly scales by its own random gain (log-normal) over the session, like an electrode shifting in tissue. Extra spikes are copies of the unit's own spikes nudged by up to 10 ms, so they keep its tuning.
+- **Timing jitter**: every spike moves by Gaussian noise.
+- **Packet loss**: whole 10 ms packets of the spike stream (spikes plus watermark) never arrive, in bursts. The receiver finds the gaps from the watermarks alone, since each packet covers exactly one period.
+
+The decoders are trained on the clean recording, like a decoder calibrated before the array started misbehaving.
+
+### Three fixes
+
+- **Running normalization**: each unit's counts are z-scored with an exponentially weighted mean and variance (60 s half-life), started from the training stats. The decoder is trained on normalized counts.
+- **Silence guard**: a unit is called dead once it's been silent long enough that it would be very unlikely at its training rate (P < 1e-6 under Poisson). Then the Wiener filter re-solves its ridge regression without that unit's columns, from the training XᵀX and Xᵀy it kept, so no retraining data is needed; the Kalman filter drops it from its observation model. A spike brings it back.
+- **Gap awareness**: bins hit by a lost packet are marked incomplete. The Kalman filter predicts through them without an update, and the Wiener filter drops them from its 200 ms history the same way it drops dead units.
+
+All of them run bin by bin, the same code live and offline.
+
+### Results
+
+Velocity R2, mean of active and bumped val trials. "Flagged" is the fraction of unit-bins the guard calls silent.
+
+| Scenario | Wiener | + guard | + normalized | + both | Kalman | + guard | + normalized | + both | Flagged |
+|---|---|---|---|---|---|---|---|---|---|
+| Clean | 0.46 | 0.45 | 0.45 | 0.44 | 0.19 | 0.20 | 0.19 | 0.20 | 0.7% |
+| Top 5 units die | 0.09 | **0.35** | 0.22 | 0.34 | -0.31 | -0.03 | **0.04** | -0.02 | 10% |
+| Top 10 units die | -0.47 | **0.29** | 0.13 | 0.28 | -1.56 | -0.14 | **0.00** | -0.15 | 20% |
+| Top 20 units die | -0.19 | **0.23** | 0.08 | 0.22 | -1.40 | -0.21 | **-0.03** | -0.24 | 40% |
+| 10% missed | 0.44 | 0.44 | 0.42 | 0.42 | 0.18 | 0.19 | 0.18 | 0.19 | 0.8% |
+| 30% missed | 0.42 | 0.42 | 0.39 | 0.39 | 0.12 | 0.14 | 0.17 | **0.18** | 1.4% |
+| 50% missed | 0.35 | 0.35 | 0.34 | 0.32 | -0.06 | -0.05 | 0.13 | **0.14** | 2.8% |
+| 2 Hz false spikes | 0.24 | 0.24 | **0.39** | 0.39 | 0.12 | 0.13 | 0.19 | **0.20** | 0.1% |
+| 5 Hz false spikes | -0.08 | -0.08 | **0.34** | 0.34 | -0.09 | -0.08 | **0.20** | 0.20 | 0% |
+| 10 Hz false spikes | -0.72 | -0.72 | **0.27** | 0.27 | -0.76 | -0.76 | **0.17** | 0.17 | 0% |
+| 5 merged pairs | 0.41 | 0.40 | **0.45** | 0.44 | 0.19 | 0.18 | 0.18 | 0.19 | 11% |
+| 10 merged pairs | 0.16 | 0.10 | **0.37** | 0.36 | 0.08 | -0.15 | **0.18** | 0.06 | 21% |
+| 20 merged pairs | -0.19 | -0.02 | 0.15 | **0.17** | -0.26 | -0.31 | **0.01** | -0.12 | 41% |
+| Drift, sd 0.25 | 0.42 | 0.41 | **0.44** | 0.43 | 0.12 | 0.13 | 0.18 | **0.19** | 0.8% |
+| Drift, sd 0.5 | 0.34 | 0.33 | **0.42** | 0.41 | 0.03 | 0.03 | 0.17 | **0.18** | 0.8% |
+| Drift, sd 1 | -0.25 | -0.37 | **0.41** | 0.40 | -0.68 | -0.78 | 0.16 | **0.17** | 1.1% |
+| Jitter 2 ms | 0.45 | 0.44 | 0.45 | 0.44 | 0.19 | 0.20 | 0.19 | 0.20 | 0.7% |
+| Jitter 5 ms | 0.45 | 0.44 | 0.45 | 0.44 | 0.19 | 0.20 | 0.19 | 0.20 | 0.7% |
+| Jitter 20 ms | 0.43 | 0.42 | 0.43 | 0.43 | 0.19 | 0.19 | 0.20 | 0.20 | 0.7% |
+
+- **Rate changes are what break these decoders, and normalization fixes them.** False spikes, drift and merges all shift a unit's baseline or gain, and a decoder trained on raw counts reads that as movement. 10 Hz of false spikes takes the Wiener filter from 0.46 to -0.72; normalized, it stays at 0.27. Drift with gains up to about e^±1 goes from -0.25 to 0.41.
+- **The guard is as good as retraining.** With the top 10 units dead, a Wiener filter retrained from scratch without them gets 0.27; the guard gets 0.29, live, without any retraining. Same for the Kalman filter (-0.14 both ways), which tells me the Kalman filter just can't decode area 2 from what's left. It catches every dead unit and wrongly flags 0.5% of live unit-bins.
+- **Normalization "beats" the guard for the Kalman filter, but for a dull reason.** Once a dead unit's running mean drops to zero, its normalized count is 0, which reads as "firing at its usual rate". For this Kalman filter that happens to be better than dropping the unit. Not something to rely on.
+- **The guard hurts with merged units.** The emptied unit gets dropped, which is right, but the unit that absorbed it is still wrong, and the Kalman filter loses the cancelling error. The guard only knows about silence.
+- **Missed spikes and jitter barely matter** for the Wiener filter. Even half the spikes gone costs 0.11, and 20 ms of jitter costs 0.03. Sorting quality matters a lot less than sorting stability.
+
+### Packet loss
+
+| Packets lost | Bins hit | Wiener | gap aware | Kalman | gap aware |
+|---|---|---|---|---|---|
+| 0% | 0% | 0.456 | | 0.192 | |
+| 1% | 1.3% | 0.454 | 0.455 | 0.191 | 0.192 |
+| 5% | 5.9% | 0.443 | 0.442 | 0.170 | 0.171 |
+| 20% | 24% | 0.413 | 0.408 | 0.122 | 0.130 |
+
+Bursts average 50 ms. Losing a fifth of the stream costs the Wiener filter only 0.04, and gap awareness doesn't help. On a synthetic population that loses whole bins it does (Wiener 0.78 to 0.81, Kalman 0.79 to 0.83 at 20%), but here a lost 10 ms packet only empties half of a 20 ms bin, and treating the bin as unknown throws away the half that arrived. Scaling up partial bins would be the better fix.
+
+### Live
+
+Seven scenarios replayed over LSL at 10x, every decoder variant at once:
+
+| Scenario | Matches offline | Bin closed to decoded (median / p99 / max) |
+|---|---|---|
+| Top 10 units die | 111,172 of 111,172 bins | 0.52 / 0.79 / 46 ms |
+| 30% missed | 111,172 of 111,172 | 0.49 / 1.98 / 19 ms |
+| 5 Hz false spikes | 111,172 of 111,172 | 0.45 / 0.68 / 18 ms |
+| 10 merged pairs | 111,172 of 111,172 | 0.52 / 0.78 / 26 ms |
+| Drift, sd 0.5 | 111,172 of 111,172 | 0.48 / 0.80 / 50 ms |
+| Jitter 5 ms | 111,172 of 111,172 | 0.49 / 3.09 / 204 ms |
+| 5% packet loss | 111,172 of 111,172 | 0.34 / 0.80 / 34 ms |
+
+Under packet loss the receiver found 2,217 gaps and marked 6,524 bins incomplete, exactly the bins the offline version marks. The 204 ms worst case in the jitter run is a single stall on my laptop (p99 was 3 ms); the same scenario in an earlier run had a p99 of 0.75 ms.
+
+```bash
+python experiments/spike_stress.py
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -719,14 +805,16 @@ neuromirror/
   session.py        NWB reader: spikes as integer ticks, behavior signals, trials
   session_replay.py spikes, behavior and trial events over LSL, with watermarks
   spikes.py         spike binning and the live binner and decoder loop
-  kinematics.py     Wiener and Kalman velocity decoders
+  kinematics.py     Wiener and Kalman velocity decoders, running normalization, silence guard
+  spike_scenarios.py reproducible spike stress scenarios (dropout, sorting errors, drift, jitter)
 experiments/        runnable analyses
 tests/
 ```
 
 ## Roadmap
 
-- Stress scenarios for spikes: units dropping out, spike-sorting errors, firing-rate drift, network loss
+- A `neuromirror` command: check, replay and monitor any recording without writing code
+- Spikes in the live benchmark, so one report covers EEG and intracortical data
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did
 - Latency breakdown: how long each sample spends at each stage of a pipeline
