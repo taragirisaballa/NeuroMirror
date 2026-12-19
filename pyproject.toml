@@ -34,6 +34,9 @@ dev = [
 [tool.setuptools.packages.find]
 include = ["neuromirror*"]
 
+[tool.setuptools.package-data]
+neuromirror = ["*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

@@ -30,6 +30,10 @@ Plenty of EEG datasets are public, but nearly all of them are finished files. Re
 **Command line** (`neuromirror/cli.py`)
 - `neuromirror info`, `replay` and `monitor`: check any EEG or NWB file, stream it (with packet loss if wanted) and watch the streams, without writing code. No hardware needed anywhere; a device is just another LSL stream.
 
+**Live view** (`neuromirror/view.py`, `neuromirror/view.html`)
+- `neuromirror view --open` serves a page on localhost that finds every NeuroMirror stream by itself and draws it live: EEG traces, behavior, a spike raster with the population rate, trial events (only on their own recording's panels), and how far behind each stream is running. Hover for values, 5/10/30 s window, pause, light and dark (`?theme=light`).
+- Plain Python server and one HTML page, nothing to install, works offline. Restarted streams are picked up; a stream that can't be opened shows up as an error instead of silently missing.
+
 **Checking receiver** (`neuromirror/receiver.py`)
 - Records everything that arrives and compares it with the source file: missing samples, exact values, timestamp gaps, early samples, delay and events.
 
@@ -786,7 +790,7 @@ neuromirror replay data/physionet/MNE-eegbci-data/files/eegmmidb/1.0.0/S001/S001
 neuromirror monitor
 ```
 
-`info` lists what's in the file and every issue the reader found. `replay` streams it over LSL once something connects (`--speed`, `--loss` and `--burst` for packet loss; for NWB, `--signals hand_vel ...`, `--start`, `--stop`). `monitor`, in another terminal, finds every NeuroMirror stream and prints rates, delay and lost-packet gaps once a second. Any LSL app (a decoder, OpenViBE, LabRecorder) can connect instead.
+`info` lists what's in the file and every issue the reader found. `replay` streams it over LSL once something connects (`--speed`, `--loss` and `--burst` for packet loss; for NWB, `--signals hand_vel ...`, `--start`, `--stop`). `monitor`, in another terminal, finds every NeuroMirror stream and prints rates, delay and lost-packet gaps once a second. `neuromirror view --open` shows the same streams as live plots in the browser. Any LSL app (a decoder, OpenViBE, LabRecorder) can connect instead.
 
 Or from Python, stream a recording in one terminal:
 
@@ -843,7 +847,8 @@ neuromirror/
   session_replay.py spikes, behavior and trial events over LSL, with watermarks
   spikes.py         spike binning and the live binner and decoder loop
   kinematics.py     Wiener and Kalman velocity decoders, running normalization, silence guard
-  cli.py            the neuromirror command: info, replay, monitor
+  cli.py            the neuromirror command: info, replay, monitor, view
+  view.py           live view server: finds streams, keeps the last 30 s, serves view.html
   spike_scenarios.py reproducible spike stress scenarios (dropout, sorting errors, drift, jitter)
   spike_benchmark.py the live benchmark for spike decoders: tasks, conditions, bootstrap CIs, live checks
 experiments/        runnable analyses

@@ -177,6 +177,25 @@ def monitor(prefix="NeuroMirror", seconds=None, idle=3.0, timeout=10.0, out=prin
     return {w.name: {"rows": w.total + w.rows, "gaps": w.gaps} for w in watches}
 
 
+def serve_view(args):
+    from .view import serve
+
+    hub, server = serve(args.name, args.port)
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"live view at {url} (Ctrl-C to stop)", flush=True)
+    if args.open:
+        import webbrowser
+
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        hub.stop()
+        server.server_close()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="neuromirror", description="Check, replay and watch recordings as live streams.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -194,6 +213,10 @@ def main(argv=None):
     play.add_argument("--signals", nargs="*", default=[], help="NWB only: behavior signals to stream too")
     play.add_argument("--start", type=float, default=0.0, help="NWB only: start time in seconds")
     play.add_argument("--stop", type=float, default=None, help="NWB only: stop time in seconds")
+    view = commands.add_parser("view", help="open a live view of NeuroMirror streams in the browser")
+    view.add_argument("--name", default="", help="only streams whose name starts with this")
+    view.add_argument("--port", type=int, default=8765)
+    view.add_argument("--open", action="store_true", help="open the page in the default browser")
     watch = commands.add_parser("monitor", help="watch NeuroMirror streams live")
     watch.add_argument("--name", default="NeuroMirror", help="stream name prefix")
     watch.add_argument("--seconds", type=float, default=None)
@@ -203,6 +226,8 @@ def main(argv=None):
             print("\n".join(describe(args.path)))
         elif args.command == "replay":
             replay(args)
+        elif args.command == "view":
+            serve_view(args)
         else:
             monitor(args.name, args.seconds)
     except (OSError, ValueError, TimeoutError, RecordingError, SessionError, ReplayError) as error:

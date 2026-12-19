@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroMirror live view</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --other: #9c9c9c;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --other: #666666;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface-1: #191919;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.10);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --other: #666666;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--text-primary);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 20px 24px 40px;
+}
+header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+h1 { font-size: 18px; font-weight: 600; margin: 0; }
+.status { color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.controls { margin-left: auto; display: flex; gap: 4px; align-items: center; color: var(--text-secondary); }
+.controls button {
+  font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 10px; cursor: pointer;
+}
+.controls button[aria-pressed="true"] { font-weight: 600; border-color: var(--text-secondary); }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+.card h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+.card .sub { color: var(--text-secondary); font-size: 12px; margin-bottom: 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: 5px; background: var(--c); }
+canvas { display: block; width: 100%; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+td.num, th.num { text-align: right; }
+.empty { color: var(--text-secondary); padding: 24px 0; text-align: center; }
+.tip {
+  position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12); display: none; z-index: 5; font-variant-numeric: tabular-nums;
+}
+.tip .k { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1>NeuroMirror live view</h1>
+    <span class="status"><span class="dot" id="dot"></span><span id="state">connecting</span></span>
+    <div class="controls" role="group" aria-label="Time window">
+      <span>Window</span>
+      <button data-window="5">5 s</button>
+      <button data-window="10" aria-pressed="true">10 s</button>
+      <button data-window="30">30 s</button>
+      <button id="pause">Pause</button>
+    </div>
+  </header>
+  <div class="card">
+    <h2>Streams</h2>
+    <div class="sub">Every NeuroMirror stream on the network. Delay is arrival time minus the sample's own timestamp, over the last 5 s.</div>
+    <table>
+      <thead><tr><th>Stream</th><th>Kind</th><th class="num">Nominal rate</th><th class="num">Received</th>
+        <th class="num">Delay median</th><th class="num">Delay p99</th><th class="num">Lost-packet gaps</th></tr></thead>
+      <tbody id="streams"><tr><td colspan="7" class="empty">Waiting for streams. Start one with <code>neuromirror replay &lt;file&gt;</code>.</td></tr></tbody>
+    </table>
+  </div>
+  <div id="panels"></div>
+  <div class="card">
+    <h2>Delay over time</h2>
+    <div class="sub">Median delay of each chunk as it arrived, in ms. Event streams are in the table only: their points are too sparse for a line.</div>
+    <div class="legend" id="delay-legend"></div>
+    <canvas id="delay" height="180"></canvas>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+const KEEP = 32;
+const SLOTS = ["--series-1", "--series-2", "--series-3", "--series-4", "--series-5", "--series-6", "--series-7", "--series-8"];
+const theme = new URLSearchParams(location.search).get("theme");
+if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+let windowSeconds = 10, paused = false, after = 0, serverNow = null, syncedAt = 0, frozenNow = null;
+const streams = new Map();
+const order = [];
+const events = [];
+const delays = new Map();
+const panels = new Map();
+
+function css(name) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim(); }
+function timed() { return order.filter(n => streams.get(n).info.kind !== "Markers"); }
+function colorFor(name) { const i = timed().indexOf(name); return i < 0 ? css("--text-secondary") : i < SLOTS.length ? css(SLOTS[i]) : css("--other"); }
+function now() {
+  if (frozenNow !== null) return frozenNow;
+  return serverNow === null ? 0 : serverNow + (performance.now() - syncedAt) / 1000;
+}
+function fmt(v, digits = 1) { return v === null || v === undefined ? "–" : v.toFixed(digits); }
+
+function trim(list, key, oldest) { let k = 0; while (k < list.length && key(list[k]) < oldest) k++; if (k) list.splice(0, k); }
+
+function ingest(data) {
+  serverNow = data.now; syncedAt = performance.now();
+  after = data.seq;
+  for (const s of data.streams) {
+    if (!streams.has(s.name)) { streams.set(s.name, { info: s, times: [], values: [], spikes: [] }); order.push(s.name); }
+    streams.get(s.name).info = s;
+  }
+  for (const f of data.frames) {
+    const s = streams.get(f.stream);
+    if (!s) continue;
+    if (!delays.has(f.stream)) delays.set(f.stream, []);
+    delays.get(f.stream).push([f.t, f.delay]);
+    if (f.times) {
+      s.times.push(...f.times);
+      if (!s.values.length) s.values = f.values.map(() => []);
+      f.values.forEach((col, c) => s.values[c].push(...col));
+    }
+    if (f.spikes) s.spikes.push(...f.spikes);
+    if (f.events) for (const [label, t] of f.events) events.push({ label, t, group: s.info.group });
+  }
+  const oldest = paused ? Math.min(data.now - KEEP, frozenNow - 30) : data.now - KEEP;
+  for (const s of streams.values()) {
+    let k = 0; while (k < s.times.length && s.times[k] < oldest) k++;
+    if (k) { s.times.splice(0, k); s.values.forEach(v => v.splice(0, k)); }
+    trim(s.spikes, x => x[1], oldest);
+  }
+  trim(events, e => e.t, oldest);
+  for (const list of delays.values()) trim(list, x => x[0], oldest);
+  renderTable();
+  ensurePanels();
+}
+
+function renderTable() {
+  const body = document.getElementById("streams");
+  if (!streams.size) return;
+  body.innerHTML = "";
+  for (const name of order) {
+    const s = streams.get(name).info;
+    const received = s.kind === "Spikes" ? `${s.spikes.toLocaleString()} spikes` :
+      s.kind === "Markers" ? `${s.received.toLocaleString()} events` : `${s.received.toLocaleString()} samples`;
+    const rate = s.rate ? `${s.rate.toLocaleString()} Hz` : "irregular";
+    const gaps = s.kind === "Spikes" ? s.gaps.toLocaleString() : "–";
+    const row = document.createElement("tr");
+    const swatch = s.kind === "Markers" ? "" : `<span class="dot" style="background:${colorFor(name)};margin-right:6px"></span>`;
+    row.innerHTML = `<td>${swatch}${name}</td>
+      <td>${s.kind}</td><td class="num">${rate}</td><td class="num">${received}</td>
+      <td class="num">${fmt(s["delay median"])} ms</td><td class="num">${fmt(s["delay p99"])} ms</td><td class="num">${gaps}</td>`;
+    body.appendChild(row);
+  }
+  document.getElementById("delay-legend").innerHTML =
+    timed().map(n => `<span style="--c:${colorFor(n)}">${n}</span>`).join("");
+}
+
+function ensurePanels() {
+  const root = document.getElementById("panels");
+  for (const name of order) {
+    const s = streams.get(name);
+    if (panels.has(name) || s.info.kind === "Markers") continue;
+    const card = document.createElement("div");
+    card.className = "card";
+    const kind = s.info.kind;
+    const what = kind === "Spikes" ? `${s.info.units} units; each tick is a spike, the line below is the population rate`
+      : s.info.channels.length > 4 ? `first ${s.info.channels.length} channels, each scaled to its own range`
+      : "shared scale";
+    card.innerHTML = `<h2>${name}</h2><div class="sub">${kind}: ${what}. Event markers are drawn as vertical lines.</div>
+      <div class="legend"></div><canvas height="${kind === "Spikes" ? 260 : 200}"></canvas>`;
+    root.appendChild(card);
+    const canvas = card.querySelector("canvas");
+    panels.set(name, { canvas, legend: card.querySelector(".legend") });
+    attachHover(canvas, name);
+  }
+}
+
+function setup(canvas) {
+  const ratio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth, height = Number(canvas.getAttribute("height"));
+  if (canvas.width !== Math.round(width * ratio)) { canvas.width = Math.round(width * ratio); canvas.style.height = height + "px"; }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return { ctx, width, height };
+}
+
+const PAD = { left: 70, right: 90, top: 8, bottom: 22 };
+
+function axes(ctx, width, height, t1) {
+  ctx.strokeStyle = css("--grid"); ctx.fillStyle = css("--text-secondary"); ctx.lineWidth = 1;
+  ctx.font = "11px system-ui, -apple-system, sans-serif"; ctx.textAlign = "center";
+  const step = windowSeconds <= 5 ? 1 : windowSeconds <= 10 ? 2 : 5;
+  for (let s = 0; s <= windowSeconds; s += step) {
+    const x = xOf(t1 - s, t1, width);
+    ctx.beginPath(); ctx.moveTo(x, PAD.top); ctx.lineTo(x, height - PAD.bottom); ctx.stroke();
+    ctx.fillText(s === 0 ? "now" : `-${s} s`, x, height - 6);
+  }
+  ctx.strokeStyle = css("--axis");
+  ctx.beginPath(); ctx.moveTo(PAD.left, height - PAD.bottom); ctx.lineTo(width - PAD.right, height - PAD.bottom); ctx.stroke();
+}
+
+function xOf(t, t1, width) { return PAD.left + (t - (t1 - windowSeconds)) / windowSeconds * (width - PAD.left - PAD.right); }
+
+function drawEvents(ctx, width, height, t1, group) {
+  ctx.strokeStyle = css("--text-secondary"); ctx.fillStyle = css("--text-secondary");
+  ctx.setLineDash([3, 3]); ctx.textAlign = "left"; ctx.font = "11px system-ui, -apple-system, sans-serif";
+  let lastLabel = -Infinity;
+  for (const e of events) {
+    if (e.group !== group || e.t < t1 - windowSeconds || e.t > t1) continue;
+    const x = xOf(e.t, t1, width);
+    ctx.beginPath(); ctx.moveTo(x, PAD.top); ctx.lineTo(x, height - PAD.bottom); ctx.stroke();
+    const label = e.label.length > 18 ? e.label.slice(0, 17) + "…" : e.label;
+    if (x > lastLabel) { ctx.fillText(label, x + 3, PAD.top + 10); lastLabel = x + 3 + ctx.measureText(label).width + 6; }
+  }
+  ctx.setLineDash([]);
+}
+
+function visible(times, t1) {
+  let a = 0; while (a < times.length && times[a] < t1 - windowSeconds) a++;
+  let b = times.length; while (b > a && times[b - 1] > t1) b--;
+  return [a, b];
+}
+
+function drawSignal(name, t1) {
+  const s = streams.get(name), { canvas, legend } = panels.get(name);
+  const { ctx, width, height } = setup(canvas);
+  axes(ctx, width, height, t1);
+  const [a, b] = visible(s.times, t1);
+  const n = s.values.length;
+  const overlay = n <= 4;
+  const plotH = height - PAD.top - PAD.bottom;
+  ctx.lineWidth = 2; ctx.lineJoin = "round";
+  ctx.font = "11px system-ui, -apple-system, sans-serif";
+  if (overlay) {
+    let lo = Infinity, hi = -Infinity;
+    for (const col of s.values) for (let i = a; i < b; i++) { const v = col[i]; if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    if (!Number.isFinite(lo)) { lo = -1; hi = 1; }
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const yOf = v => PAD.top + (hi - v) / (hi - lo) * plotH;
+    ctx.fillStyle = css("--text-secondary"); ctx.textAlign = "right";
+    ctx.fillText(niceNumber(hi), PAD.left - 8, PAD.top + 10); ctx.fillText(niceNumber(lo), PAD.left - 8, height - PAD.bottom - 2);
+    legend.innerHTML = n > 1 ? s.info.channels.map((c, i) => `<span style="--c:${css(SLOTS[i])}">${c}</span>`).join("") : "";
+    const ends = [];
+    s.values.forEach((col, i) => {
+      ctx.strokeStyle = css(SLOTS[i]); ctx.beginPath(); let open = false, lastY = null;
+      for (let k = a; k < b; k++) {
+        const v = col[k]; if (!Number.isFinite(v)) { open = false; continue; }
+        const x = xOf(s.times[k], t1, width), y = yOf(v);
+        open ? ctx.lineTo(x, y) : ctx.moveTo(x, y); open = true; lastY = y;
+      }
+      ctx.stroke();
+      if (lastY !== null && n > 1) ends.push({ text: s.info.channels[i], y: lastY });
+    });
+    endLabels(ctx, ends, width, PAD.top, height - PAD.bottom);
+    panels.get(name).scale = { overlay: true, lo, hi };
+  } else {
+    legend.innerHTML = "";
+    const lane = plotH / n;
+    ctx.strokeStyle = css("--series-1"); ctx.lineWidth = 1.25;
+    s.values.forEach((col, i) => {
+      let lo = Infinity, hi = -Infinity;
+      for (let k = a; k < b; k++) { const v = col[k]; if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+      if (!Number.isFinite(lo) || hi === lo) { lo = (lo || 0) - 1; hi = lo + 2; }
+      const top = PAD.top + i * lane;
+      ctx.fillStyle = css("--text-secondary"); ctx.textAlign = "right";
+      ctx.fillText(s.info.channels[i], PAD.left - 8, top + lane / 2 + 4);
+      ctx.beginPath(); let open = false;
+      for (let k = a; k < b; k++) {
+        const v = col[k]; if (!Number.isFinite(v)) { open = false; continue; }
+        const x = xOf(s.times[k], t1, width), y = top + 2 + (hi - v) / (hi - lo) * (lane - 4);
+        open ? ctx.lineTo(x, y) : ctx.moveTo(x, y); open = true;
+      }
+      ctx.stroke();
+    });
+    panels.get(name).scale = { overlay: false };
+  }
+  drawEvents(ctx, width, height, t1, s.info.group);
+}
+
+function drawSpikes(name, t1) {
+  const s = streams.get(name), { canvas } = panels.get(name);
+  const { ctx, width, height } = setup(canvas);
+  axes(ctx, width, height, t1);
+  const units = Math.max(1, s.info.units);
+  const rateH = 50, rasterH = height - PAD.top - PAD.bottom - rateH - 10;
+  const row = rasterH / units;
+  ctx.fillStyle = css("--series-1");
+  const t0 = t1 - windowSeconds;
+  const binWidth = windowSeconds / 100;
+  const bins = new Array(100).fill(0);
+  for (const [u, t] of s.spikes) {
+    if (t < t0 || t > t1) continue;
+    const x = xOf(t, t1, width);
+    ctx.fillRect(x - 0.5, PAD.top + u * row, 1.25, Math.max(1, row - 1));
+    bins[Math.min(99, Math.floor((t - t0) / binWidth))]++;
+  }
+  ctx.fillStyle = css("--text-secondary"); ctx.textAlign = "right"; ctx.font = "11px system-ui, -apple-system, sans-serif";
+  ctx.fillText("unit 0", PAD.left - 8, PAD.top + 10);
+  ctx.fillText(`unit ${units - 1}`, PAD.left - 8, PAD.top + rasterH);
+  const rates = bins.map(c => c / binWidth);
+  const peak = Math.max(1, ...rates);
+  const base = height - PAD.bottom;
+  ctx.fillText(`${Math.round(peak).toLocaleString()}/s`, PAD.left - 8, base - rateH + 10);
+  ctx.strokeStyle = css("--series-1"); ctx.lineWidth = 2; ctx.beginPath();
+  rates.forEach((r, i) => {
+    const t = t0 + (i + 0.5) * binWidth;
+    if (t > now()) return;
+    const x = xOf(t, t1, width), y = base - r / peak * (rateH - 4);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.stroke();
+  panels.get(name).scale = { spikes: true, bins: rates, binWidth, t0 };
+  drawEvents(ctx, width, height, t1, s.info.group);
+}
+
+function drawDelay(t1) {
+  const canvas = document.getElementById("delay");
+  const { ctx, width, height } = setup(canvas);
+  axes(ctx, width, height, t1);
+  let hi = 1;
+  for (const name of timed()) for (const [t, d] of delays.get(name) || []) if (t >= t1 - windowSeconds && t <= t1) hi = Math.max(hi, d);
+  hi = niceCeil(hi);
+  const plotH = height - PAD.top - PAD.bottom;
+  const yOf = d => PAD.top + (1 - Math.max(0, d) / hi) * plotH;
+  ctx.strokeStyle = css("--grid"); ctx.fillStyle = css("--text-secondary"); ctx.textAlign = "right"; ctx.lineWidth = 1;
+  ctx.font = "11px system-ui, -apple-system, sans-serif";
+  for (const f of [0, 0.5, 1]) {
+    const y = yOf(hi * f);
+    if (f > 0) { ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(width - PAD.right, y); ctx.stroke(); }
+    ctx.fillText(`${niceNumber(hi * f)} ms`, PAD.left - 8, y + 4);
+  }
+  const ends = [];
+  for (const name of timed()) {
+    const list = delays.get(name); if (!list) continue;
+    ctx.strokeStyle = colorFor(name); ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath();
+    let first = true, last = null;
+    for (const [t, d] of list) {
+      if (t < t1 - windowSeconds || t > t1) continue;
+      const x = xOf(t, t1, width), y = yOf(d);
+      first ? ctx.moveTo(x, y) : ctx.lineTo(x, y); first = false; last = y;
+    }
+    ctx.stroke();
+    if (last !== null) ends.push({ text: name, y: last });
+  }
+  endLabels(ctx, ends, width, PAD.top, height - PAD.bottom);
+}
+
+function endLabels(ctx, labels, width, top, bottom) {
+  labels.sort((p, q) => p.y - q.y);
+  const gap = 13;
+  let prev = -Infinity;
+  for (const l of labels) { l.at = Math.max(l.y + 4, prev + gap); prev = l.at; }
+  const overflow = labels.length ? labels[labels.length - 1].at - bottom : 0;
+  if (overflow > 0) for (let i = labels.length - 1, limit = bottom; i >= 0; i--) {
+    labels[i].at = Math.min(labels[i].at, limit); limit = labels[i].at - gap;
+  }
+  ctx.fillStyle = css("--text-primary"); ctx.textAlign = "left"; ctx.font = "11px system-ui, -apple-system, sans-serif";
+  for (const l of labels) ctx.fillText(l.text, width - PAD.right + 6, Math.max(top + 10, l.at));
+}
+
+function niceCeil(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 5, 10]) if (v <= m * p) return m * p; return 10 * p; }
+function niceNumber(v) {
+  const a = Math.abs(v);
+  if (a === 0) return "0";
+  if (a >= 100) return v.toFixed(0);
+  return String(Number(v.toPrecision(3)));
+}
+
+const tip = document.getElementById("tip");
+let hover = null;
+function attachHover(canvas, name) {
+  canvas.addEventListener("mousemove", e => { const r = canvas.getBoundingClientRect(); hover = { name, canvas, x: e.clientX - r.left, cx: e.clientX, cy: e.clientY }; });
+  canvas.addEventListener("mouseleave", () => { hover = null; tip.style.display = "none"; });
+}
+attachHover(document.getElementById("delay"), "__delay__");
+
+function nearest(times, t) {
+  let lo = 0, hi = times.length - 1;
+  if (hi < 0) return -1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; times[mid] < t ? lo = mid + 1 : hi = mid; }
+  return lo > 0 && Math.abs(times[lo - 1] - t) < Math.abs(times[lo] - t) ? lo - 1 : lo;
+}
+
+function drawHover(t1) {
+  if (!hover) return;
+  const { canvas, x, name } = hover;
+  const width = canvas.clientWidth, height = Number(canvas.getAttribute("height"));
+  if (x < PAD.left || x > width - PAD.right) { tip.style.display = "none"; return; }
+  const t = t1 - windowSeconds + (x - PAD.left) / (width - PAD.left - PAD.right) * windowSeconds;
+  const ctx = canvas.getContext("2d");
+  ctx.strokeStyle = css("--text-secondary"); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x, PAD.top); ctx.lineTo(x, height - PAD.bottom); ctx.stroke();
+  const rows = [`<b>${(t - t1).toFixed(2)} s</b>`];
+  if (name === "__delay__") {
+    for (const n of timed()) {
+      const list = delays.get(n); if (!list || !list.length) continue;
+      const i = nearest(list.map(p => p[0]), t);
+      if (Math.abs(list[i][0] - t) < 0.5) rows.push(`<span class="k" style="background:${colorFor(n)}"></span>${n}: ${list[i][1].toFixed(1)} ms`);
+    }
+  } else {
+    const s = streams.get(name), scale = panels.get(name).scale || {};
+    if (scale.spikes) {
+      const k = Math.floor((t - scale.t0) / scale.binWidth);
+      if (k >= 0 && k < scale.bins.length) rows.push(`population rate: ${Math.round(scale.bins[k]).toLocaleString()} spikes/s`);
+    } else {
+      const i = nearest(s.times, t);
+      if (i >= 0 && Math.abs(s.times[i] - t) < 0.2) s.values.forEach((col, c) => rows.push(
+        `${scale.overlay && s.values.length > 1 ? `<span class="k" style="background:${css(SLOTS[c])}"></span>` : ""}${s.info.channels[c]}: ${niceNumber(col[i])}`));
+    }
+  }
+  tip.innerHTML = rows.join("<br>");
+  tip.style.display = "block";
+  tip.style.left = Math.min(hover.cx + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (hover.cy + 14) + "px";
+}
+
+function frame() {
+  const t1 = now();
+  for (const name of order) {
+    if (!panels.has(name)) continue;
+    streams.get(name).info.kind === "Spikes" ? drawSpikes(name, t1) : drawSignal(name, t1);
+  }
+  drawDelay(t1);
+  drawHover(t1);
+  requestAnimationFrame(frame);
+}
+
+async function poll() {
+  const dot = document.getElementById("dot"), state = document.getElementById("state");
+  try {
+    const response = await fetch(`/data?after=${after}`, { cache: "no-store" });
+    const data = await response.json();
+    ingest(data);
+    const live = data.frames.length > 0;
+    dot.style.background = live ? css("--good") : css("--warning");
+    const failed = Object.entries(data.errors || {});
+    state.textContent = (paused ? "paused" : live ? "receiving" : streams.size ? "streams found, no data right now" : "looking for streams")
+      + (failed.length ? ` · could not open ${failed.map(([n, e]) => `${n} (${e})`).join(", ")}` : "");
+    if (failed.length && !live) dot.style.background = css("--critical");
+  } catch (error) {
+    dot.style.background = css("--critical");
+    state.textContent = "view server not reachable";
+  }
+  setTimeout(poll, 100);
+}
+
+document.querySelectorAll("[data-window]").forEach(button => button.addEventListener("click", () => {
+  windowSeconds = Number(button.dataset.window);
+  document.querySelectorAll("[data-window]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+}));
+document.getElementById("pause").addEventListener("click", e => {
+  paused = !paused;
+  frozenNow = paused ? now() : null;
+  e.target.textContent = paused ? "Resume" : "Pause";
+  e.target.setAttribute("aria-pressed", String(paused));
+});
+
+poll();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
