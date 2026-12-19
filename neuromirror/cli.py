@@ -1,0 +1,215 @@
+import argparse
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+from .recording import RecordingError
+from .replay import ReplayError
+from .session import SessionError
+
+
+def describe(path):
+    path = Path(path)
+    if path.suffix.lower() == ".nwb":
+        from .session import open_session
+
+        with open_session(path) as session:
+            lines = [f"{path.name}: NWB session", f"  {session.description}" if session.description else None]
+            spikes = session.spikes
+            if spikes is not None:
+                lines.append(f"  spikes: {len(spikes.units)} units, {spikes.count:,} spikes, "
+                             f"tick {float(spikes.resolution) * 1000:g} ms")
+            for name, signal in session.signals.items():
+                timing = f"{signal.rate:g} Hz" if signal.rate else "irregular"
+                lines.append(f"  signal {name}: {len(signal.columns)} columns, {signal.n_samples:,} samples, {timing}")
+            if session.trials:
+                lines.append(f"  trials: {len(next(iter(session.trials.values())))}, "
+                             f"columns {', '.join(session.trials)}")
+            issues = session.issues
+    else:
+        from .recording import open_recording
+
+        recording = open_recording(path)
+        kinds = {}
+        for channel in recording.channels:
+            kinds[channel.type] = kinds.get(channel.type, 0) + 1
+        lines = [f"{path.name}: {', '.join(f'{n} {k}' for k, n in kinds.items())} channels, "
+                 f"{recording.sampling_rate:g} Hz, {recording.duration:.1f} s",
+                 f"  events: {len(recording.events)}"
+                 + (f" ({', '.join(sorted({e.label for e in recording.events})[:8])})" if recording.events else ""),
+                 f"  reference: {recording.reference or 'unknown'}, line frequency: "
+                 f"{recording.line_frequency or 'unknown'}"]
+        issues = recording.issues
+    lines.append("  issues: none" if not issues else "  issues:")
+    lines += [f"    - {issue}" for issue in issues]
+    return [line for line in lines if line]
+
+
+def replay(args):
+    from .network import NetworkFaults
+
+    path = Path(args.path)
+    if path.suffix.lower() == ".nwb":
+        from .session import open_session
+        from .session_replay import SessionReplay
+
+        with open_session(path) as session:
+            options = dict(signals=args.signals, speed=args.speed, start=args.start, stop=args.stop,
+                           name=args.name, events=not args.no_events)
+            network = None
+            if args.loss:
+                probe = SessionReplay(session, **options)
+                network = NetworkFaults(1.0 / probe.period_seconds, probe.n_periods, loss=args.loss,
+                                        burst=args.burst, packet=1, seed=args.seed)
+            run(SessionReplay(session, network=network, **options), f"{args.name}-spikes", args.wait)
+    else:
+        from .recording import open_recording
+        from .replay import Replay
+
+        recording = open_recording(path)
+        network = None
+        if args.loss:
+            network = NetworkFaults(recording.sampling_rate, recording.n_samples, loss=args.loss,
+                                    burst=args.burst, seed=args.seed)
+        run(Replay(recording, speed=args.speed, name=args.name, events=not args.no_events, network=network),
+            args.name, args.wait)
+
+
+def run(sender, stream, wait):
+    print(f"streaming as {stream}; waiting up to {wait:g} s for a receiver (Ctrl-C to stop)", flush=True)
+    sender.start(wait_for_receiver=wait)
+    announced = False
+    try:
+        while sender.state in ("ready", "waiting", "running", "paused"):
+            if sender.state == "running" and not announced:
+                print("receiver connected, streaming", flush=True)
+                announced = True
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        sender.stop()
+        if sender.state in ("ready", "waiting"):
+            print("stopped before a receiver connected")
+            return
+    sender._thread.join(5.0)
+    if sender.error is not None:
+        raise sender.error
+    print(f"done: {sender.state}")
+
+
+class Watch:
+    def __init__(self, info, inlet):
+        self.name, self.kind, self.inlet = info.name, info.stype, inlet
+        self.rate = info.sfreq
+        desc = inlet.get_sinfo().desc
+        period = desc.child_value("period_ticks") if self.kind == "Spikes" else ""
+        self.period = int(period) if period else None
+        self.watermark = int(desc.child_value("first_tick") or 0) if self.period else None
+        self.offset = inlet.time_correction(timeout=2.0)
+        self.rows = self.spikes = self.gaps = self.total = 0
+        self.delays = []
+        self.last = None
+
+    def pull(self, now):
+        rows, stamps = self.inlet.pull_chunk(timeout=0.0)
+        if not len(stamps):
+            return
+        self.last = now
+        self.delays.extend(now - (np.asarray(stamps) + self.offset))
+        self.rows += len(stamps)
+        if self.kind == "Spikes":
+            rows = np.asarray(rows)
+            marks = rows[rows[:, 0] == -1, 1].astype(np.int64)
+            self.spikes += int(np.sum(rows[:, 0] != -1))
+            for mark in marks:
+                if mark - self.watermark > self.period:
+                    self.gaps += 1
+                self.watermark = max(self.watermark, mark)
+
+    def line(self, seconds):
+        self.total += self.rows
+        delay = f"delay median {np.median(self.delays) * 1000:.1f} ms" if self.delays else "no data"
+        if self.kind == "Spikes":
+            body = f"{self.spikes / seconds:,.0f} spikes/s, gaps so far {self.gaps}"
+        elif self.kind == "Markers":
+            body = f"{self.rows} events"
+        else:
+            body = f"{self.rows / seconds:,.1f} samples/s (nominal {self.rate:g})"
+        self.rows = self.spikes = 0
+        self.delays = []
+        return f"{self.name}: {body}, {delay}"
+
+
+def monitor(prefix="NeuroMirror", seconds=None, idle=3.0, timeout=10.0, out=print):
+    from mne_lsl.lsl import StreamInlet, local_clock, resolve_streams
+
+    found, began = [], local_clock()
+    while not found and local_clock() - began < timeout:
+        found = [i for i in resolve_streams(timeout=1.0)
+                 if i.name.startswith(prefix) and i.source_id.startswith("neuromirror:")]
+    if not found:
+        raise TimeoutError(f"no NeuroMirror streams starting with '{prefix}' found within {timeout} s")
+    watches = []
+    for info in found:
+        inlet = StreamInlet(info)
+        inlet.open_stream(timeout=timeout)
+        watches.append(Watch(info, inlet))
+    out("watching " + ", ".join(f"{w.name} ({w.kind})" for w in watches))
+    began = tick = local_clock()
+    try:
+        while seconds is None or local_clock() - began < seconds:
+            now = local_clock()
+            for w in watches:
+                w.pull(now)
+            if now - tick >= 1.0:
+                for w in watches:
+                    out(w.line(now - tick))
+                tick = now
+                seen = [w.last for w in watches if w.last is not None]
+                if seen and now - max(seen) > idle:
+                    break
+            time.sleep(0.005)
+    except KeyboardInterrupt:
+        pass
+    for w in watches:
+        del w.inlet
+    return {w.name: {"rows": w.total + w.rows, "gaps": w.gaps} for w in watches}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="neuromirror", description="Check, replay and watch recordings as live streams.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    info = commands.add_parser("info", help="check a recording and list its issues")
+    info.add_argument("path")
+    play = commands.add_parser("replay", help="stream a recording over LSL")
+    play.add_argument("path")
+    play.add_argument("--speed", type=float, default=1.0)
+    play.add_argument("--name", default="NeuroMirror")
+    play.add_argument("--no-events", action="store_true")
+    play.add_argument("--loss", type=float, default=0.0, help="fraction of packets lost, e.g. 0.05")
+    play.add_argument("--burst", type=float, default=0.05, help="mean loss burst in seconds")
+    play.add_argument("--seed", type=int, default=0)
+    play.add_argument("--wait", type=float, default=600.0, help="seconds to wait for a receiver")
+    play.add_argument("--signals", nargs="*", default=[], help="NWB only: behavior signals to stream too")
+    play.add_argument("--start", type=float, default=0.0, help="NWB only: start time in seconds")
+    play.add_argument("--stop", type=float, default=None, help="NWB only: stop time in seconds")
+    watch = commands.add_parser("monitor", help="watch NeuroMirror streams live")
+    watch.add_argument("--name", default="NeuroMirror", help="stream name prefix")
+    watch.add_argument("--seconds", type=float, default=None)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "info":
+            print("\n".join(describe(args.path)))
+        elif args.command == "replay":
+            replay(args)
+        else:
+            monitor(args.name, args.seconds)
+    except (OSError, ValueError, TimeoutError, RecordingError, SessionError, ReplayError) as error:
+        print(f"neuromirror: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

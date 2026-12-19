@@ -26,6 +26,9 @@ Plenty of EEG datasets are public, but nearly all of them are finished files. Re
 - Decodes hand velocity live (Wiener and Kalman filters), identical to offline on every bin. See step 17.
 - Stress scenarios for spikes (dropout, missed and false spikes, merged units, rate drift, jitter, packet loss) and three fixes. See step 18.
 
+**Command line** (`neuromirror/cli.py`)
+- `neuromirror info`, `replay` and `monitor`: check any EEG or NWB file, stream it (with packet loss if wanted) and watch the streams, without writing code. No hardware needed anywhere; a device is just another LSL stream.
+
 **Checking receiver** (`neuromirror/receiver.py`)
 - Records everything that arrives and compares it with the source file: missing samples, exact values, timestamp gaps, early samples, delay and events.
 
@@ -751,7 +754,17 @@ for s in range(1, 110):
 "
 ```
 
-Stream a recording in one terminal:
+The quickest way in is the `neuromirror` command. It works on EEG files (EDF, FIF, ...) and NWB sessions:
+
+```bash
+neuromirror info data/physionet/MNE-eegbci-data/files/eegmmidb/1.0.0/S001/S001R04.edf
+neuromirror replay data/physionet/MNE-eegbci-data/files/eegmmidb/1.0.0/S001/S001R04.edf --speed 5 --loss 0.05
+neuromirror monitor
+```
+
+`info` lists what's in the file and every issue the reader found. `replay` streams it over LSL once something connects (`--speed`, `--loss` and `--burst` for packet loss; for NWB, `--signals hand_vel ...`, `--start`, `--stop`). `monitor`, in another terminal, finds every NeuroMirror stream and prints rates, delay and lost-packet gaps once a second. Any LSL app (a decoder, OpenViBE, LabRecorder) can connect instead.
+
+Or from Python, stream a recording in one terminal:
 
 ```python
 from neuromirror import open_recording
@@ -806,6 +819,7 @@ neuromirror/
   session_replay.py spikes, behavior and trial events over LSL, with watermarks
   spikes.py         spike binning and the live binner and decoder loop
   kinematics.py     Wiener and Kalman velocity decoders, running normalization, silence guard
+  cli.py            the neuromirror command: info, replay, monitor
   spike_scenarios.py reproducible spike stress scenarios (dropout, sorting errors, drift, jitter)
 experiments/        runnable analyses
 tests/
@@ -813,7 +827,6 @@ tests/
 
 ## Roadmap
 
-- A `neuromirror` command: check, replay and monitor any recording without writing code
 - Spikes in the live benchmark, so one report covers EEG and intracortical data
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did
