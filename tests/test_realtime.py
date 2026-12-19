@@ -20,3 +20,18 @@ def test_invalid_timing_is_rejected():
         promote_current_thread(0.01, 0.02, 0.01)
     with pytest.raises(ValueError):
         promote_current_thread(0.01, 0.0, 0.01)
+
+
+def test_quiet_gc_freezes_while_held_and_unfreezes_after_the_last_holder():
+    import gc
+
+    from neuromirror.realtime import quiet_gc
+
+    gc.unfreeze()
+    with quiet_gc():
+        frozen = gc.get_freeze_count()
+        assert frozen > 0
+        with quiet_gc():
+            assert gc.get_freeze_count() >= frozen
+        assert gc.get_freeze_count() > 0
+    assert gc.get_freeze_count() == 0

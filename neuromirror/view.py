@@ -123,6 +123,12 @@ class Hub:
             self.stopping.wait(self.rescan)
 
     def _pull(self):
+        from .realtime import quiet_gc
+
+        with quiet_gc():
+            self._pull_loop()
+
+    def _pull_loop(self):
         while not self.stopping.is_set():
             with self.lock:
                 feeds = list(self.feeds.values())

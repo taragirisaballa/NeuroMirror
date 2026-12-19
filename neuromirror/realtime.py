@@ -1,7 +1,10 @@
 import ctypes
 import ctypes.util
+import gc
 import os
 import sys
+import threading
+from contextlib import contextmanager
 
 THREAD_TIME_CONSTRAINT_POLICY = 2
 
@@ -50,3 +53,24 @@ def _promote_mach(period, computation, constraint):
     thread = libc.pthread_mach_thread_np(libc.pthread_self())
     count = ctypes.sizeof(policy) // ctypes.sizeof(ctypes.c_uint32)
     return libc.thread_policy_set(thread, THREAD_TIME_CONSTRAINT_POLICY, ctypes.byref(policy), count) == 0
+
+
+_quiet = threading.Lock()
+_holders = 0
+
+
+@contextmanager
+def quiet_gc():
+    global _holders
+    with _quiet:
+        if _holders == 0:
+            gc.collect()
+        gc.freeze()
+        _holders += 1
+    try:
+        yield
+    finally:
+        with _quiet:
+            _holders -= 1
+            if _holders == 0:
+                gc.unfreeze()

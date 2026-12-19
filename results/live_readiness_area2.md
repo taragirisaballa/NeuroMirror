@@ -5,7 +5,7 @@ Dataset: Area2_Bump (DANDI 000127): monkey reaching, somatosensory area 2, hand 
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every bin identical in every check |
-| Keeps up in real time | **pass** | p99 bin closed to decoded 10.00 ms at 1x (budget: one 20 ms bin) |
+| Keeps up in real time | **pass** | p99 bin closed to decoded 3.01 ms at 1x (budget: one 20 ms bin) |
 | Better than chance | **pass** | R2 0.456 (0.386 to 0.503); 0 is predicting the mean |
 | Holds up under stress | **flag** | top 5 units die at 60 s: large loss, top 10 units die at 60 s: large loss, top 20 units die at 60 s: large loss, 50% of spikes missed: large loss, false spikes 2 Hz: large loss, false spikes 5 Hz: large loss, false spikes 10 Hz: large loss, 5 merged unit pairs: small loss, 10 merged unit pairs: large loss, 20 merged unit pairs: large loss, rate drift, sd 0.25: small loss, rate drift, sd 0.5: large loss, rate drift, sd 1: large loss, jitter 20 ms: small loss, packet loss 20%, 50 ms bursts: small loss |
 
@@ -53,9 +53,9 @@ Every decoder runs on each bin as it closes, so these times cover all of them to
 
 | Stage | median | p99 | max |
 |---|---|---|---|
-| transport | 0.68 ms | 4.01 ms | 234.9 ms |
-| binning and decoding | 0.86 ms | 4.54 ms | 675.5 ms |
-| bin closed to decoded | 1.65 ms | 10.00 ms | 678.5 ms |
+| transport | 0.73 ms | 1.31 ms | 45.3 ms |
+| binning and decoding | 1.03 ms | 1.68 ms | 31.8 ms |
+| bin closed to decoded | 1.77 ms | 3.01 ms | 46.1 ms |
 
 Spikes that arrived after their bin closed: 0.
 
@@ -73,7 +73,7 @@ Dataset: Area2_Bump (DANDI 000127): monkey reaching, somatosensory area 2, hand 
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every bin identical in every check |
-| Keeps up in real time | **pass** | p99 bin closed to decoded 10.00 ms at 1x (budget: one 20 ms bin) |
+| Keeps up in real time | **pass** | p99 bin closed to decoded 3.01 ms at 1x (budget: one 20 ms bin) |
 | Better than chance | **pass** | R2 0.444 (0.365 to 0.495); 0 is predicting the mean |
 | Holds up under stress | **flag** | top 5 units die at 60 s: large loss, top 10 units die at 60 s: large loss, top 20 units die at 60 s: large loss, 10% of spikes missed: small loss, 30% of spikes missed: large loss, 50% of spikes missed: large loss, false spikes 2 Hz: large loss, false spikes 5 Hz: large loss, false spikes 10 Hz: large loss, 10 merged unit pairs: large loss, 20 merged unit pairs: large loss, rate drift, sd 0.5: small loss, rate drift, sd 1: small loss, jitter 20 ms: small loss, packet loss 5%, 50 ms bursts: small loss, packet loss 20%, 50 ms bursts: small loss |
 
@@ -121,9 +121,9 @@ Every decoder runs on each bin as it closes, so these times cover all of them to
 
 | Stage | median | p99 | max |
 |---|---|---|---|
-| transport | 0.68 ms | 4.01 ms | 234.9 ms |
-| binning and decoding | 0.86 ms | 4.54 ms | 675.5 ms |
-| bin closed to decoded | 1.65 ms | 10.00 ms | 678.5 ms |
+| transport | 0.73 ms | 1.31 ms | 45.3 ms |
+| binning and decoding | 1.03 ms | 1.68 ms | 31.8 ms |
+| bin closed to decoded | 1.77 ms | 3.01 ms | 46.1 ms |
 
 Spikes that arrived after their bin closed: 0.
 
@@ -141,7 +141,7 @@ Dataset: Area2_Bump (DANDI 000127): monkey reaching, somatosensory area 2, hand 
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every bin identical in every check |
-| Keeps up in real time | **pass** | p99 bin closed to decoded 10.00 ms at 1x (budget: one 20 ms bin) |
+| Keeps up in real time | **pass** | p99 bin closed to decoded 3.01 ms at 1x (budget: one 20 ms bin) |
 | Better than chance | **pass** | R2 0.192 (0.085 to 0.261); 0 is predicting the mean |
 | Holds up under stress | **flag** | top 5 units die at 60 s: large loss, top 10 units die at 60 s: large loss, top 20 units die at 60 s: large loss, 30% of spikes missed: large loss, 50% of spikes missed: large loss, false spikes 2 Hz: large loss, false spikes 5 Hz: large loss, false spikes 10 Hz: large loss, 10 merged unit pairs: large loss, 20 merged unit pairs: large loss, rate drift, sd 0.25: large loss, rate drift, sd 0.5: large loss, rate drift, sd 1: large loss, packet loss 20%, 50 ms bursts: large loss |
 
@@ -189,9 +189,9 @@ Every decoder runs on each bin as it closes, so these times cover all of them to
 
 | Stage | median | p99 | max |
 |---|---|---|---|
-| transport | 0.68 ms | 4.01 ms | 234.9 ms |
-| binning and decoding | 0.86 ms | 4.54 ms | 675.5 ms |
-| bin closed to decoded | 1.65 ms | 10.00 ms | 678.5 ms |
+| transport | 0.73 ms | 1.31 ms | 45.3 ms |
+| binning and decoding | 1.03 ms | 1.68 ms | 31.8 ms |
+| bin closed to decoded | 1.77 ms | 3.01 ms | 46.1 ms |
 
 Spikes that arrived after their bin closed: 0.
 
@@ -209,7 +209,7 @@ Dataset: Area2_Bump (DANDI 000127): monkey reaching, somatosensory area 2, hand 
 | Check | Result | Details |
 |---|---|---|
 | Live output matches offline | **pass** | every bin identical in every check |
-| Keeps up in real time | **pass** | p99 bin closed to decoded 10.00 ms at 1x (budget: one 20 ms bin) |
+| Keeps up in real time | **pass** | p99 bin closed to decoded 3.01 ms at 1x (budget: one 20 ms bin) |
 | Better than chance | **pass** | R2 0.197 (0.088 to 0.267); 0 is predicting the mean |
 | Holds up under stress | **flag** | top 5 units die at 60 s: large loss, top 10 units die at 60 s: large loss, top 20 units die at 60 s: large loss, 5 merged unit pairs: small loss, 10 merged unit pairs: large loss, 20 merged unit pairs: large loss, packet loss 5%, 50 ms bursts: small loss, packet loss 20%, 50 ms bursts: large loss |
 
@@ -257,9 +257,9 @@ Every decoder runs on each bin as it closes, so these times cover all of them to
 
 | Stage | median | p99 | max |
 |---|---|---|---|
-| transport | 0.68 ms | 4.01 ms | 234.9 ms |
-| binning and decoding | 0.86 ms | 4.54 ms | 675.5 ms |
-| bin closed to decoded | 1.65 ms | 10.00 ms | 678.5 ms |
+| transport | 0.73 ms | 1.31 ms | 45.3 ms |
+| binning and decoding | 1.03 ms | 1.68 ms | 31.8 ms |
+| bin closed to decoded | 1.77 ms | 3.01 ms | 46.1 ms |
 
 Spikes that arrived after their bin closed: 0.
 

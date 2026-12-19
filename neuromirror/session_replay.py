@@ -6,7 +6,7 @@ import numpy as np
 from mne_lsl.lsl import StreamInfo, StreamInlet, StreamOutlet, local_clock, resolve_streams
 
 from .clock import wait_until
-from .realtime import promote_current_thread
+from .realtime import promote_current_thread, quiet_gc
 
 WATERMARK = -1
 
@@ -127,8 +127,9 @@ class SessionReplay:
                     if not outlet.wait_for_consumers(wait_for_receiver):
                         raise TimeoutError(f"no receiver connected within {wait_for_receiver} s")
                 time.sleep(self.start_delay)
-            self.state = "running"
-            self.log = self._send(outlets)
+            with quiet_gc():
+                self.state = "running"
+                self.log = self._send(outlets)
             self.state = "stopped" if self._stop.is_set() else "finished"
             time.sleep(self.linger)
         except Exception as error:

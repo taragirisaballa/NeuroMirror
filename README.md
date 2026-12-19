@@ -753,7 +753,13 @@ The live benchmark only knew EEG: many subjects, trials, accuracy. `neuromirror/
 
 The verdicts compare each decoder with its own clean score, so the hardened Wiener filter still shows 10 large losses even though it recovers most of the way (step 18 has the numbers side by side). Losing the top units is still a large loss for every decoder; nothing fixes missing information.
 
-Latency at 1x with all four decoders running on every bin: bin closed to decoded 1.65 ms median, 10.0 ms p99, inside the 20 ms budget. The worst bin took 679 ms, almost all of it in binning and decoding. That's the same kind of rare stall as the 204 ms one in step 18, just bigger, and I'm looking into it next.
+Latency at 1x with all four decoders running on every bin: bin closed to decoded 1.77 ms median, 3.0 ms p99, 46 ms worst, inside the 20 ms budget except for that one bin.
+
+### The stalls were the garbage collector
+
+The first run of this benchmark had a 679 ms worst bin (p99 10 ms), step 18 had a 204 ms one, and the live view once froze for almost 2 s. Timing every packet of the decode loop next to every garbage collection found it: the slowest packet took 27 ms and 27 ms of that was one full collection. Python's full collection walks every container object in the process (about 180,000 here, mostly from importing MNE, pynwb and scikit-learn, plus whatever the benchmark is holding), and it holds the lock every Python thread needs, so the sender and the receiver both stop.
+
+The fix (`quiet_gc` in `neuromirror/realtime.py`): collect once before a live loop starts, then freeze everything that exists, so collections during the loop only look at new objects. It unfreezes when the last loop ends, so a long benchmark doesn't keep garbage forever. The EEG and spike replays, the live spike decoder and the view all use it. Rerunning the benchmark: worst bin 679 ms to 46 ms, p99 10 ms to 3 ms, and every score and live check identical. What's left of the worst case is in transport (45 ms), which looks like the OS, not Python.
 
 ```bash
 python experiments/spike_benchmark.py
@@ -790,7 +796,7 @@ neuromirror replay data/physionet/MNE-eegbci-data/files/eegmmidb/1.0.0/S001/S001
 neuromirror monitor
 ```
 
-`info` lists what's in the file and every issue the reader found. `replay` streams it over LSL once something connects (`--speed`, `--loss` and `--burst` for packet loss; for NWB, `--signals hand_vel ...`, `--start`, `--stop`). `monitor`, in another terminal, finds every NeuroMirror stream and prints rates, delay and lost-packet gaps once a second. `neuromirror view --open` shows the same streams as live plots in the browser. Any LSL app (a decoder, OpenViBE, LabRecorder) can connect instead.
+`info` lists what's in the file and every issue the reader found. `replay` streams it over LSL once something connects (`--speed`, `--loss` and `--burst` for packet loss; for NWB, `--signals hand_vel ...`, `--start`, `--stop`). liblsl's own log lines are switched off (set `NEUROMIRROR_LSL_LOG=0` to get them back, and an `lsl_api.cfg` of your own is left alone). `monitor`, in another terminal, finds every NeuroMirror stream and prints rates, delay and lost-packet gaps once a second. `neuromirror view --open` shows the same streams as live plots in the browser. Any LSL app (a decoder, OpenViBE, LabRecorder) can connect instead.
 
 Or from Python, stream a recording in one terminal:
 

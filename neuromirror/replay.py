@@ -8,7 +8,7 @@ import numpy as np
 from mne_lsl.lsl import StreamInfo, StreamOutlet, local_clock
 
 from .clock import Schedule, chunks, wait_until
-from .realtime import promote_current_thread
+from .realtime import promote_current_thread, quiet_gc
 
 
 class ReplayError(Exception):
@@ -120,13 +120,14 @@ class Replay:
                             f"no receiver connected within {wait_for_receiver} s"
                         )
                 time.sleep(self.start_delay)
-            buffer = queue.Queue(self.queue_size)
-            reader = threading.Thread(target=self._read_ahead, args=(buffer,))
-            reader.start()
-            with self._lock:
-                self.schedule.start(local_clock())
-                self.state = "running"
-            self.log = self._send(buffer, outlets)
+            with quiet_gc():
+                buffer = queue.Queue(self.queue_size)
+                reader = threading.Thread(target=self._read_ahead, args=(buffer,))
+                reader.start()
+                with self._lock:
+                    self.schedule.start(local_clock())
+                    self.state = "running"
+                self.log = self._send(buffer, outlets)
             self.state = "stopped" if self._stop.is_set() else "finished"
             time.sleep(self.linger)
         except Exception as error:
