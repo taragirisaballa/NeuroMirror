@@ -20,6 +20,11 @@ Plenty of EEG datasets are public, but nearly all of them are finished files. Re
 - Reads ahead in a small fixed buffer, so memory stays flat no matter how long the recording is.
 - Supports pause and resume without skipping samples, and sends events on a separate marker stream.
 
+**Spikes and behavior** (`neuromirror/session.py`, `neuromirror/session_replay.py`, `neuromirror/spikes.py`)
+- Reads NWB files: spikes, behavior and other time series, and trials, on one clock. Spike times become integer ticks so binning is exact.
+- Streams spikes over LSL with watermarks, so a live decoder knows when a bin is really finished, plus behavior streams and trial events.
+- Decodes hand velocity live (Wiener and Kalman filters), identical to offline on every bin. See step 17.
+
 **Checking receiver** (`neuromirror/receiver.py`)
 - Records everything that arrives and compares it with the source file: missing samples, exact values, timestamp gaps, early samples, delay and events.
 
@@ -604,6 +609,39 @@ Nothing else moved by more than 0.6 points. PhysioNet still reproduces 33 of 33 
 
 The -10 on ds003810 is left over from the decoder itself (plain re-centered loses 9.8 there too). At 125 Hz the 50 Hz mains sits much closer to the filter's 30 Hz edge. A notch in the decoder would fix that, but it would change every earlier result, so for now it's a documented weak spot rather than a quiet change.
 
+## Spikes and behavior (step 17)
+
+Everything so far was EEG: one regular stream of samples. Intracortical data is a different shape. Spikes are events at irregular times, behavior comes at its own rate, and trials are intervals. This is also what SomatoSense needs, so it was the next thing to build. Data: Area2_Bump from the Neural Latents Benchmark (DANDI 000127), a monkey reaching with a manipulandum while 65 units in somatosensory area 2 were recorded. On about half the trials the arm gets bumped first.
+
+`neuromirror/session.py` reads NWB files into one session: spikes, every time series it can find (here hand position and velocity, forces, joint angles and 39 muscle lengths, all at 1 kHz), and the trials table. It flags unsorted or duplicate spikes, irregular timestamps and spike times that aren't on any grid. Area2_Bump came out clean: no issues, no NaNs inside trials.
+
+### Two problems EEG never had
+
+- **Bin edges.** Every spike time in this dataset is a whole millisecond, so with 5 ms bins a fifth of all spikes sit exactly on a bin edge. In floating point 0.015 / 0.005 is 2.9999999999999996, so a spike can land in the wrong bin, and land differently live than offline. Same family as the half-sample cue bug from step 16, but on 20% of the data. Spikes are stored as integer ticks on the finest grid the file is exactly on (1 ms here), bins are integer division, and the live stream sends the tick numbers themselves instead of trusting float timestamps.
+- **Knowing a bin is finished.** With EEG, a sample arriving means time passed. With spikes, nothing arriving could mean an empty bin or a slow network. Every chunk on the spike stream ends with a watermark, "every spike before tick T has been sent", the same idea stream processing systems use (Akidau et al. 2015). The live binner only closes a bin once a watermark passes its end. A missing watermark also shows exactly which stretch of time could have lost spikes.
+
+### Decoding hand velocity live
+
+Two classic decoders, both causal: a Wiener filter (ridge regression on the last 200 ms of spike counts) and a Kalman filter (Wu et al. 2006). 20 ms bins, the 49 units NLB doesn't hold out, trained on NLB's train trials and scored on its val trials, -100 to +500 ms around movement onset, active and bumped trials separately (like NLB).
+
+| | Wiener | Kalman |
+|---|---|---|
+| Active trials (R2) | 0.64 | 0.41 |
+| Bumped trials (R2) | 0.27 | -0.02 |
+| Live matches offline, whole session at 10x | 111,172 of 111,172 bins | 111,172 of 111,172 bins |
+| Live matches offline, 5 min at 1x | 15,000 of 15,000 | 15,000 of 15,000 |
+
+- **Bin closed to decoded: 1.1 ms median, 1.9 ms p99** at 1x (worst 30 ms). No spike ever arrived after its bin had closed.
+- **The Kalman filter is weak here, especially on bumps.** Its smooth dynamics model can't follow a sudden push. I left it as is rather than tuning it until it looks good; it's there as a second reference.
+- **Area 2 lags the movement.** Decoding velocity from a little in the past helps the Wiener filter steadily: 0.46 for now, 0.51 for 40 ms ago, 0.54 for 100 ms ago. That makes sense for sensory cortex (it responds to the movement), and for a live limb-state estimate it's a real tradeoff between accuracy and delay. That's a question for SomatoSense.
+
+```bash
+pip install -e ".[nwb]"
+python experiments/area2_live.py
+```
+
+The NWB file goes in `data/raw/dandi/000127/` (from https://dandiarchive.org/dandiset/000127, 1.8 GB).
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -678,13 +716,17 @@ neuromirror/
   speller.py        letter-level scoring for P300 spellers
   benchmark.py      the live benchmark: training, streaming under stress, live vs offline checks
   report.py         live-readiness report
+  session.py        NWB reader: spikes as integer ticks, behavior signals, trials
+  session_replay.py spikes, behavior and trial events over LSL, with watermarks
+  spikes.py         spike binning and the live binner and decoder loop
+  kinematics.py     Wiener and Kalman velocity decoders
 experiments/        runnable analyses
 tests/
 ```
 
 ## Roadmap
 
-- A multimodal data model (spikes, behavior and continuous signals on one clock) with an NWB reader
+- Stress scenarios for spikes: units dropping out, spike-sorting errors, firing-rate drift, network loss
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did
 - Latency breakdown: how long each sample spends at each stage of a pipeline
@@ -705,6 +747,10 @@ OpenNeuro datasets used in the benchmark (all CC0):
 - ds006593: Celik, B., Memmott, T., Lawhead, M., Ananthoju, S., Erdogmus, D. cBCI Matrix Multimodal Dataset. doi:10.18112/openneuro.ds006593.v1.0.0
 
 The P300 decoder follows Blankertz, B., Lemm, S., Treder, M., Haufe, S., Müller, K.-R. (2011). Single-trial analysis and classification of ERP components: a tutorial. *NeuroImage*, 56(2), 814-825.
+
+Area2_Bump (DANDI 000127, CC-BY-4.0): Chowdhury, R.H., Glaser, J.I., Miller, L.E. (2020). Area 2 of primary somatosensory cortex encodes kinematics of the whole arm. *eLife*, 9, e48198. Packaged by the Neural Latents Benchmark: Pei, F., et al. (2021). Neural Latents Benchmark '21. arXiv:2109.04463.
+
+The Kalman decoder follows Wu, W., Gao, Y., Bienenstock, E., Donoghue, J.P., Black, M.J. (2006). Bayesian population decoding of motor cortical activity using a Kalman filter. *Neural Computation*, 18(1), 80-118. Watermarks: Akidau, T., et al. (2015). The Dataflow Model. *Proceedings of the VLDB Endowment*, 8(12), 1792-1803.
 
 OpenNeuro ds005385 (resting state, eyes open/closed) is also used for testing the reader.
 

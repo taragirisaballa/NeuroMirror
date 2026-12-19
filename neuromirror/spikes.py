@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 
 from .session_replay import WATERMARK
@@ -38,3 +40,42 @@ class LiveBinner:
                 self._open[k] = np.zeros(self.n_units)
             self._open[k][unit] += 1.0
         return np.array(out).reshape(-1, self.n_units)
+
+
+def decode_live(name, models, keep, width, timeout=30.0, idle=3.0):
+    from mne_lsl.lsl import local_clock
+
+    from .session_replay import _inlet
+
+    inlet = _inlet(f"{name}-spikes", timeout)
+    first = int(inlet.get_sinfo(timeout=timeout).desc.child_value("first_tick"))
+    keep = np.asarray(keep, dtype=bool)
+    remap = np.where(keep, np.cumsum(keep) - 1, -2)
+    binner = LiveBinner(int(keep.sum()), width, first)
+    steppers = [model.live() for model in models]
+    predictions = [[] for _ in models]
+    timing = []
+    last = None
+    opened = local_clock()
+    while True:
+        rows, stamps = inlet.pull_chunk(timeout=0.0)
+        arrived = local_clock()
+        if not len(stamps):
+            if last is not None and arrived - last > idle:
+                break
+            if last is None and arrived - opened > timeout:
+                raise TimeoutError(f"no spikes arrived on {name}-spikes within {timeout} s")
+            time.sleep(0.0002)
+            continue
+        last = arrived
+        rows = np.array(rows, copy=True)
+        spikes = rows[:, 0] != WATERMARK
+        rows[spikes, 0] = remap[rows[spikes, 0].astype(int)]
+        rows = rows[rows[:, 0] != -2]
+        for counts in binner.push(rows):
+            for stepper, out in zip(steppers, predictions):
+                out.append(stepper.step(counts))
+            closing = stamps[-1] if rows[-1, 0] == WATERMARK else np.nan
+            timing.append((closing, arrived, local_clock()))
+    del inlet
+    return [np.array(p) for p in predictions], np.array(timing).reshape(-1, 3), binner.late

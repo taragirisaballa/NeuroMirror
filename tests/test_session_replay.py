@@ -62,3 +62,43 @@ def test_irregular_signal_is_refused(tmp_path):
         session.signals["hand_vel"].rate = None
         with pytest.raises(ValueError, match="irregular"):
             SessionReplay(session, signals=("hand_vel",))
+
+
+def test_live_decoding_over_lsl_matches_offline_bins(tmp_path):
+    import threading
+
+    from neuromirror.kinematics import KalmanFilter, WienerFilter
+    from neuromirror.spikes import bin_counts, decode_live
+
+    with open_session(write_nwb(tmp_path / "s.nwb", spikes=poisson_spikes(units=5))) as session:
+        keep = np.array([True, False, True, True, False])
+        ticks, units = session.spikes.merged()
+        inside = keep[units]
+        counts = bin_counts(ticks[inside], (np.cumsum(keep) - 1)[units[inside]], 3, 20, 0, 2000)
+        targets = np.random.default_rng(0).normal(size=(len(counts), 2))
+        models = [WienerFilter(history=3).fit([counts], [targets]), KalmanFilter().fit([counts], [targets])]
+        replay = SessionReplay(session, speed=10.0, stop=2.0, name="nm-test-decode", linger=0.5,
+                               events=False)
+        out = {}
+        receiver = threading.Thread(target=lambda: out.update(r=decode_live("nm-test-decode", models, keep, 20,
+                                                                             timeout=10, idle=1.0)))
+        receiver.start()
+        replay.run(wait_for_receiver=10)
+        receiver.join()
+        predictions, timing, late = out["r"]
+        assert late == 0 and len(timing) == len(counts) == 100
+        for model, live in zip(models, predictions):
+            np.testing.assert_array_equal(live, model.predict(counts))
+
+
+def test_live_decoding_gives_up_when_nothing_arrives(tmp_path):
+    from mne_lsl.lsl import StreamInfo, StreamOutlet
+
+    from neuromirror.spikes import decode_live
+
+    info = StreamInfo("nm-test-silent-spikes", "Spikes", 2, 0.0, "float64", "nm-test-silent")
+    info.desc.append_child_value("first_tick", "0")
+    outlet = StreamOutlet(info)
+    with pytest.raises(TimeoutError, match="no spikes arrived"):
+        decode_live("nm-test-silent", [], np.array([True]), 20, timeout=2.0)
+    del outlet

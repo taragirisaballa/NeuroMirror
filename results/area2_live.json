@@ -1,0 +1,113 @@
+{
+ "bin width ms": 20,
+ "align ms": [
+  -100,
+  500
+ ],
+ "offline": {
+  "Wiener filter": {
+   "active": 0.6422126161329451,
+   "passive": 0.27073432099444533,
+   "mean": 0.4564734685636952
+  },
+  "Kalman filter": {
+   "active": 0.40792279419618727,
+   "passive": -0.023768954248344187,
+   "mean": 0.19207691997392154
+  }
+ },
+ "lag sweep": {
+  "0": {
+   "Wiener filter": 0.4564734685636952,
+   "Kalman filter": 0.19207691997392154
+  },
+  "20": {
+   "Wiener filter": 0.4912615410087615,
+   "Kalman filter": 0.2391958402201196
+  },
+  "40": {
+   "Wiener filter": 0.5132279344784341,
+   "Kalman filter": 0.2533893546734356
+  },
+  "60": {
+   "Wiener filter": 0.5262016138023041,
+   "Kalman filter": 0.23943175646382645
+  },
+  "100": {
+   "Wiener filter": 0.5384356821510873,
+   "Kalman filter": 0.188681979728761
+  }
+ },
+ "live at 10x": {
+  "timing": {
+   "bins": 111172,
+   "late spikes": 0,
+   "bin closed to decoded, ms": {
+    "median": 0.2946658059954643,
+    "p99": 0.5312737170606846,
+    "max": 10.112958028912544
+   },
+   "transport, ms": {
+    "median": 0.23129023611545563,
+    "p99": 0.4515527281910178,
+    "max": 9.98358242213726
+   },
+   "binning + decoders, ms": {
+    "median": 0.05708262324333191,
+    "p99": 0.15567965805530523,
+    "max": 5.793833173811436
+   },
+   "sender lateness, ms": {
+    "median": 0.0002905726432800293,
+    "p99": 0.010499730706214905,
+    "max": 4.857624880969524
+   }
+  },
+  "Wiener filter": {
+   "bins compared": 111172,
+   "identical": true,
+   "largest difference": 0.0
+  },
+  "Kalman filter": {
+   "bins compared": 111172,
+   "identical": true,
+   "largest difference": 0.0
+  }
+ },
+ "live at 1x": {
+  "timing": {
+   "bins": 15000,
+   "late spikes": 0,
+   "bin closed to decoded, ms": {
+    "median": 1.1313119903206825,
+    "p99": 1.9219628721475601,
+    "max": 30.273416079580784
+   },
+   "transport, ms": {
+    "median": 0.6523746997117996,
+    "p99": 1.102453339844943,
+    "max": 26.71341598033905
+   },
+   "binning + decoders, ms": {
+    "median": 0.47570886090397835,
+    "p99": 0.8692971523851157,
+    "max": 12.879791669547558
+   },
+   "sender lateness, ms": {
+    "median": 0.0029578804969787598,
+    "p99": 0.11829225346446018,
+    "max": 3.478124737739563
+   }
+  },
+  "Wiener filter": {
+   "bins compared": 15000,
+   "identical": true,
+   "largest difference": 0.0
+  },
+  "Kalman filter": {
+   "bins compared": 15000,
+   "identical": true,
+   "largest difference": 0.0
+  }
+ }
+}
