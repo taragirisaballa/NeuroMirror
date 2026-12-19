@@ -42,3 +42,18 @@ def test_monitor_counts_every_sample_of_a_replay(tmp_path):
     watcher.join()
     assert result["r"]["nm-cli-test"] == {"rows": recording.n_samples, "gaps": 0}
     assert lines[0] == "watching nm-cli-test (EEG)"
+
+
+@pytest.mark.parametrize("level,noisy", [(None, False), ("0", True)])
+def test_liblsl_logs_are_quiet_unless_asked_for(level, noisy, tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if k not in ("LSLAPICFG", "NEUROMIRROR_LSL_LOG")}
+    if level is not None:
+        env["NEUROMIRROR_LSL_LOG"] = level
+    code = "import neuromirror; from mne_lsl.lsl import StreamInfo; StreamInfo('x', 'EEG', 1, 10.0, 'float64', 'y')"
+    out = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert out.returncode == 0
+    assert ("INFO|" in out.stderr + out.stdout) == noisy
