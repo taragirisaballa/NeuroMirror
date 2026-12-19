@@ -23,11 +23,11 @@ def trial_events(trials):
 
 class SessionReplay:
     def __init__(self, session, signals=(), speed=1.0, period=0.01, start=0.0, stop=None,
-                 name="NeuroMirror", events=True, linger=1.0, start_delay=1.0, realtime=True):
+                 name="NeuroMirror", events=True, linger=1.0, start_delay=1.0, realtime=True, network=None):
         spikes = session.spikes
         if spikes is None:
             raise ValueError("session has no spikes")
-        self.session, self.speed, self.name = session, speed, name
+        self.session, self.speed, self.name, self.network = session, speed, name, network
         self.linger, self.start_delay, self.realtime = linger, start_delay, realtime
         self.resolution = float(spikes.resolution)
         self.period = max(1, round(period / self.resolution))
@@ -51,9 +51,19 @@ class SessionReplay:
             lo, hi = (int(inside[0]), int(inside[-1]) + 1) if len(inside) else (0, 0)
             self.signals[name_] = (signal, signal.read(lo, hi), stamps[lo:hi])
         self.events = [e for e in trial_events(session.trials) if start <= e[0] < stop] if events else []
+        if network is not None and len(network.lost) < self.n_periods:
+            raise ValueError(f"network covers {len(network.lost)} periods, replay has {self.n_periods}")
         self.state, self.error, self.log = "ready", None, None
         self._stop = threading.Event()
         self._thread = None
+
+    @property
+    def n_periods(self):
+        return -(-(self.last - self.first) // self.period)
+
+    @property
+    def period_seconds(self):
+        return self.period * self.resolution
 
     def due(self, seconds):
         return self._clock + (np.asarray(seconds) - self.first * self.resolution) / self.speed
@@ -90,6 +100,10 @@ class SessionReplay:
         desc.append_child_value("units", ",".join(self.session.spikes.units))
         desc.append_child_value("signals", ",".join(self.signals) or "none")
         desc.append_child_value("events_stream", f"{self.name}-events" if self.events else "none")
+        if self.network is not None:
+            entry = desc.append_child("network")
+            for key, value in self.network.describe().items():
+                entry.append_child_value(key, str(value))
         issues = desc.append_child("issues")
         for issue in self.session.issues:
             issues.append_child_value("issue", issue)
@@ -135,18 +149,23 @@ class SessionReplay:
                 break
             hi = min(lo + self.period, self.last)
             end = hi * self.resolution
+            k = (lo - self.first) // self.period
             deadline = float(self.due(end))
+            if self.network is not None:
+                held = self.first * self.resolution + self.network.release(k) + self.period_seconds
+                deadline = max(deadline, float(self.due(held)))
             wait_until(deadline, local_clock)
             sent = local_clock()
             stop = spike_at + int(np.searchsorted(self.ticks[spike_at:], hi))
-            rows = np.empty((stop - spike_at + 1, 2))
-            rows[:-1, 0], rows[:-1, 1] = self.units[spike_at:stop], self.ticks[spike_at:stop]
-            rows[-1] = (WATERMARK, hi)
-            stamps = np.append(self.due(self.ticks[spike_at:stop] * self.resolution), deadline)
-            if len(rows) == 1:
-                outlets["spikes"].push_sample(rows[0], timestamp=deadline)
-            else:
-                outlets["spikes"].push_chunk(rows, timestamp=stamps)
+            if self.network is None or not self.network.lost[k]:
+                rows = np.empty((stop - spike_at + 1, 2))
+                rows[:-1, 0], rows[:-1, 1] = self.units[spike_at:stop], self.ticks[spike_at:stop]
+                rows[-1] = (WATERMARK, hi)
+                stamps = np.append(self.due(self.ticks[spike_at:stop] * self.resolution), deadline)
+                if len(rows) == 1:
+                    outlets["spikes"].push_sample(rows[0], timestamp=deadline)
+                else:
+                    outlets["spikes"].push_chunk(rows, timestamp=stamps)
             spike_at = stop
             for name, (_, data, times) in self.signals.items():
                 first = signal_at[name]

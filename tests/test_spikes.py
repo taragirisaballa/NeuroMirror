@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from neuromirror.session_replay import WATERMARK
-from neuromirror.spikes import LiveBinner, bin_counts
+from neuromirror.spikes import LiveBinner, bin_counts, incomplete_bins, without_lost
 
 
 def stream_rows(ticks, units, first, last, period):
@@ -63,3 +63,42 @@ def test_offset_start_tick():
     rows = stream_rows(ticks[ticks >= 1003], units[ticks >= 1003], 1003, 10000, 20)
     live = LiveBinner(5, 5, 1003).push(rows)
     np.testing.assert_array_equal(live, bin_counts(ticks, units, 5, 5, 1003, 10000))
+
+
+def lossy_rows(ticks, units, first, last, period, lost):
+    rows, at = [], 0
+    for k, lo in enumerate(range(first, last, period)):
+        hi = min(lo + period, last)
+        packet = []
+        while at < len(ticks) and ticks[at] < hi:
+            packet.append((units[at], ticks[at]))
+            at += 1
+        if not lost[k]:
+            rows += packet + [(WATERMARK, hi)]
+    return np.array(rows, dtype=float)
+
+
+@pytest.mark.parametrize("period,width,first", [(7, 5, 0), (10, 20, 3), (20, 20, 0)])
+def test_lost_periods_give_the_same_bins_and_flags_live_and_offline(period, width, first):
+    ticks, units = random_spikes(n=6000, last=20000)
+    ticks = ticks + first
+    last = first + 20000
+    lost = np.random.default_rng(period).uniform(size=-(-(last - first) // period)) < 0.15
+    lost[-1] = False
+    binner = LiveBinner(5, width, first, period)
+    live = binner.push(lossy_rows(ticks, units, first, last, period, lost))
+    t, u = without_lost(ticks, units, lost, first, period)
+    offline = bin_counts(t, u, 5, width, first, last)
+    np.testing.assert_array_equal(live, offline[: len(live)])
+    assert len(live) == len(offline)
+    np.testing.assert_array_equal(~np.array(binner.complete), incomplete_bins(lost, first, period, width, len(offline)))
+    assert binner.late == 0 and len(binner.gaps) == np.sum(np.diff(np.concatenate([[0], lost.astype(int)])) == 1)
+
+
+def test_binner_without_a_period_reports_no_gaps():
+    ticks, units = random_spikes()
+    lost = np.zeros(1000, dtype=bool)
+    lost[10:20] = True
+    binner = LiveBinner(5, 5, 0)
+    binner.push(lossy_rows(ticks, units, 0, 10000, 10, lost))
+    assert binner.gaps == [] and all(binner.complete)

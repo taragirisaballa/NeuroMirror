@@ -59,8 +59,9 @@ def score(session, targets, predicted):
     return out
 
 
-def live(session, fitted, keep, speed, stop=None, name="area2"):
-    replay = SessionReplay(session, speed=speed, stop=stop, name=f"{name}-{speed:g}", events=False)
+def live(session, fitted, keep, speed, stop=None, name="area2", network=None):
+    replay = SessionReplay(session, speed=speed, stop=stop, name=f"{name}-{speed:g}", events=False,
+                           network=network)
     result = {}
 
     def receive():
@@ -70,14 +71,15 @@ def live(session, fitted, keep, speed, stop=None, name="area2"):
     receiver.start()
     replay.run(wait_for_receiver=60)
     receiver.join()
-    predictions, timing, late = result["out"]
+    predictions, timing, binner = result["out"]
     latency = (timing[:, 2] - timing[:, 0]) * 1000
     waiting = (timing[:, 1] - timing[:, 0]) * 1000
     work = (timing[:, 2] - timing[:, 1]) * 1000
     lateness = (replay.log[:, 3] - replay.log[:, 2]) * 1000
     summary = lambda x: {"median": float(np.nanmedian(x)), "p99": float(np.nanpercentile(x, 99)),
                          "max": float(np.nanmax(x))}
-    return predictions, {"bins": len(timing), "late spikes": int(late),
+    return predictions, {"bins": len(timing), "late spikes": int(binner.late), "gaps": len(binner.gaps),
+                         "incomplete bins": binner.complete.count(False),
                          "bin closed to decoded, ms": summary(latency),
                          "transport, ms": summary(waiting), "binning + decoders, ms": summary(work),
                          "sender lateness, ms": summary(lateness)}
