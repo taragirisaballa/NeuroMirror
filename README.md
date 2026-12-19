@@ -25,6 +25,7 @@ Plenty of EEG datasets are public, but nearly all of them are finished files. Re
 - Streams spikes over LSL with watermarks, so a live decoder knows when a bin is really finished, plus behavior streams and trial events.
 - Decodes hand velocity live (Wiener and Kalman filters), identical to offline on every bin. See step 17.
 - Stress scenarios for spikes (dropout, missed and false spikes, merged units, rate drift, jitter, packet loss) and three fixes. See step 18.
+- Live-readiness reports for spike decoders, same format as EEG. See step 19.
 
 **Command line** (`neuromirror/cli.py`)
 - `neuromirror info`, `replay` and `monitor`: check any EEG or NWB file, stream it (with packet loss if wanted) and watch the streams, without writing code. No hardware needed anywhere; a device is just another LSL stream.
@@ -731,6 +732,29 @@ Under packet loss the receiver found 2,217 gaps and marked 6,524 bins incomplete
 python experiments/spike_stress.py
 ```
 
+## Spikes in the live benchmark (step 19)
+
+The live benchmark only knew EEG: many subjects, trials, accuracy. `neuromirror/spike_benchmark.py` gives spike decoders the same treatment and the same kind of report (`results/live_readiness_area2.md`): a task (any NWB session with spikes, a behavior target and NLB-style train/val trials), decoders, every step 18 scenario plus packet loss, and the live checks.
+
+- **One session, so no subjects to average over.** Confidence intervals come from a paired bootstrap over the 92 test trials (2,000 resamples, active and bumped trials resampled separately). Clean and corrupted runs use the same resampled trials, so the gap's interval is the real uncertainty of the difference.
+- **The spike version of "chunks of 1 == chunks of 10"**: the whole session streamed in 1 ms and 50 ms packets gives exactly the same bins and outputs as offline.
+- **Hardened decoders**: normalization, silence guard and gap awareness all switched on.
+- **It reproduces steps 17 and 18 exactly**: clean scores and all 21 conditions, for every decoder, to 1e-12.
+
+| | Wiener | Wiener, hardened | Kalman | Kalman, hardened |
+|---|---|---|---|---|
+| Clean R2 (95% CI) | 0.456 (0.386 to 0.503) | 0.444 | 0.192 (0.085 to 0.261) | 0.197 |
+| Conditions with no / small / large loss | 6 / 4 / 11 | 5 / 6 / 10 | 7 / 0 / 14 | 13 / 2 / 6 |
+| Live == offline (1 ms and 50 ms packets, LSL at 10x, 10x with 5% loss, 1x) | all bins | all bins | all bins | all bins |
+
+The verdicts compare each decoder with its own clean score, so the hardened Wiener filter still shows 10 large losses even though it recovers most of the way (step 18 has the numbers side by side). Losing the top units is still a large loss for every decoder; nothing fixes missing information.
+
+Latency at 1x with all four decoders running on every bin: bin closed to decoded 1.65 ms median, 10.0 ms p99, inside the 20 ms budget. The worst bin took 679 ms, almost all of it in binning and decoding. That's the same kind of rare stall as the 204 ms one in step 18, just bigger, and I'm looking into it next.
+
+```bash
+python experiments/spike_benchmark.py
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -821,13 +845,13 @@ neuromirror/
   kinematics.py     Wiener and Kalman velocity decoders, running normalization, silence guard
   cli.py            the neuromirror command: info, replay, monitor
   spike_scenarios.py reproducible spike stress scenarios (dropout, sorting errors, drift, jitter)
+  spike_benchmark.py the live benchmark for spike decoders: tasks, conditions, bootstrap CIs, live checks
 experiments/        runnable analyses
 tests/
 ```
 
 ## Roadmap
 
-- Spikes in the live benchmark, so one report covers EEG and intracortical data
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did
 - Latency breakdown: how long each sample spends at each stage of a pipeline

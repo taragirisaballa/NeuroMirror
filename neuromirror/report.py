@@ -128,3 +128,59 @@ def render(report, budget_ms=BUDGET_MS):
               f"from {LARGE * 100:g} points.",
               f"- Shortcut: flagged if clean accuracy drops by {CHEAT * 100:g} points or more with a CI below 0.", ""]
     return "\n".join(lines)
+
+
+def r2_text(s):
+    return f"{s['mean']:.3f} ({s['ci95'][0]:.3f} to {s['ci95'][1]:.3f})"
+
+
+def assess_spikes(report):
+    checks = report["checks"]
+    equal = all(c["different"] == 0 and c.get("same bins marked as offline", True) for c in checks.values())
+    timing = report["latency"].get("1x", {}).get("bin closed to decoded")
+    budget = report["bin width ms"]
+    levels = {name: loss_level(c["gap"]) for name, c in report["conditions"].items()}
+    return [
+        ("Live output matches offline", "pass" if equal else "fail",
+         "every bin identical in every check" if equal else "see the checks below"),
+        ("Keeps up in real time", "not measured" if timing is None else ("pass" if timing["p99"] < budget else "fail"),
+         "" if timing is None else f"p99 bin closed to decoded {timing['p99']:.2f} ms at 1x (budget: one {budget} ms bin)"),
+        ("Better than chance", "pass" if report["clean"]["ci95"][0] > 0 else "fail",
+         f"R2 {r2_text(report['clean'])}; 0 is predicting the mean"),
+        ("Holds up under stress", "pass" if all(v == "no loss" for v in levels.values()) else "flag",
+         ", ".join(f"{n}: {v}" for n, v in levels.items() if v != "no loss") or "no condition costs accuracy"),
+    ]
+
+
+def render_spikes(report):
+    groups = ", ".join(f"{k} {v:.3f}" for k, v in report["groups"].items())
+    lines = [f"# Live-readiness report: {report['decoder']}", "",
+             f"Dataset: {report['dataset']}. {report['units']} units, {report['bins']:,} bins of "
+             f"{report['bin width ms']} ms, trained on {report['train trials']} trials, scored on "
+             f"{report['test trials']} ({groups}). Score: {report['metric']}; 95% CIs from a paired bootstrap "
+             f"over test trials.", "", "| Check | Result | Details |", "|---|---|---|"]
+    lines += [f"| {a} | **{b}** | {c} |" for a, b, c in assess_spikes(report)]
+    lines += ["", "## Live vs offline", "", "| Check | Bins | Different | Largest difference |", "|---|---|---|---|"]
+    for name, c in report["checks"].items():
+        extra = f" (found {c['incomplete bins found']:,} incomplete bins, same as offline: " \
+                f"{'yes' if c['same bins marked as offline'] else 'no'})" if "incomplete bins found" in c else ""
+        lines.append(f"| {name}{extra} | {c['bins']:,} | {c['different']} | {c['largest difference']:.1e} |")
+    lines += ["", "## Accuracy under stress", "", f"Clean R2: {r2_text(report['clean'])}. Gaps are paired against clean.",
+              "", "| Condition | R2 | Gap (95% CI) | Verdict |", "|---|---|---|---|"]
+    for name, c in report["conditions"].items():
+        gap = c["gap"]
+        lines.append(f"| {name} | {c['score']['mean']:.3f} | {gap['mean']:+.3f} ({gap['ci95'][0]:+.3f} to "
+                     f"{gap['ci95'][1]:+.3f}) | {loss_level(gap)} |")
+    if "1x" in report["latency"]:
+        lines += ["", "## Latency over real LSL at 1x", "",
+                  "Every decoder runs on each bin as it closes, so these times cover all of them together.", "",
+                  "| Stage | median | p99 | max |", "|---|---|---|---|"]
+        for stage, t in report["latency"]["1x"].items():
+            lines.append(f"| {stage} | {t['p50']:.2f} ms | {t['p99']:.2f} ms | {t['max']:.1f} ms |")
+        lines.append(f"\nSpikes that arrived after their bin closed: {report['latency']['late spikes']}.")
+    lines += ["", "## Rules", "",
+              "- Live vs offline: every bin's output identical, and under packet loss the same bins marked incomplete.",
+              "- Real time: p99 from a bin closing to its output under one bin width at 1x.",
+              f"- Stress: no loss if the 95% CI reaches 0 or the R2 loss is under {SMALL:g}; large loss from {LARGE:g}.",
+              ""]
+    return "\n".join(lines)
