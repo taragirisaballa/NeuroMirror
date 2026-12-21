@@ -26,13 +26,15 @@ Plenty of EEG datasets are public, but nearly all of them are finished files. Re
 - Decodes hand velocity live (Wiener and Kalman filters), identical to offline on every bin. See step 17.
 - Stress scenarios for spikes (dropout, missed and false spikes, merged units, rate drift, jitter, packet loss) and three fixes. See step 18.
 - Live-readiness reports for spike decoders, same format as EEG. See step 19.
+- A decoder as its own process: fit on the first part of a file, decode the live replay, publish the predictions as an LSL stream. See step 20.
 
 **Command line** (`neuromirror/cli.py`)
-- `neuromirror info`, `replay` and `monitor`: check any EEG or NWB file, stream it (with packet loss if wanted) and watch the streams, without writing code. No hardware needed anywhere; a device is just another LSL stream.
+- `neuromirror info`, `replay`, `decode` and `monitor`: check any EEG or NWB file, stream it (with packet loss if wanted) and watch the streams, without writing code. No hardware needed anywhere; a device is just another LSL stream.
 
 **Live view** (`neuromirror/view.py`, `neuromirror/view.html`)
 - `neuromirror view --open` serves a page on localhost that finds every NeuroMirror stream by itself and draws it live: EEG traces, behavior, a spike raster with the population rate, trial events (only on their own recording's panels), and how far behind each stream is running. Hover for values, 5/10/30 s window, pause, light and dark (`?theme=light`).
 - Plain Python server and one HTML page, nothing to install, works offline. Restarted streams are picked up; a stream that can't be opened shows up as an error instead of silently missing.
+- A running decoder gets drawn on top of the signal it predicts, one lane per channel, with its R² over the window, since the view saw it, and offline for comparison.
 
 **Checking receiver** (`neuromirror/receiver.py`)
 - Records everything that arrives and compares it with the source file: missing samples, exact values, timestamp gaps, early samples, delay and events.
@@ -765,6 +767,34 @@ The fix (`quiet_gc` in `neuromirror/realtime.py`): collect once before a live lo
 python experiments/spike_benchmark.py
 ```
 
+## A decoder on its own stream (step 20)
+
+Until now the live decoder lived inside the benchmark. `neuromirror decode` makes it a separate program, like a real one would be: it fits on the first part of an NWB file (two thirds by default), waits for the spike stream, bins and decodes it live, and publishes the predicted hand velocity as `NeuroMirror-decoded-<model>`. Each prediction is stamped with the end of the bin it describes, so the delay on that stream is the whole trip from spikes to prediction. Several decoders can run at once.
+
+It fits on continuous data this time, not trial windows, because that's what it decodes live. Area2, fit on 0-1482 s, scored on the 37,066 bins after that:
+
+| | Offline R² on the unseen third |
+|---|---|
+| Wiener | 0.445 |
+| Wiener, hardened | 0.444 |
+| Kalman | -0.151 |
+| Kalman, hardened | -0.131 |
+
+- **Wiener holds up.** 0.445 continuous, against 0.64 / 0.27 on active / bumped trial windows in step 17. Live in the view it read 0.39 to 0.43 since the start and 0.3 to 0.45 over 10 s windows, which is the same thing seen through a smaller sample.
+- **Kalman is worse than predicting zero on continuous data.** Not a bug: it's -0.16 on its own training data too. My guess (not tested yet): between trials the hand is mostly still, and its smooth dynamics model keeps carrying motion the spikes don't support. Step 17 already showed it was the weaker one here.
+- **Fast.** 0.1 ms median per bin, predictions land about 2 ms after their bin ends.
+- **Joining late works.** Start the decoder after the replay and it begins at the next whole bin instead of guessing at a half-seen one.
+- The tests check every prediction on the stream against the offline prediction exactly, for a replay that starts at zero and one that starts partway in, and that the timestamps sit exactly on bin ends.
+
+Bugs found on the way, all fixed:
+- the decoder gave up after 5 s of quiet even when the replay simply hadn't started yet; now that limit only counts once spikes have arrived (and the test fails without the fix)
+- on a 2x screen (any Mac) the plots showed only their top half, stretched
+- an EEG and an NWB replay both make a `NeuroMirror-events`; the view tracked streams by name, so one hid the other. Now it's name plus source file
+- errors stayed on the page after their stream was gone, and ended streams never left
+- joining a replay partway counted everything before as one lost-packet gap, in the view and in `monitor`
+- the first chunk after connecting (whatever queued up meanwhile) showed as a ~600 ms delay spike
+- an error while searching for streams would silently stop the view from finding new ones; it now shows the error and keeps trying
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -795,6 +825,16 @@ neuromirror info data/physionet/MNE-eegbci-data/files/eegmmidb/1.0.0/S001/S001R0
 neuromirror replay data/physionet/MNE-eegbci-data/files/eegmmidb/1.0.0/S001/S001R04.edf --speed 5 --loss 0.05
 neuromirror monitor
 ```
+
+To see a decoder live, run the view, then the decoder, then a replay of the part it wasn't fit on:
+
+```bash
+neuromirror view --open
+neuromirror decode data/raw/dandi/000127/sub-Han_desc-train_behavior+ecephys.nwb
+neuromirror replay data/raw/dandi/000127/sub-Han_desc-train_behavior+ecephys.nwb --signals hand_vel --start 1482
+```
+
+`decode` takes `--model wiener|kalman`, `--hardened`, `--target` and `--fit-until`. It warns if the replay overlaps the part it was fit on.
 
 `info` lists what's in the file and every issue the reader found. `replay` streams it over LSL once something connects (`--speed`, `--loss` and `--burst` for packet loss; for NWB, `--signals hand_vel ...`, `--start`, `--stop`). liblsl's own log lines are switched off (set `NEUROMIRROR_LSL_LOG=0` to get them back, and an `lsl_api.cfg` of your own is left alone). `monitor`, in another terminal, finds every NeuroMirror stream and prints rates, delay and lost-packet gaps once a second. `neuromirror view --open` shows the same streams as live plots in the browser. Any LSL app (a decoder, OpenViBE, LabRecorder) can connect instead.
 
@@ -853,7 +893,8 @@ neuromirror/
   session_replay.py spikes, behavior and trial events over LSL, with watermarks
   spikes.py         spike binning and the live binner and decoder loop
   kinematics.py     Wiener and Kalman velocity decoders, running normalization, silence guard
-  cli.py            the neuromirror command: info, replay, monitor, view
+  cli.py            the neuromirror command: info, replay, decode, monitor, view
+  live_decoder.py   a decoder fit on part of a file that decodes the live replay and publishes its predictions
   view.py           live view server: finds streams, keeps the last 30 s, serves view.html
   spike_scenarios.py reproducible spike stress scenarios (dropout, sorting errors, drift, jitter)
   spike_benchmark.py the live benchmark for spike decoders: tasks, conditions, bootstrap CIs, live checks
@@ -863,6 +904,7 @@ tests/
 
 ## Roadmap
 
+- Closed-loop simulator: a simulated user and a neural encoding model fit on real motor cortex, so a decoder can be tested driving a cursor without a subject
 - Time-travel debugging: rewind to the exact sample where a decoder went wrong and step through it
 - Interactive replay: pick the next real trial based on what the decoder just did
 - Latency breakdown: how long each sample spends at each stage of a pipeline

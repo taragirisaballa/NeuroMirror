@@ -130,9 +130,9 @@ td.num, th.num { text-align: right; }
   <div id="panels"></div>
   <div class="card">
     <h2>Delay over time</h2>
-    <div class="sub">Median delay of each chunk as it arrived, in ms. Event streams are in the table only: their points are too sparse for a line.</div>
+    <div class="sub">Median delay of each chunk as it arrived, in ms. The first chunk of each stream is left out: it holds whatever queued up while the view connected. Event streams are in the table only: their points are too sparse for a line.</div>
     <div class="legend" id="delay-legend"></div>
-    <canvas id="delay" height="180"></canvas>
+    <canvas id="delay" data-height="180"></canvas>
   </div>
 </div>
 <div class="tip" id="tip"></div>
@@ -162,15 +162,22 @@ function trim(list, key, oldest) { let k = 0; while (k < list.length && key(list
 function ingest(data) {
   serverNow = data.now; syncedAt = performance.now();
   after = data.seq;
+  const live = new Set(data.streams.map(s => s.key));
+  for (const key of order.filter(k => !live.has(k))) {
+    streams.delete(key); delays.delete(key); order.splice(order.indexOf(key), 1);
+    if (panels.has(key)) { panels.get(key).card.remove(); panels.delete(key); }
+  }
   for (const s of data.streams) {
-    if (!streams.has(s.name)) { streams.set(s.name, { info: s, times: [], values: [], spikes: [] }); order.push(s.name); }
-    streams.get(s.name).info = s;
+    if (!streams.has(s.key)) { streams.set(s.key, { info: s, times: [], values: [], spikes: [] }); order.push(s.key); }
+    const entry = streams.get(s.key);
+    if (entry.info.uid !== s.uid) entry.pairs = null;
+    entry.info = s;
   }
   for (const f of data.frames) {
     const s = streams.get(f.stream);
     if (!s) continue;
     if (!delays.has(f.stream)) delays.set(f.stream, []);
-    delays.get(f.stream).push([f.t, f.delay]);
+    if (f.delay !== null) delays.get(f.stream).push([f.t, f.delay]);
     if (f.times) {
       s.times.push(...f.times);
       if (!s.values.length) s.values = f.values.map(() => []);
@@ -187,6 +194,11 @@ function ingest(data) {
   }
   trim(events, e => e.t, oldest);
   for (const list of delays.values()) trim(list, x => x[0], oldest);
+  for (const key of order) {
+    const d = streams.get(key), target = d.info.decoded && streams.get(d.info.decoded.target);
+    if (target) score(d, target);
+    if (d.pairs) trim(d.pairs, x => x[0], oldest);
+  }
   renderTable();
   ensurePanels();
 }
@@ -203,39 +215,105 @@ function renderTable() {
     const gaps = s.kind === "Spikes" ? s.gaps.toLocaleString() : "–";
     const row = document.createElement("tr");
     const swatch = s.kind === "Markers" ? "" : `<span class="dot" style="background:${colorFor(name)};margin-right:6px"></span>`;
-    row.innerHTML = `<td>${swatch}${name}</td>
+    row.innerHTML = `<td>${swatch}${label(name)}</td>
       <td>${s.kind}</td><td class="num">${rate}</td><td class="num">${received}</td>
       <td class="num">${fmt(s["delay median"])} ms</td><td class="num">${fmt(s["delay p99"])} ms</td><td class="num">${gaps}</td>`;
     body.appendChild(row);
   }
   document.getElementById("delay-legend").innerHTML =
-    timed().map(n => `<span style="--c:${colorFor(n)}">${n}</span>`).join("");
+    timed().map(n => `<span style="--c:${colorFor(n)}">${label(n)}</span>`).join("");
 }
 
 function ensurePanels() {
   const root = document.getElementById("panels");
   for (const name of order) {
     const s = streams.get(name);
-    if (panels.has(name) || s.info.kind === "Markers") continue;
-    const card = document.createElement("div");
-    card.className = "card";
-    const kind = s.info.kind;
+    const folded = s.info.decoded && streams.has(s.info.decoded.target);
+    if (folded && panels.has(name)) { panels.get(name).card.remove(); panels.delete(name); }
+    if (s.info.kind === "Markers" || folded) continue;
+    if (!panels.has(name)) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `<h2></h2><div class="sub"></div><div class="legend"></div><canvas></canvas>`;
+      root.appendChild(card);
+      const canvas = card.querySelector("canvas");
+      panels.set(name, { card, canvas, title: card.querySelector("h2"), sub: card.querySelector(".sub"),
+                         legend: card.querySelector(".legend") });
+      attachHover(canvas, name);
+    }
+    const panel = panels.get(name), kind = s.info.kind, decs = decodersOf(name);
     const what = kind === "Spikes" ? `${s.info.units} units; each tick is a spike, the line below is the population rate`
+      : decs.length ? `actual against decoded, one lane per channel. ${fitNote(decs).replace(/\.$/, "")}`
       : s.info.channels.length > 4 ? `first ${s.info.channels.length} channels, each scaled to its own range`
       : "shared scale";
-    card.innerHTML = `<h2>${name}</h2><div class="sub">${kind}: ${what}. Event markers are drawn as vertical lines.</div>
-      <div class="legend"></div><canvas height="${kind === "Spikes" ? 260 : 200}"></canvas>`;
-    root.appendChild(card);
-    const canvas = card.querySelector("canvas");
-    panels.set(name, { canvas, legend: card.querySelector(".legend") });
-    attachHover(canvas, name);
+    panel.title.textContent = label(name);
+    panel.sub.textContent = `${kind}: ${what}. Event markers are drawn as vertical lines.`;
+    panel.canvas.dataset.height = kind === "Spikes" ? 260 : decs.length ? 100 * Math.min(4, s.info.channels.length) + 30 : 200;
   }
+}
+
+function label(key) {
+  const s = streams.get(key).info;
+  return order.some(k => k !== key && streams.get(k).info.name === s.name) ? `${s.name} (${s.group})` : s.name;
+}
+
+function decodersOf(key) { return order.filter(k => { const d = streams.get(k).info.decoded; return d && d.target === key; }); }
+
+function fitNote(decs) {
+  return decs.map(k => {
+    const d = streams.get(k).info.decoded;
+    const seen = d.replay_start < d.fit_until ? ` This replay starts at ${niceNumber(d.replay_start)} s, so part of it was used for fitting.` : "";
+    return `${d.decoder} was fit on 0-${niceNumber(d.fit_until)} s of the recording.${seen}`;
+  }).join(" ");
+}
+
+function score(d, a) {
+  if (!d.pairs) { d.pairs = []; d.scoredUntil = -Infinity; d.total = null; }
+  if (!a.times.length || !d.info.rate || !a.info.rate) return;
+  const dur = 1 / d.info.rate, h = 0.5 / a.info.rate, lastActual = a.times[a.times.length - 1];
+  const n = Math.min(a.values.length, d.values.length);
+  let j = 0;
+  for (let i = 0; i < d.times.length; i++) {
+    const t = d.times[i];
+    if (t <= d.scoredUntil) continue;
+    if (lastActual < t) break;
+    d.scoredUntil = t;
+    while (j < a.times.length && a.times[j] < t - dur - h) j++;
+    const sums = new Array(n).fill(0);
+    let count = 0;
+    for (let k = j; k < a.times.length && a.times[k] < t - h; k++) { for (let c = 0; c < n; c++) sums[c] += a.values[c][k]; count++; }
+    if (!count) continue;
+    const truth = sums.map(v => v / count), pred = d.values.slice(0, n).map(col => col[i]);
+    if (!truth.every(Number.isFinite) || !pred.every(Number.isFinite)) continue;
+    d.pairs.push([t, truth, pred]);
+    if (!d.total) d.total = truth.map(() => ({ n: 0, s: 0, ss: 0, e: 0 }));
+    truth.forEach((y, c) => { const T = d.total[c]; T.n++; T.s += y; T.ss += y * y; T.e += (y - pred[c]) ** 2; });
+  }
+}
+
+function r2(totals) {
+  if (!totals || totals[0].n < 2) return null;
+  const parts = totals.map(T => 1 - T.e / (T.ss - T.s * T.s / T.n));
+  return parts.every(Number.isFinite) ? parts.reduce((x, y) => x + y, 0) / parts.length : null;
+}
+
+function windowR2(d, t0, t1) {
+  if (!d.pairs) return null;
+  let totals = null;
+  for (const [t, truth, pred] of d.pairs) {
+    if (t < t0 || t > t1) continue;
+    if (!totals) totals = truth.map(() => ({ n: 0, s: 0, ss: 0, e: 0 }));
+    truth.forEach((y, c) => { const T = totals[c]; T.n++; T.s += y; T.ss += y * y; T.e += (y - pred[c]) ** 2; });
+  }
+  return r2(totals);
 }
 
 function setup(canvas) {
   const ratio = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth, height = Number(canvas.getAttribute("height"));
-  if (canvas.width !== Math.round(width * ratio)) { canvas.width = Math.round(width * ratio); canvas.style.height = height + "px"; }
+  const width = canvas.clientWidth, height = Number(canvas.dataset.height);
+  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); canvas.style.height = height + "px";
+  }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
@@ -279,7 +357,54 @@ function visible(times, t1) {
   return [a, b];
 }
 
+function drawCompare(name, t1, decs) {
+  const s = streams.get(name), { canvas, legend } = panels.get(name);
+  const { ctx, width, height } = setup(canvas);
+  axes(ctx, width, height, t1);
+  const n = Math.min(4, s.values.length);
+  if (!n) return;
+  const series = [s].concat(decs.map(k => streams.get(k)));
+  const lane = (height - PAD.top - PAD.bottom) / n;
+  ctx.font = "11px system-ui, -apple-system, sans-serif"; ctx.lineJoin = "round";
+  for (let c = 0; c < n; c++) {
+    let lo = Infinity, hi = -Infinity;
+    for (const x of series) {
+      const [a, b] = visible(x.times, t1), col = x.values[c] || [];
+      for (let k = a; k < b; k++) { const v = col[k]; if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    }
+    if (!Number.isFinite(lo)) { lo = -1; hi = 1; }
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const top = PAD.top + c * lane, yOf = v => top + 4 + (hi - v) / (hi - lo) * (lane - 8);
+    if (c > 0) { ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(PAD.left, top); ctx.lineTo(width - PAD.right, top); ctx.stroke(); }
+    ctx.fillStyle = css("--text-secondary"); ctx.textAlign = "right";
+    ctx.fillText(s.info.channels[c], PAD.left - 8, top + lane / 2 + 4);
+    ctx.fillText(niceNumber(hi), PAD.left - 8, top + 12); ctx.fillText(niceNumber(lo), PAD.left - 8, top + lane - 4);
+    series.forEach((x, i) => {
+      const [a, b] = visible(x.times, t1), col = x.values[c] || [];
+      ctx.strokeStyle = css(SLOTS[i]); ctx.lineWidth = i ? 2 : 1.5; ctx.beginPath(); let open = false;
+      for (let k = a; k < b; k++) {
+        const v = col[k]; if (!Number.isFinite(v)) { open = false; continue; }
+        const px = xOf(x.times[k], t1, width), py = yOf(v);
+        open ? ctx.lineTo(px, py) : ctx.moveTo(px, py); open = true;
+      }
+      ctx.stroke();
+    });
+  }
+  const shown = r => r === null ? "–" : r.toFixed(2);
+  legend.innerHTML = `<span style="--c:${css(SLOTS[0])}">actual</span>` + decs.map((k, i) => {
+    const d = streams.get(k), meta = d.info.decoded;
+    const offline = meta.offline_r2 === null ? "" : `, offline on the unseen part ${meta.offline_r2.toFixed(2)}`;
+    const thin = s.info.rate > 1000 ? " (approximate: the view thins samples at this speed)" : "";
+    return `<span style="--c:${css(SLOTS[i + 1])}">${meta.decoder}: R² last ${windowSeconds} s ${shown(windowR2(d, t1 - windowSeconds, t1))}, `
+      + `since the view saw it ${shown(r2(d.total))}${offline}${thin}</span>`;
+  }).join("");
+  panels.get(name).scale = { compare: true, decs };
+  drawEvents(ctx, width, height, t1, s.info.group);
+}
+
 function drawSignal(name, t1) {
+  const decs = decodersOf(name);
+  if (decs.length) return drawCompare(name, t1, decs);
   const s = streams.get(name), { canvas, legend } = panels.get(name);
   const { ctx, width, height } = setup(canvas);
   axes(ctx, width, height, t1);
@@ -387,20 +512,17 @@ function drawDelay(t1) {
     if (f > 0) { ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(width - PAD.right, y); ctx.stroke(); }
     ctx.fillText(`${niceNumber(hi * f)} ms`, PAD.left - 8, y + 4);
   }
-  const ends = [];
   for (const name of timed()) {
     const list = delays.get(name); if (!list) continue;
     ctx.strokeStyle = colorFor(name); ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath();
-    let first = true, last = null;
+    let first = true;
     for (const [t, d] of list) {
       if (t < t1 - windowSeconds || t > t1) continue;
       const x = xOf(t, t1, width), y = yOf(d);
-      first ? ctx.moveTo(x, y) : ctx.lineTo(x, y); first = false; last = y;
+      first ? ctx.moveTo(x, y) : ctx.lineTo(x, y); first = false;
     }
     ctx.stroke();
-    if (last !== null) ends.push({ text: name, y: last });
   }
-  endLabels(ctx, ends, width, PAD.top, height - PAD.bottom);
 }
 
 function endLabels(ctx, labels, width, top, bottom) {
@@ -442,7 +564,7 @@ function nearest(times, t) {
 function drawHover(t1) {
   if (!hover) return;
   const { canvas, x, name } = hover;
-  const width = canvas.clientWidth, height = Number(canvas.getAttribute("height"));
+  const width = canvas.clientWidth, height = Number(canvas.dataset.height);
   if (x < PAD.left || x > width - PAD.right) { tip.style.display = "none"; return; }
   const t = t1 - windowSeconds + (x - PAD.left) / (width - PAD.left - PAD.right) * windowSeconds;
   const ctx = canvas.getContext("2d");
@@ -453,11 +575,19 @@ function drawHover(t1) {
     for (const n of timed()) {
       const list = delays.get(n); if (!list || !list.length) continue;
       const i = nearest(list.map(p => p[0]), t);
-      if (Math.abs(list[i][0] - t) < 0.5) rows.push(`<span class="k" style="background:${colorFor(n)}"></span>${n}: ${list[i][1].toFixed(1)} ms`);
+      if (Math.abs(list[i][0] - t) < 0.5) rows.push(`<span class="k" style="background:${colorFor(n)}"></span>${label(n)}: ${list[i][1].toFixed(1)} ms`);
     }
   } else {
     const s = streams.get(name), scale = panels.get(name).scale || {};
-    if (scale.spikes) {
+    if (scale.compare) {
+      [name].concat(scale.decs).forEach((k, i) => {
+        const x = streams.get(k), j = nearest(x.times, t);
+        if (j < 0 || Math.abs(x.times[j] - t) > 0.05) return;
+        const who = i ? x.info.decoded.decoder : "actual";
+        rows.push(`<span class="k" style="background:${css(SLOTS[i])}"></span>${who}: `
+          + x.values.slice(0, 4).map((col, c) => `${s.info.channels[c]} ${niceNumber(col[j])}`).join(", "));
+      });
+    } else if (scale.spikes) {
       const k = Math.floor((t - scale.t0) / scale.binWidth);
       if (k >= 0 && k < scale.bins.length) rows.push(`population rate: ${Math.round(scale.bins[k]).toLocaleString()} spikes/s`);
     } else {
@@ -493,7 +623,7 @@ async function poll() {
     dot.style.background = live ? css("--good") : css("--warning");
     const failed = Object.entries(data.errors || {});
     state.textContent = (paused ? "paused" : live ? "receiving" : streams.size ? "streams found, no data right now" : "looking for streams")
-      + (failed.length ? ` · could not open ${failed.map(([n, e]) => `${n} (${e})`).join(", ")}` : "");
+      + (failed.length ? ` · could not open ${failed.map(([n, e]) => `${n.split("|")[0]} (${e})`).join(", ")}` : "");
     if (failed.length && !live) dot.style.background = css("--critical");
   } catch (error) {
     dot.style.background = css("--critical");

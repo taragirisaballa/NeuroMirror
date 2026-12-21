@@ -105,7 +105,7 @@ class Watch:
         desc = inlet.get_sinfo().desc
         period = desc.child_value("period_ticks") if self.kind == "Spikes" else ""
         self.period = int(period) if period else None
-        self.watermark = int(desc.child_value("first_tick") or 0) if self.period else None
+        self.watermark = None
         self.offset = inlet.time_correction(timeout=2.0)
         self.rows = self.spikes = self.gaps = self.total = 0
         self.delays = []
@@ -123,9 +123,9 @@ class Watch:
             marks = rows[rows[:, 0] == -1, 1].astype(np.int64)
             self.spikes += int(np.sum(rows[:, 0] != -1))
             for mark in marks:
-                if mark - self.watermark > self.period:
+                if self.watermark is not None and mark - self.watermark > self.period:
                     self.gaps += 1
-                self.watermark = max(self.watermark, mark)
+                self.watermark = mark if self.watermark is None else max(self.watermark, mark)
 
     def line(self, seconds):
         self.total += self.rows
@@ -177,6 +177,24 @@ def monitor(prefix="NeuroMirror", seconds=None, idle=3.0, timeout=10.0, out=prin
     return {w.name: {"rows": w.total + w.rows, "gaps": w.gaps} for w in watches}
 
 
+def decode(args):
+    from .live_decoder import LiveDecoder
+    from .session import open_session
+
+    with open_session(args.path) as session:
+        print(f"fitting on {Path(args.path).name}...", flush=True)
+        decoder = LiveDecoder(session, target=args.target, model=args.model, hardened=args.hardened,
+                              fit_until=args.fit_until)
+    print(decoder.describe(), flush=True)
+    print(f"waiting up to {args.wait:g} s for {args.name}-spikes (Ctrl-C to stop)", flush=True)
+    try:
+        totals = decoder.stream(args.name, wait=args.wait, log=lambda line: print(line, flush=True))
+    except KeyboardInterrupt:
+        return
+    print(f"done: {totals['bins']:,} bins decoded, {totals['incomplete']} incomplete, "
+          f"{totals['gaps']} lost-packet gaps, {totals['late']} late spikes")
+
+
 def serve_view(args):
     from .view import serve
 
@@ -213,7 +231,16 @@ def main(argv=None):
     play.add_argument("--signals", nargs="*", default=[], help="NWB only: behavior signals to stream too")
     play.add_argument("--start", type=float, default=0.0, help="NWB only: start time in seconds")
     play.add_argument("--stop", type=float, default=None, help="NWB only: stop time in seconds")
-    view = commands.add_parser("view", help="open a live view of NeuroMirror streams in the browser")
+    dec = commands.add_parser("decode", help="fit a decoder on part of an NWB file and decode its live replay")
+    dec.add_argument("path")
+    dec.add_argument("--model", choices=["wiener", "kalman"], default="wiener")
+    dec.add_argument("--hardened", action="store_true", help="add the running normalizer, silence guard and gap handling")
+    dec.add_argument("--target", default="hand_vel", help="behavior signal to decode")
+    dec.add_argument("--fit-until", type=float, default=None,
+                     help="fit on the recording up to this many seconds (default: first two thirds)")
+    dec.add_argument("--name", default="NeuroMirror")
+    dec.add_argument("--wait", type=float, default=600.0, help="seconds to wait for the spike stream")
+    view = commands.add_parser("view",help="open a live view of NeuroMirror streams in the browser")
     view.add_argument("--name", default="", help="only streams whose name starts with this")
     view.add_argument("--port", type=int, default=8765)
     view.add_argument("--open", action="store_true", help="open the page in the default browser")
@@ -226,6 +253,8 @@ def main(argv=None):
             print("\n".join(describe(args.path)))
         elif args.command == "replay":
             replay(args)
+        elif args.command == "decode":
+            decode(args)
         elif args.command == "view":
             serve_view(args)
         else:

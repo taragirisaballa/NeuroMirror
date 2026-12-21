@@ -9,13 +9,14 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 
 KEEP_SECONDS = 30
-DISPLAY_RATE = 250.0
+DISPLAY_RATE = 1000.0
 MAX_TRACES = 8
 
 
 class Feed:
     def __init__(self, info, inlet, clock):
         self.name, self.kind, self.rate, self.uid = info.name, info.stype, info.sfreq, info.uid
+        self.key = f"{info.name}|{info.source_id}"
         self.inlet, self.clock = inlet, clock
         self.group = info.source_id.split(":")[1] if info.source_id.count(":") else info.name
         full = inlet.get_sinfo()
@@ -23,8 +24,14 @@ class Feed:
         desc = full.desc
         period = desc.child_value("period_ticks") if self.kind == "Spikes" else ""
         self.period = int(period) if period else None
-        self.watermark = int(desc.child_value("first_tick") or 0) if self.period else None
+        self.watermark = None
         self.units = (desc.child_value("units") or "").split(",") if self.kind == "Spikes" else []
+        self.decoded = None
+        if self.kind == "Decoded":
+            number = lambda key: float(desc.child_value(key)) if desc.child_value(key) else None
+            self.decoded = {"target": f"{desc.child_value('target')}|{desc.child_value('target_source')}",
+                            "decoder": desc.child_value("decoder"), "fit_until": number("fit_until"),
+                            "replay_start": number("replay_start"), "offline_r2": number("offline_r2")}
         self.offset = inlet.time_correction(timeout=2.0)
         self.step = max(1, int(round(self.rate / DISPLAY_RATE))) if self.rate else 1
         self.seen = 0
@@ -45,17 +52,19 @@ class Feed:
         now = self.clock()
         stamps = np.asarray(stamps) + self.offset
         rows = np.asarray(rows)
+        backlog = self.received == 0
         self.received += len(stamps)
-        delay = float(np.median(now - stamps)) * 1000
-        self.delays.append((now, delay))
-        frame = {"stream": self.name, "t": float(stamps[-1]), "delay": delay}
+        delay = None if backlog else float(np.median(now - stamps)) * 1000
+        if not backlog:
+            self.delays.append((now, delay))
+        frame = {"stream": self.key, "t": float(stamps[-1]), "delay": delay}
         if self.kind == "Spikes":
             spikes = rows[:, 0] != -1
             self.spikes += int(spikes.sum())
             for mark in rows[~spikes, 1].astype(np.int64):
-                if mark - self.watermark > self.period:
+                if self.watermark is not None and mark - self.watermark > self.period:
                     self.gaps += 1
-                self.watermark = max(self.watermark, mark)
+                self.watermark = mark if self.watermark is None else max(self.watermark, mark)
             frame["spikes"] = [[int(u), round(float(s), 4)] for u, s in zip(rows[spikes, 0], stamps[spikes])]
         elif self.kind == "Markers":
             frame["events"] = [[str(r[0]), round(float(s), 4)] for r, s in zip(rows, stamps)]
@@ -63,7 +72,7 @@ class Feed:
             index = self.seen + np.arange(len(stamps))
             pick = index % self.step == 0
             self.seen += len(stamps)
-            frame["times"] = np.round(stamps[pick], 4).tolist()
+            frame["times"] = np.round(stamps[pick], 6).tolist()
             frame["values"] = rows[pick][:, : len(self.channels)].T.astype(float).tolist()
         frames.append(frame)
 
@@ -71,7 +80,7 @@ class Feed:
         while self.delays and now - self.delays[0][0] > 5.0:
             self.delays.popleft()
         recent = [d for _, d in self.delays]
-        return {"name": self.name, "kind": self.kind, "ended": self.ended, "group": self.group, "rate": self.rate, "channels": self.channels,
+        return {"key": self.key, "uid": self.uid, "name": self.name, "decoded": self.decoded, "kind": self.kind, "ended": self.ended, "group": self.group, "rate": self.rate, "channels": self.channels,
                 "units": len(self.units), "received": self.received, "spikes": self.spikes, "gaps": self.gaps,
                 "delay median": float(np.median(recent)) if recent else None,
                 "delay p99": float(np.percentile(recent, 99)) if recent else None}
@@ -102,11 +111,24 @@ class Hub:
         from mne_lsl.lsl import StreamInlet, resolve_streams
 
         while not self.stopping.is_set():
-            for info in resolve_streams(timeout=1.0):
-                if not (info.source_id.startswith("neuromirror:") and info.name.startswith(self.prefix)):
-                    continue
+            try:
+                found = [i for i in resolve_streams(timeout=1.0)
+                         if i.source_id.startswith("neuromirror:") and i.name.startswith(self.prefix)]
+            except Exception as error:
                 with self.lock:
-                    current = self.feeds.get(info.name)
+                    self.errors["stream search"] = f"{type(error).__name__}: {error}"
+                self.stopping.wait(self.rescan)
+                continue
+            keys = {f"{i.name}|{i.source_id}" for i in found}
+            with self.lock:
+                for key in set(self.errors) - keys:
+                    del self.errors[key]
+                for key in [k for k, feed in self.feeds.items() if feed.ended and k not in keys]:
+                    del self.feeds[key]
+            for info in found:
+                key = f"{info.name}|{info.source_id}"
+                with self.lock:
+                    current = self.feeds.get(key)
                 if current is not None and current.uid == info.uid and not current.ended:
                     continue
                 try:
@@ -115,11 +137,11 @@ class Hub:
                     feed = Feed(info, inlet, self.clock)
                 except Exception as error:
                     with self.lock:
-                        self.errors[info.name] = f"{type(error).__name__}: {error}"
+                        self.errors[key] = f"{type(error).__name__}: {error}"
                     continue
                 with self.lock:
-                    self.feeds[info.name] = feed
-                    self.errors.pop(info.name, None)
+                    self.feeds[key] = feed
+                    self.errors.pop(key, None)
             self.stopping.wait(self.rescan)
 
     def _pull(self):
