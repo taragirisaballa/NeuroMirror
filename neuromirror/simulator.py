@@ -1,5 +1,6 @@
 import copy
 import json
+import math
 from collections import deque
 from pathlib import Path
 
@@ -31,6 +32,8 @@ USER_FILE = Path("results/simulated_user.json")
 MODELS = {"wiener": lambda: WienerFilter(history=10, alpha=10.0), "kalman": KalmanFilter}
 DECODERS = ("wiener", "kalman", "kalman refit")
 VARIANTS = (("wiener", False), ("wiener", True), ("kalman", False), ("kalman", True), ("kalman refit", False))
+DRIVERS = ("simulated", "human")
+MAX_MOVE = 1.0
 
 FAULTS = {
     "top-units": lambda cal, n, rng: DeadUnits(cal.ranking()[:10], name="top 10 units die"),
@@ -115,7 +118,28 @@ class Calibration:
         return [p for p in parts if p is not None]
 
 
+class HumanUser:
+    def __init__(self, max_speed=MAX_SPEED, dt=DT):
+        self.max_speed, self.dt = max_speed, dt
+        self.moved = np.zeros(2)
+        self.last_estimate = self.last_aim = None
+
+    def move(self, delta):
+        self.moved = self.moved + np.asarray(delta, dtype=float)
+
+    def step(self, cursor, target):
+        velocity = self.moved / self.dt
+        self.moved = np.zeros(2)
+        speed = np.hypot(*velocity)
+        if speed > self.max_speed:
+            velocity = velocity * (self.max_speed / speed)
+        self.last_estimate = np.asarray(cursor, dtype=float).copy()
+        return velocity
+
+
 def check(command):
+    if not isinstance(command, dict):
+        raise ValueError("a command must be a JSON object")
     kind = command.get("type")
     if kind == "fault":
         if command.get("id") not in FAULTS or not isinstance(command.get("on"), bool):
@@ -126,18 +150,32 @@ def check(command):
     elif kind == "hardening":
         if not isinstance(command.get("on"), bool):
             raise ValueError("hardening needs on: true or false")
+    elif kind == "driver":
+        if command.get("name") not in DRIVERS:
+            raise ValueError(f"driver name must be one of {list(DRIVERS)}")
+    elif kind == "hand":
+        move = command.get("move")
+        if (not isinstance(move, (list, tuple)) or len(move) != 2
+                or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+                           and abs(x) <= MAX_MOVE for x in move)):
+            raise ValueError(f"hand needs move: [dx, dy] in meters, each at most {MAX_MOVE}")
+        return {"type": "hand", "move": [float(move[0]), float(move[1])]}
     else:
         raise ValueError(f"unknown command type {kind!r}")
     return dict(command)
 
 
 class Session:
-    def __init__(self, calibration, decoder="wiener", hardened=False):
+    def __init__(self, calibration, decoder="wiener", hardened=False, driver="simulated"):
         if decoder not in DECODERS or (hardened and decoder == "kalman refit"):
             raise ValueError(f"no decoder {decoder!r} with hardening {hardened}")
+        if driver not in DRIVERS:
+            raise ValueError(f"driver must be one of {list(DRIVERS)}")
         cal = self.calibration = calibration
         rng = np.random.default_rng(300 + cal.seed)
-        self.user = SimulatedUser(dt=DT, rng=rng, **cal.params)
+        self.simulated = SimulatedUser(dt=DT, rng=rng, **cal.params)
+        self.human = HumanUser()
+        self.driver = driver
         self.task = GridTask(grid_sequence(300 + cal.seed, cal.grid, TARGETS), n=cal.grid,
                              spacing=WORKSPACE / cal.grid, dt=DT)
         self.faults = FaultSet()
@@ -150,6 +188,10 @@ class Session:
         self.outcomes = deque()
         self.correct = self.wrong = self.timeouts = 0
         self.timing = {}
+
+    @property
+    def user(self):
+        return self.human if self.driver == "human" else self.simulated
 
     @property
     def steps(self):
@@ -177,6 +219,14 @@ class Session:
             else:
                 self.faults.remove(key)
             return True
+        if kind == "driver":
+            if command["name"] == self.driver:
+                return False
+            self.driver = command["name"]
+            if self.driver == "simulated":
+                self.simulated.reset()
+            self.loop.user = self.user
+            return True
         decoder = command["name"] if kind == "decoder" else self.decoder
         hardened = command["on"] if kind == "hardening" else self.hardened
         if (decoder, hardened) == (self.decoder, self.hardened):
@@ -192,11 +242,19 @@ class Session:
 
     def step(self):
         applied = []
+        moves = [c["move"] for c in self.queue if c["type"] == "hand"]
         for command in self.queue:
-            if self._apply(command):
+            if command["type"] != "hand" and self._apply(command):
                 self.commands.append((self.steps, command))
                 applied.append(command)
         self.queue = []
+        if moves and self.driver == "human":
+            total = np.zeros(2)
+            for move in moves:
+                total = total + move
+            total = np.clip(total, -MAX_MOVE, MAX_MOVE)
+            self.human.move(total)
+            self.commands.append((self.steps, {"type": "hand", "move": [float(total[0]), float(total[1])]}))
         before = len(self.task.trials)
         record = self.loop.step()
         self.timing = record["timing"]
@@ -227,8 +285,8 @@ class Session:
                 "recent_bits_per_second": bitrate(n, recent_correct, recent_wrong, window)}
 
     def frame(self, record, outcome, ended, commands=()):
-        vector = lambda v: [float(v[0]), float(v[1])]
-        return {"step": self.steps, "time": self.steps * DT,
+        vector = lambda v: None if v is None else [float(v[0]), float(v[1])]
+        return {"step": self.steps, "time": self.steps * DT, "driver": self.driver,
                 "cursor": vector(self.loop.cursor), "believed": vector(self.user.last_estimate),
                 "aim": vector(self.user.last_aim), "intended": vector(record["intended"]),
                 "decoded": vector(record["decoded"]), "applied": vector(record["applied"]),
@@ -258,7 +316,9 @@ def rebuild(calibration, decoder, hardened, commands, until):
 
 def snapshot(session):
     shared = session.calibration.fitted() + [session.task.sequence, session.task.targets]
-    return copy.deepcopy(session, {id(x): x for x in shared})
+    memo = {id(x): x for x in shared}
+    memo[id(session.commands)] = []
+    return copy.deepcopy(session, memo)
 
 
 class Timeline:
@@ -280,6 +340,7 @@ class Timeline:
             raise ValueError(f"step {step} is outside 0..{self.session.steps}")
         start = max(s for s in self.snapshots if s <= step)
         session = snapshot(self.snapshots[start])
+        session.commands = [(s, c) for s, c in self.session.commands if s < start]
         advance(session, step, self.session.commands)
         return session
 

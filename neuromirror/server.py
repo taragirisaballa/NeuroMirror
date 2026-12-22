@@ -7,8 +7,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from neuromirror.realtime import promote_current_thread
-from neuromirror.simulator import (DECODER_LABELS, DECODERS, DT, FAULT_LABELS, Calibration, Session, Timeline, advance,
-                                   snapshot)
+from neuromirror.simulator import (DECODER_LABELS, DECODERS, DRIVERS, DT, FAULT_LABELS, Calibration, Session, Timeline,
+                                   advance, snapshot)
 
 PROTOCOL = 1
 PORT = 8770
@@ -17,7 +17,7 @@ SPEEDS = (0.25, 8.0)
 GRIDS = (2, 10)
 RESYNC_S = 1.0
 CLIENT_BACKLOG = 500
-SESSION_COMMANDS = ("fault", "decoder", "hardening")
+SESSION_COMMANDS = ("fault", "decoder", "hardening", "driver", "hand")
 HISTORY_SLICE = 50
 
 
@@ -73,7 +73,7 @@ def describe(timeline):
                      "timeout": task.timeout_steps * DT, "targets": [[float(x), float(y)] for x, y in task.targets]},
             "units": cal.n_units, "decoders": decoders,
             "faults": [{"id": key, "label": label} for key, label in FAULT_LABELS.items()],
-            "commands": [[step, command] for step, command in session.commands]}
+            "commands": [[step, command] for step, command in session.commands if command["type"] != "hand"]}
 
 
 class Live:
@@ -81,7 +81,7 @@ class Live:
                  realtime=False, clock=time.monotonic):
         self.make_calibration, self.clock, self.realtime = make_calibration, clock, realtime
         self.promoted = False
-        self.config = {"seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened}
+        self.config = {"seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened, "driver": "simulated"}
         self.calibrations = {}
         self.timeline = None
         self.paused, self.loading = paused, False
@@ -117,7 +117,7 @@ class Live:
 
     async def load(self, config):
         cal = await self.calibration(config["seed"], config["grid"])
-        self.timeline = Timeline(Session(cal, config["decoder"], config["hardened"]))
+        self.timeline = Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"]))
         self.config = config
         self.pacer.reset(self.clock())
         self.changed.set()
@@ -229,6 +229,10 @@ class Live:
                     if not isinstance(message["hardened"], bool):
                         raise RequestError("hardened must be true or false")
                     config["hardened"] = message["hardened"]
+                if "driver" in message:
+                    if message["driver"] not in DRIVERS:
+                        raise RequestError(f"driver must be one of {list(DRIVERS)}")
+                    config["driver"] = message["driver"]
                 if config["decoder"] not in DECODERS or (config["hardened"] and config["decoder"] == "kalman refit"):
                     raise RequestError(f"no decoder {config['decoder']!r} with hardening {config['hardened']}")
                 try:

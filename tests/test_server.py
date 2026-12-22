@@ -208,3 +208,24 @@ def test_a_failed_calibration_tells_everyone_loading_stopped():
             assert [m["type"] for m in (ws.receive_json(), ws.receive_json())] == ["session", "state"]
             ws.send_json({"type": "step"})
             assert ws.receive_json()["step"] == 1
+
+
+def test_a_browser_can_take_the_wheel(server):
+    _, ws, _ = server
+    ws.send_json({"type": "driver", "name": "human"})
+    ws.send_json({"type": "hand", "move": [0.002, 0.0]})
+    ws.send_json({"type": "hand", "move": [0.0, 0.001]})
+    frame = step(ws)[0]
+    assert frame["driver"] == "human" and frame["intended"] == pytest.approx([0.1, 0.05])
+    assert frame["commands"] == [{"type": "driver", "name": "human"}]
+    ws.send_json({"type": "hand", "move": [0.5, 9]})
+    assert "hand needs move" in ws.receive_json()["message"]
+    ws.send_json({"type": "rewind", "step": 1})
+    session = ws.receive_json()
+    assert session["commands"] == [[0, {"type": "driver", "name": "human"}]]
+    ws.receive_json()
+    ws.send_json({"type": "reset", "driver": "human"})
+    ws.receive_json()
+    state = ws.receive_json()
+    assert state["step"] == 0
+    assert step(ws)[0]["driver"] == "human"

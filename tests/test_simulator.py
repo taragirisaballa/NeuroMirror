@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from neuromirror import mc_rtt
-from neuromirror.simulator import FAULT_LABELS, FAULTS, Calibration, Session, Timeline, rebuild
+from neuromirror.simulator import FAULT_LABELS, FAULTS, Calibration, Session, Timeline, advance, rebuild
 from test_closed_loop import tuned_encoder
 
 COMMANDS = {
@@ -88,7 +88,10 @@ def test_the_running_score_matches_the_task(calibration):
 
 @pytest.mark.parametrize("bad", [{"type": "fault", "id": "nope", "on": True},
                                  {"type": "fault", "id": "delay", "on": "yes"},
-                                 {"type": "decoder", "name": "lstm"}, {"type": "hardening"}, {"type": "teleport"}])
+                                 {"type": "decoder", "name": "lstm"}, {"type": "hardening"}, {"type": "teleport"},
+                                 {"type": "driver", "name": "robot"}, {"type": "hand", "move": [0.1, 0.2, 0.3]},
+                                 {"type": "hand", "move": [float("nan"), 0.0]}, {"type": "hand", "move": [2.0, 0.0]},
+                                 {"type": "hand", "move": [True, 0.0]}, {"type": "hand", "move": "left"}, [1, 2]])
 def test_bad_commands_are_refused_when_sent(calibration, bad):
     with pytest.raises(ValueError):
         Session(calibration).command(bad)
@@ -202,3 +205,73 @@ def test_every_fault_label_is_the_name_the_fault_reports(calibration):
     rng = np.random.default_rng(0)
     assert list(FAULT_LABELS) == list(FAULTS)
     assert {key: FAULTS[key](calibration, calibration.n_units, rng).name for key in FAULTS} == FAULT_LABELS
+
+
+def toward(frame, targets, speed=0.3):
+    error = np.asarray(targets[frame["target"]]) - frame["cursor"]
+    distance = np.hypot(*error)
+    return list(error / distance * min(speed, 8 * distance) * 0.02) if distance > 0 else [0.0, 0.0]
+
+
+def test_a_human_driver_sets_the_intention_from_hand_moves_capped_at_the_fastest_real_speed(calibration):
+    session = Session(calibration, driver="human")
+    first = session.step()
+    assert first["driver"] == "human" and first["intended"] == [0.0, 0.0] and first["aim"] is None
+    session.command({"type": "hand", "move": [0.001, 0.0]})
+    session.command({"type": "hand", "move": [0.0005, -0.001]})
+    second = session.step()
+    assert second["intended"] == pytest.approx([0.075, -0.05])
+    assert second["believed"] == first["cursor"]
+    assert session.commands == [(1, {"type": "hand", "move": [0.0015, -0.001]})]
+    assert second["commands"] == []
+    session.command({"type": "hand", "move": [0.05, 0.0]})
+    assert np.hypot(*session.step()["intended"]) == pytest.approx(0.44)
+    assert session.step()["intended"] == [0.0, 0.0]
+
+
+def test_hand_moves_do_nothing_while_the_simulated_user_drives(calibration):
+    _, plain = drive(calibration, steps=50, commands={})
+    session = Session(calibration)
+    frames = []
+    for k in range(50):
+        session.command({"type": "hand", "move": [0.01, 0.01]})
+        frames.append(session.step())
+    assert frames == plain and session.commands == []
+
+
+def test_a_scripted_human_can_take_over_and_hand_back_and_it_all_replays_exactly(calibration):
+    targets = Session(calibration).task.targets
+    timeline = Timeline(Session(calibration), every=40)
+    frames = [timeline.step()]
+    for k in range(1, 400):
+        if k == 30:
+            timeline.command({"type": "driver", "name": "human"})
+        if 30 <= k < 330:
+            timeline.command({"type": "hand", "move": toward(frames[-1], targets)})
+        if k == 330:
+            timeline.command({"type": "driver", "name": "simulated"})
+        frames.append(timeline.step())
+    assert [f["driver"] for f in frames[29:32]] == ["simulated", "human", "human"]
+    assert frames[330]["driver"] == "simulated" and frames[330]["aim"] is not None
+    log = timeline.session.commands
+    assert sum(c["type"] == "hand" for _, c in log) == 300
+    assert [f for f in frames if f["commands"]] == [frames[30], frames[330]]
+    assert all(snap.commands == [] for snap in timeline.snapshots.values())
+    assert timeline.frames(0, 400) == frames
+    replay = Session(calibration)
+    assert advance(replay, 400, log) == frames
+    timeline.rewind(200)
+    assert timeline.session.commands == [(k, c) for k, c in log if k < 200]
+    assert timeline.at(200).step() != frames[200]
+    timeline.command(next(c for k, c in log if k == 200))
+    assert timeline.step() == frames[200]
+
+
+def test_a_scripted_human_selects_targets(calibration):
+    session = Session(calibration, driver="human")
+    targets = session.task.targets
+    frame = session.step()
+    for _ in range(3000):
+        session.command({"type": "hand", "move": toward(frame, targets)})
+        frame = session.step()
+    assert frame["score"]["correct"] > 10 and frame["score"]["correct"] > 2 * frame["score"]["wrong"]

@@ -1075,7 +1075,7 @@ The server runs one session in real time and talks to the browser over a WebSock
  "commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}
 ```
 
-`commands` is the log so far: each command that changed something, with the step it took effect on.
+`commands` is the log so far: each command that changed something, with the step it took effect on. Hand moves are logged too but left out here, since there's one per step while someone drives.
 
 **`state`**, on connect and whenever a control changes:
 
@@ -1089,8 +1089,9 @@ The server runs one session in real time and talks to the browser over a WebSock
 |---|---|
 | `step`, `time` | steps since the start, and that times 0.02 s; the frame describes the step that just ended |
 | `cursor` | the cursor after this step |
-| `believed` | where the user thinks the cursor is: its 120 ms old view plus what it has pushed since |
-| `aim` | the point the user is aiming at: the target plus its aim error |
+| `driver` | `"simulated"` or `"human"` (Drive mode, step 28) |
+| `believed` | where the user thinks the cursor is: its 120 ms old view plus what it has pushed since (for a human, the cursor they were shown) |
+| `aim` | the point the simulated user is aiming at: the target plus its aim error (null for a human) |
 | `intended` | the velocity the user meant |
 | `decoded` | the velocity the decoder read from the spikes |
 | `applied` | the velocity that moved the cursor: `decoded`, held back by any added delay |
@@ -1115,14 +1116,16 @@ The server runs one session in real time and talks to the browser over a WebSock
 | `{"type": "fault", "id": "top-units", "on": true}` | switch a fault on or off |
 | `{"type": "decoder", "name": "kalman"}` | `wiener`, `kalman` or `kalman refit` |
 | `{"type": "hardening", "on": true}` | hardening for the current decoder (ReFIT has none) |
+| `{"type": "driver", "name": "human"}` | `human` or `simulated`: who supplies the intention |
+| `{"type": "hand", "move": [0.001, -0.0005]}` | while a human drives: how far the hand moved since the last message, in workspace meters |
 | `{"type": "pause"}`, `{"type": "resume"}` | |
 | `{"type": "step"}` | while paused, run exactly one step |
 | `{"type": "speed", "value": 2}` | 0.25x to 8x real time |
 | `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
 | `{"type": "rewind", "step": 2000}` | go back to step 2000 and pause; whatever happens next is a new history |
-| `{"type": "reset", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false}` | start over, every field optional; a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile) |
+| `{"type": "reset", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated"}` | start over, every field optional; a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile) |
 
-The first three are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
+The first five are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
 
 ```bash
 neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --paused, --port
@@ -1152,6 +1155,31 @@ Problems found on the way:
 - if a new calibration failed, other browsers were never told loading had stopped
 
 Still open: the hardened Wiener filter's re-solves (step 26) show up live. With the top 10 units dead and 10% packet loss, 24 steps in 30 s took longer than 20 ms to decode and the stream fell up to 40 ms behind. The results don't change, since simulated time doesn't depend on the wall clock; the screen just hiccups.
+
+## Drive mode (step 28)
+
+The point of the whole simulator: you steer the cursor yourself, through simulated neurons and a real decoder, and feel what the decoder does to you. Cunningham et al. (2011) did this with a tracked hand; here it's a trackpad.
+
+- **Your hand is the intention.** The browser sends how far the pointer moved, already converted to workspace meters. Every 20 ms step, everything that arrived since the last step becomes the intended velocity, which the encoding model turns into spikes for 130 units, which the decoder turns back into a velocity, which is what you see. Sending distances instead of velocities keeps it right however unevenly the browser's pointer events come in.
+- **Capped at 0.44 m/s**, the monkey's 99.9th percentile finger speed, so the encoding model never has to extrapolate past what it was fit on (step 23 showed that goes badly).
+- **The position the neurons see is the cursor you were shown.**
+- **The decoders are still calibrated on the simulated user.** A real BCI would calibrate on you, but 5 minutes of that before a demo is too much. So you're driving a decoder fit to someone else's movements, which real decoders also have to survive.
+- **You can take over and hand back mid-session** (`driver` command). When the simulated user gets the cursor back, its memory of what it saw is cleared, since it wasn't watching.
+- **Your moves go in the command log**, one per step, so rewinding and replaying works on your own driving too. Snapshots no longer carry the log (the timeline keeps it once), otherwise a long drive would copy a growing log into every snapshot.
+
+### Checks
+
+- Two moves in one step add up, the intention is exactly distance / 20 ms, the cap holds, and no move means no push
+- hand moves while the simulated user drives change nothing and aren't logged
+- a scripted hand that takes over at step 30 and hands back at step 330 replays exactly: from the log, from snapshots, and after a rewind (and after a rewind, leaving out a move gives a different step, as it should)
+- over the real server, a scripted hand that just steers straight at each target from the frames it receives drove 60 s at 1x, answering all 3000 frames, with steps at most 1.3 ms late (p99):
+
+| 60 s on the 4x4 grid | Wiener | Kalman |
+|---|---|---|
+| scripted hand, over the WebSocket | 2.47 bits/s (49 right, 11 wrong) | 1.82 (39, 11) |
+| simulated user, same session | 1.56 (36, 12) | 0.00 (16, 17) |
+
+The scripted hand has no 120 ms visual delay and no noise, so it's not a stand-in for a person; it just shows the whole path works. Its much bigger edge with the Kalman filter is a guess for now: Kalman's lag might hurt a user who also sees late much more than one who doesn't. Step 23's delay sweep only tried the Wiener filter.
 
 ## Getting started
 
