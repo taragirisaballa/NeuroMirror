@@ -64,7 +64,7 @@ def test_decoded_stream_is_the_offline_prediction(tmp_path, model, hardened, sta
         assert out["r"] == {"bins": len(counts), "incomplete": 0, "late": 0, "gaps": 0}
         np.testing.assert_array_equal(values, decoder.chain.predict(counts) / SCALE)
         np.testing.assert_allclose(np.diff(stamps), 0.002, atol=1e-9)
-        np.testing.assert_allclose(stamps[0], replay._clock + 0.002, atol=1e-6)
+        np.testing.assert_allclose(stamps[0], replay._clock + decoder.clock_offset + 0.002, atol=1e-6)
         assert any("inside the 0-1 s" in line for line in logs)
 
 

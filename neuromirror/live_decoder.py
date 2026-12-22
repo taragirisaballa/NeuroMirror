@@ -113,7 +113,7 @@ class LiveDecoder:
         first = int(desc.child_value("first_tick"))
         period = int(desc.child_value("period_ticks"))
         speed = float(desc.child_value("speed") or 1.0)
-        offset = inlet.time_correction(timeout=5.0)
+        offset = self.clock_offset = inlet.time_correction(timeout=5.0)
         group = info.source_id.split(":")[1] if info.source_id.count(":") >= 2 else self.source
         out = StreamInfo(f"{name}-decoded-{self.key}", "Decoded", len(self.columns), speed / self.bin_seconds,
                          "float64", f"neuromirror:{group}:decoded-{self.key}")
