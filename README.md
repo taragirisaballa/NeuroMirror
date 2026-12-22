@@ -948,6 +948,39 @@ Bugs found on the way, all fixed and tested:
 python experiments/closed_loop.py
 ```
 
+## ReFIT (step 24)
+
+Step 23's decoders were slow (0.3-0.4 of the speed the user meant) and jittery, and the Kalman filter lagged. ReFIT (Gilja et al. 2012) is the standard fix, and it's a clever one: run the decoder in closed loop once, then assume that at every moment the user was trying to go *toward the target*. Take each decoded velocity, keep its speed, turn it to point at the target (zero while the cursor is on the target), and retrain the decoder on the closed-loop spikes against those corrected intentions. It learns from what the user meant instead of what the cursor did.
+
+One thing the paper's headline doesn't separate: retraining on closed-loop data at all might be what helps, correction or not. So there's a control, the same closed-loop data retrained without the correction.
+
+Each seed: calibrate as in step 23, 5 min of closed loop with the original decoder (ReFIT's data), retrain, then score every version on the same 5-minute sessions step 23 used. 3 seeds.
+
+### Results
+
+Bits per second on the 4x4 grid:
+
+| | Original | Retrained, no correction | ReFIT | ReFIT, skipping the reaction time |
+|---|---|---|---|---|
+| Kalman | 0.31 (0.27, 0.34, 0.33) | 0.85 | **1.21** (0.86, 1.55, 1.22) | 1.16 |
+| Wiener, 200 ms | **1.71** (1.85, 1.52, 1.76) | 1.55 | 0.33 (0.30, 0.33, 0.38) | 0.88 (0.78, 0.82, 1.03) |
+
+- **ReFIT makes the Kalman filter 4x better**, 0.31 to 1.21, which is the direction Gilja et al. found in monkeys. Its offline R² doubles too (0.148 to 0.285).
+- **But most of that is just retraining on closed-loop data.** Without the correction it already gets to 0.85; the correction adds the rest, and on one seed it adds nothing.
+- **ReFIT makes the Wiener filter 5x worse**, 1.71 to 0.33. The paper only did Kalman, so nothing promised otherwise, but I wanted to know why:
+  - after each new target the user sits still for about 240 ms while it reacts, and ReFIT labels those bins "moving toward the new target". Dropping the first 300 ms after every target change from the retraining takes it from 0.33 to 0.88 on every seed. For Kalman the skip makes no consistent difference.
+  - the rest of the gap: ReFIT keeps the *decoded* speed, so its labels are as slow as the decoder was (0.38 of the user's real speed for Wiener). Retraining on slow labels can't fix slowness.
+- **None of it rescues the small grids.** On 8x8 everything is still at or near 0; on 6x6 the best is still the plain Wiener filter (0.97).
+- Even after ReFIT, the Kalman filter (1.21) doesn't catch the plain Wiener filter (1.71) here.
+
+Not done: the original ReFIT-KF also treats the cursor's position as known instead of estimating it. These Kalman filters only track velocity, so that half of ReFIT isn't in here.
+
+On the way I first read the Wiener failure as extra jitter while the user holds still (4.8 vs 2.9 cm/s); that was a single 2-minute session. Over the full 5-minute sessions the jitter is the same before and after ReFIT, so that wasn't it.
+
+```bash
+python experiments/refit.py
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1055,6 +1088,7 @@ neuromirror/
   user.py           simulated BCI user: delayed vision, forward model, feedback control, reaction time, aim error, noise
   tasks.py          target and grid selection tasks with a hold, achieved bitrate, reach measurements
   closed_loop.py    the loop: simulated user -> encoding model -> decoder -> cursor -> task, every 20 ms
+  refit.py          ReFIT: retrain a decoder on closed-loop data with intentions pointed at the target
 experiments/        runnable analyses
 tests/
 ```
@@ -1086,6 +1120,8 @@ The P300 decoder follows Blankertz, B., Lemm, S., Treder, M., Haufe, S., Müller
 Area2_Bump (DANDI 000127, CC-BY-4.0): Chowdhury, R.H., Glaser, J.I., Miller, L.E. (2020). Area 2 of primary somatosensory cortex encodes kinematics of the whole arm. *eLife*, 9, e48198. Packaged by the Neural Latents Benchmark: Pei, F., et al. (2021). Neural Latents Benchmark '21. arXiv:2109.04463.
 
 MC_RTT (DANDI 000129, CC-BY-4.0): O'Doherty, J.E., Cardoso, M.M.B., Makin, J.G., Sabes, P.N. (2017). Nonhuman primate reaching with multichannel sensorimotor cortex electrophysiology. Zenodo. doi:10.5281/zenodo.3854034. Makin, J.G., O'Doherty, J.E., Cardoso, M.M.B., Sabes, P.N. (2018). Superior arm-movement decoding from cortex with a new, unsupervised-learning algorithm. *Journal of Neural Engineering*, 15(2), 026010. Packaged by the Neural Latents Benchmark (Pei et al. 2021, above).
+
+ReFIT is from Gilja, V., Nuyujukian, P., Chestek, C.A., Cunningham, J.P., Yu, B.M., Fan, J.M., Churchland, M.M., Kaufman, M.T., Kao, J.C., Ryu, S.I., Shenoy, K.V. (2012). A high-performance neural prosthesis enabled by control algorithm design. *Nature Neuroscience*, 15(12), 1752-1757.
 
 The closed-loop question follows Cunningham, J.P., Nuyujukian, P., Gilja, V., Chestek, C.A., Ryu, S.I., Shenoy, K.V. (2011). A closed-loop human simulator for investigating the role of feedback control in brain-machine interfaces. *Journal of Neurophysiology*, 105(4), 1932-1949. Achieved bitrate is from Nuyujukian, P., Fan, J.M., Kao, J.C., Ryu, S.I., Shenoy, K.V. (2015). A high-performance keyboard neural prosthesis enabled by task optimization. *IEEE Transactions on Biomedical Engineering*, 62(1), 21-29.
 
