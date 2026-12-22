@@ -16,6 +16,11 @@ def random_sequence(targets, count, rng):
     return targets[order]
 
 
+def grid_sequence(seed, n, count=3000):
+    rng = np.random.default_rng(seed)
+    return [int(i) for i in random_sequence(np.arange(n * n)[:, None], count, rng)[:, 0]]
+
+
 class TargetTask:
     def __init__(self, sequence, half_width=0.0075, hold=0.45, dt=0.02):
         self.sequence, self.half_width, self.dt = np.asarray(sequence, dtype=float), half_width, dt

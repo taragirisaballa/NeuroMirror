@@ -59,7 +59,7 @@ class RateDrift(Fault):
         self.name = f"rate drift, sd {spread:g}"
 
     def gain(self, step):
-        return np.exp(self.log_gains * min(step / self.ramp_steps, 1.0))
+        return np.exp(self.log_gains * np.clip(step / self.ramp_steps, 0.0, 1.0))
 
     def counts(self, step, counts, rng):
         g = self.gain(step)
@@ -73,7 +73,7 @@ class PacketLoss(Fault):
         self.name = f"{loss:.0%} packet loss"
 
     def lost(self, step):
-        return bool(step < len(self.mask) and self.mask[step])
+        return bool(0 <= step < len(self.mask) and self.mask[step])
 
 
 class AddedDelay(Fault):
@@ -88,3 +88,34 @@ def drift_gains(n_units, spread, rng):
 def random_pairs(n_units, count, rng):
     units = rng.permutation(n_units)[: 2 * count]
     return list(zip(units[::2], units[1::2]))
+
+
+def ranked_units(model, counts):
+    n = counts.shape[1]
+    energy = (model.weights[:-1].reshape(model.history, n, -1) ** 2).sum(axis=(0, 2)) * counts.var(axis=0)
+    return np.argsort(energy)[::-1]
+
+
+class FaultSet(Fault):
+    name = "fault set"
+
+    def __init__(self):
+        self.active = {}
+
+    @property
+    def delay_steps(self):
+        return sum(fault.delay_steps for fault, _ in self.active.values())
+
+    def add(self, key, fault, start):
+        self.active[key] = (fault, start)
+
+    def remove(self, key):
+        del self.active[key]
+
+    def counts(self, step, counts, rng):
+        for fault, start in self.active.values():
+            counts = fault.counts(step - start, counts, rng)
+        return counts
+
+    def lost(self, step):
+        return any(fault.lost(step - start) for fault, start in self.active.values())

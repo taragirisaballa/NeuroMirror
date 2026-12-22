@@ -1027,6 +1027,35 @@ A bug this step found: the cursor could leave the screen. One false-spike sessio
 python experiments/loop_faults.py
 ```
 
+## A live session you can steer and rewind (step 26)
+
+Steps 23-25 ran fixed 5-minute sessions from start to finish. A live app needs a session you can poke while it runs: kill units now, turn hardening on 20 seconds later, switch decoders, then go back and look at the moment it fell apart. That's `neuromirror/simulator.py`.
+
+- **Calibration**: fits the decoders once from a 5-minute calibration run, the same way the experiments do: Wiener (200 ms), Kalman, each plain or hardened, and ReFIT Kalman. It also scores each one offline on 2 more minutes, so the app can show offline R² next to the live bitrate.
+- **Session**: one closed loop that takes commands at any 20 ms step: a fault on or off, a different decoder, hardening on or off. Faults stack, and each runs on its own clock from when it was switched on (rate drift ramps over 60 s here instead of the whole session, so you can see it happen). A decoder switched in mid-session gets the last second of spikes first, so it doesn't start from an empty history. Every command that changes something is logged with its step.
+- **Timeline**: everything is seeded, so a session is fully determined by its seed and its command log. The timeline keeps a snapshot every 30 s, so it can jump to any step, replay a window of steps, or rewind and let you do something different from there, which forks the history.
+
+### Checks
+
+- **The live engine and the published experiments are the same code.** With the same seeds, a live session reproduces every per-seed bitrate from steps 23, 24 and 25 exactly (24 of 24: Wiener, Kalman, ReFIT, and five faults, 3 seeds). One of those is a test that runs whenever the MC_RTT file is around.
+- A session rebuilt from its command log matches the original on every step, and so does one rebuilt from a snapshot. Looking back doesn't touch the live session, and rewinding then doing something else gives a history that replays exactly too. The snapshot tests fail if snapshots stop being real copies (checked by breaking them on purpose).
+- A Wiener filter switched in mid-session decodes exactly as if it had been running all along.
+
+### Costs
+
+| | |
+|---|---|
+| Startup: neuron model, calibration, all 5 decoders | 6.5 s |
+| One 20 ms step | 0.06-0.3 ms, about 1% of the time budget |
+| 30 minutes of history | 61 snapshots, about 40 MB |
+| Jump anywhere in 30 minutes | under 0.11 s |
+
+Two things this turned up:
+- the first snapshots were 16 MB each, because each one copied the fitted Wiener filter's 1301x1301 Gram matrix. Fitted decoders never change after calibration, so snapshots now share them (0.28 MB each)
+- fitting decoders only when first asked for froze one step for up to 2.1 s (ReFIT runs its own 5-minute session to get training data). Everything is fit at startup now
+
+And one finding for later: the hardened Wiener filter re-solves its weights without the units it thinks are silent. Under packet loss, a few dozen bins in a 5-minute session take 10-25 ms to decode, more than the 20 ms bin. On a real implant those would be missed deadlines, so it belongs in the latency breakdown.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1136,6 +1165,8 @@ neuromirror/
   closed_loop.py    the loop: simulated user -> encoding model -> decoder -> cursor -> task, every 20 ms
   refit.py          ReFIT: retrain a decoder on closed-loop data with intentions pointed at the target
   loop_faults.py    implant faults applied bin by bin inside the closed loop, plus added delay
+  mc_rtt.py         MC_RTT loading and the fitted encoding model the simulator uses
+  simulator.py      live sessions: calibration, commands at any step, snapshots, rewind and replay
 experiments/        runnable analyses
 tests/
 ```

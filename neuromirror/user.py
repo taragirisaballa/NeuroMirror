@@ -16,7 +16,7 @@ class SimulatedUser:
 
     def reset(self):
         self.velocity = np.zeros(2)
-        self.last_estimate = None
+        self.last_estimate = self.last_aim = None
         self.cursors = deque(maxlen=self.delay_steps + 1)
         self.commands = deque(maxlen=self.delay_steps)
         self.shown = self.goal = self.pending = None
@@ -52,7 +52,7 @@ class SimulatedUser:
     def step(self, cursor, target):
         self.cursors.append(np.asarray(cursor, dtype=float))
         estimate = self.estimate()
-        aim = self.watch(np.array(target, dtype=float), estimate)
+        aim = self.last_aim = self.watch(np.array(target, dtype=float), estimate)
         seen_velocity = np.zeros(2) if self.last_estimate is None else (estimate - self.last_estimate) / self.dt
         self.last_estimate = estimate
         push = self.stiffness * (aim - estimate) - self.damping * seen_velocity

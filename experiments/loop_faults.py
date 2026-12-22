@@ -12,7 +12,7 @@ from neuromirror.closed_loop import ClosedLoop  # noqa: E402
 from neuromirror.kinematics import Chain, RunningNormalizer, SilenceGuard, WienerFilter, r2  # noqa: E402
 from neuromirror.live_decoder import HALFLIFE  # noqa: E402
 from neuromirror.loop_faults import (AddedDelay, DeadUnits, FalseSpikes, Fault, MergedUnits, MissedSpikes,  # noqa: E402
-                                     PacketLoss, RateDrift, drift_gains, random_pairs)
+                                     PacketLoss, RateDrift, drift_gains, random_pairs, ranked_units)
 from neuromirror.tasks import GridTask  # noqa: E402
 from neuromirror.user import SimulatedUser  # noqa: E402
 
@@ -27,12 +27,6 @@ def decoders(cal):
     fitted = WienerFilter(history=10, alpha=10.0).fit([normalizer.run(counts)], [intended])
     hardened = Chain(fitted, normalizer, SilenceGuard(counts.mean(axis=0)), gaps=True)
     return {"plain": plain, "hardened": hardened}
-
-
-def ranked_units(model, counts):
-    n = counts.shape[1]
-    energy = (model.weights[:-1].reshape(model.history, n, -1) ** 2).sum(axis=(0, 2)) * counts.var(axis=0)
-    return np.argsort(energy)[::-1]
 
 
 def faults(order, n_units, seed):

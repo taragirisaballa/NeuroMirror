@@ -1,0 +1,57 @@
+from pathlib import Path
+
+import numpy as np
+
+from neuromirror.encoding import FEATURE_SETS, EncodingModel, kinematic_features
+from neuromirror.session import open_session
+from neuromirror.spikes import bin_counts
+
+PATH = Path("data/raw/dandi/000129/sub-Indy_desc-train_behavior+ecephys.nwb")
+WIDTH_MS = 20
+POOL = 5
+LAG_BINS = 8
+FACTORS = 8
+
+
+def bin_means(x, width):
+    n = len(x) // width
+    return x[: n * width].reshape(n, width, -1).mean(axis=1)
+
+
+def load(path=PATH):
+    with open_session(path) as session:
+        ticks, units = session.spikes.merged()
+        per_bin = int(round(WIDTH_MS / 1000 / float(session.spikes.resolution)))
+        velocity = bin_means(session.signals["finger_vel"].read(), WIDTH_MS)
+        position = bin_means(session.signals["finger_pos"].read()[:, :2], WIDTH_MS)
+        n = len(velocity)
+        counts = bin_counts(ticks, units, len(session.spikes.units), per_bin, 0, n * per_bin)
+        trials = session.trials
+        chunk = (np.arange(n) * WIDTH_MS / 1000 / (trials["stop_time"][0] - trials["start_time"][0])).astype(int)
+        split = np.where(chunk < len(trials["split"]), trials["split"][np.minimum(chunk, len(trials["split"]) - 1)], "")
+    return counts, velocity, position, split
+
+
+def shifted(x, lag):
+    return np.vstack([x[lag:], np.full((lag, x.shape[1]), np.nan)]) if lag else x
+
+
+def runs(split, valid, which):
+    keep = (split == which) & valid
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], keep.astype(int), [0]])))
+    return [slice(a, b) for a, b in zip(edges[::2], edges[1::2])]
+
+
+def design(velocity, position, names, lag):
+    features = kinematic_features(shifted(velocity, lag), shifted(position, lag), names)
+    return features, np.isfinite(features).all(axis=1) & np.isfinite(velocity).all(axis=1)
+
+
+def fit_model(counts, features, train, factors=0):
+    return EncodingModel(factors=factors, pool=POOL).fit([counts[r] for r in train], [features[r] for r in train])
+
+
+def fit_encoder(path=PATH, lag=LAG_BINS, factors=FACTORS):
+    counts, velocity, position, split = load(path)
+    features, valid = design(velocity, position, FEATURE_SETS["velocity + speed + position"], lag)
+    return fit_model(counts, features, runs(split, valid, "train"), factors)

@@ -4,17 +4,14 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent))
-from encoding_model import FEATURE_SETS, design, fit_model, load, runs  # noqa: E402
-
-from neuromirror.closed_loop import ClosedLoop  # noqa: E402
-from neuromirror.kinematics import KalmanFilter, WienerFilter, r2  # noqa: E402
-from neuromirror.tasks import GridTask, random_sequence  # noqa: E402
-from neuromirror.user import SimulatedUser  # noqa: E402
+from neuromirror.closed_loop import ClosedLoop
+from neuromirror.kinematics import KalmanFilter, WienerFilter, r2
+from neuromirror.mc_rtt import fit_encoder
+from neuromirror.simulator import user_params
+from neuromirror.tasks import GridTask, grid_sequence
+from neuromirror.user import SimulatedUser
 
 DT = 0.02
-LAG_BINS = 8
-FACTORS = 8
 CALIBRATION_S = 300
 HELD_OUT_S = 120
 SESSION_S = 300
@@ -23,16 +20,7 @@ START = (0.0, 0.06)
 
 
 def encoder_model():
-    counts, velocity, position, split = load()
-    features, valid = design(velocity, position, FEATURE_SETS["velocity + speed + position"], LAG_BINS)
-    return fit_model(counts, features, runs(split, valid, "train"), FACTORS)
-
-
-MAX_SPEED = 0.44
-
-
-def user_params():
-    return {**json.loads(Path("results/simulated_user.json").read_text())["parameters"], "max_speed": MAX_SPEED}
+    return fit_encoder()
 
 
 GRIDS = (8, 6, 4)
@@ -49,8 +37,7 @@ DELAYS = (0.06, 0.12, 0.18, 0.24)
 
 
 def sequence(seed, n, count=3000):
-    rng = np.random.default_rng(seed)
-    return [int(i) for i in random_sequence(np.arange(n * n)[:, None], count, rng)[:, 0]]
+    return grid_sequence(seed, n, count)
 
 
 def session(encoder, seed, seconds, n, decoder=None, **user):

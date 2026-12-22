@@ -1,8 +1,8 @@
 import numpy as np
 
 from neuromirror.closed_loop import ClosedLoop
-from neuromirror.loop_faults import (AddedDelay, DeadUnits, FalseSpikes, MergedUnits, MissedSpikes, PacketLoss,
-                                     RateDrift, drift_gains, random_pairs)
+from neuromirror.loop_faults import (AddedDelay, DeadUnits, FalseSpikes, Fault, FaultSet, MergedUnits, MissedSpikes,
+                                     PacketLoss, RateDrift, drift_gains, random_pairs)
 from neuromirror.tasks import GridTask
 from neuromirror.user import SimulatedUser
 from test_closed_loop import START, sequence, tuned_encoder
@@ -92,3 +92,54 @@ def test_lost_bins_reach_a_gap_aware_decoder_as_missing_and_a_plain_one_as_silen
         else:
             assert (kinds == "step").all()
             assert all(total == 0 for (_, total), gone in zip(decoder.calls, lost) if gone)
+
+
+def test_changing_the_delay_mid_session_holds_back_or_drops_stale_commands():
+    class Switchable(Fault):
+        delay_steps = 0
+
+    class Counter:
+        def __init__(self):
+            self.n = 0
+
+        def step(self, counts):
+            self.n += 1
+            return np.array([float(self.n), 0.0])
+
+    fault = Switchable()
+    loop = ClosedLoop(SimulatedUser(rng=np.random.default_rng(0)), tuned_encoder().live(np.random.default_rng(0)),
+                      GridTask(sequence(20, 0)), START, decoder=Counter(), fault=fault, keep_log=False)
+    applied = []
+    for step in range(30):
+        fault.delay_steps = 5 if 10 <= step < 20 else 0
+        applied.append(loop.step()["applied"][0])
+    assert applied[:10] == list(range(1, 11))
+    assert applied[10:15] == [0.0] * 5
+    assert applied[15:20] == list(range(11, 16))
+    assert applied[20:] == list(range(21, 31))
+    assert loop.log["cursor"] == []
+
+
+def test_a_fault_set_runs_each_fault_on_its_own_clock():
+    faults = FaultSet()
+    faults.add("dead", DeadUnits([0], onset_step=5), start=10)
+    rng = np.random.default_rng(0)
+    ones = np.ones(3, dtype=int)
+    assert faults.counts(14, ones, rng)[0] == 1 and faults.counts(15, ones, rng)[0] == 0
+    loss = PacketLoss(0.3, 200, seed=3)
+    faults.add("loss", loss, start=50)
+    assert [faults.lost(50 + k) for k in range(150)] == [bool(x) for x in loss.mask[:150]]
+    assert not any(faults.lost(k) for k in range(50))
+    faults.add("delay", AddedDelay(0.1), start=0)
+    faults.add("more delay", AddedDelay(0.04), start=0)
+    assert faults.delay_steps == 7
+    faults.remove("delay")
+    assert faults.delay_steps == 2 and list(faults.active) == ["dead", "loss", "more delay"]
+
+
+def test_faults_do_nothing_before_their_own_start():
+    loss = PacketLoss(0.5, 100, seed=1)
+    assert loss.mask[-20:].any() and not any(loss.lost(k) for k in range(-20, 0))
+    drift = RateDrift(np.array([4.0, 0.25]), 10, 1.0)
+    np.testing.assert_allclose(drift.gain(-5), [1.0, 1.0])
+    np.testing.assert_allclose(drift.gain(5), [2.0, 0.5])
