@@ -28,7 +28,7 @@ def server():
 
 
 def plain(frame):
-    return {k: v for k, v in frame.items() if k not in ("type", "timing")}
+    return {k: v for k, v in frame.items() if k not in ("type", "timing", "lane")}
 
 
 def step(ws, n=1):
@@ -49,7 +49,7 @@ def test_a_new_connection_gets_the_session_and_the_state(server):
     assert [d["hardening"] for d in session["decoders"]] == [True, True, False]
     assert session["decoders"][2]["offline_r2"]["hardened"] is None
     assert [f["id"] for f in session["faults"]] == list(FAULTS)
-    assert session["units"] == 60 and session["commands"] == []
+    assert session["units"] == 60 and session["lanes"] == [{"commands": []}]
     assert state == {"type": "state", "step": 0, "paused": True, "speed": 1.0, "loading": False}
 
 
@@ -81,7 +81,7 @@ def test_history_is_the_same_frames_again_and_leaves_the_session_alone(server):
     ws.send_json({"type": "history", "first": 5, "last": 25})
     history = ws.receive_json()
     assert history["type"] == "history"
-    assert history["frames"] == [plain(f) for f in live[4:25]]
+    assert history["lanes"] == [[plain(f) for f in live[4:25]]]
     assert step(ws)[0]["step"] == 31
 
 
@@ -91,7 +91,8 @@ def test_rewinding_pauses_and_replays_from_that_step(server):
     live = step(ws, 40)
     ws.send_json({"type": "rewind", "step": 15})
     session, state = ws.receive_json(), ws.receive_json()
-    assert session["type"] == "session" and session["commands"] == [[0, {"type": "fault", "id": "top-units", "on": True}]]
+    assert session["type"] == "session"
+    assert session["lanes"][0]["commands"] == [[0, {"type": "fault", "id": "top-units", "on": True}]]
     assert state["step"] == 15 and state["paused"]
     assert [plain(f) for f in step(ws, 5)] == [plain(f) for f in live[15:20]]
 
@@ -222,10 +223,92 @@ def test_a_browser_can_take_the_wheel(server):
     assert "hand needs move" in ws.receive_json()["message"]
     ws.send_json({"type": "rewind", "step": 1})
     session = ws.receive_json()
-    assert session["commands"] == [[0, {"type": "driver", "name": "human"}]]
+    assert session["lanes"][0]["commands"] == [[0, {"type": "driver", "name": "human"}]]
     ws.receive_json()
     ws.send_json({"type": "reset", "driver": "human"})
     ws.receive_json()
     state = ws.receive_json()
     assert state["step"] == 0
+    assert step(ws)[0]["driver"] == "human"
+
+
+def race_step(ws, n=1):
+    pairs = []
+    for _ in range(n):
+        ws.send_json({"type": "step"})
+        pairs.append((ws.receive_json(), ws.receive_json()))
+    return pairs
+
+
+def start_race(ws, **race):
+    ws.send_json({"type": "reset", "race": {"decoder": "kalman", **race}})
+    session, state = ws.receive_json(), ws.receive_json()
+    return session, state
+
+
+def test_a_race_runs_two_decoders_from_the_same_start_and_faults_hit_both(server):
+    _, ws, _ = server
+    session, state = start_race(ws)
+    assert len(session["lanes"]) == 2 and state["step"] == 0
+    commands = {0: [{"type": "fault", "id": "random-units", "on": True}],
+                10: [{"type": "hardening", "on": True, "lane": 1}],
+                20: [{"type": "decoder", "name": "kalman refit", "lane": 0}]}
+    pairs = []
+    for k in range(30):
+        for c in commands.get(k, []):
+            ws.send_json(c)
+        pairs += race_step(ws)
+    assert all((a["lane"], b["lane"]) == (0, 1) and a["step"] == b["step"] == i + 1 for i, (a, b) in enumerate(pairs))
+    engines = [Session(make_calibration(0, 4), "wiener"), Session(make_calibration(0, 4), "kalman")]
+    expected = [[], []]
+    for k in range(30):
+        for c in commands.get(k, []):
+            lanes = [c["lane"]] if "lane" in c else [0, 1]
+            for lane in lanes:
+                engines[lane].command({key: v for key, v in c.items() if key != "lane"})
+        for lane in (0, 1):
+            expected[lane].append(engines[lane].step())
+    assert [plain(a) for a, _ in pairs] == expected[0] and [plain(b) for _, b in pairs] == expected[1]
+    assert pairs[0][0]["faults"] == pairs[0][1]["faults"] == ["random-units"]
+    assert pairs[29][0]["decoder"] == "kalman refit" and not pairs[29][0]["hardened"]
+    assert pairs[29][1]["decoder"] == "kalman" and pairs[29][1]["hardened"]
+    assert pairs[0][0]["intended"] == pairs[0][1]["intended"] and pairs[0][0]["target"] == pairs[0][1]["target"]
+    assert pairs[29][0]["cursor"] != pairs[29][1]["cursor"]
+    ws.send_json({"type": "history", "first": 3, "last": 12})
+    history = ws.receive_json()
+    assert history["lanes"] == [[plain(a) for a, _ in pairs[2:12]], [plain(b) for _, b in pairs[2:12]]]
+    ws.send_json({"type": "rewind", "step": 15})
+    session, state = ws.receive_json(), ws.receive_json()
+    assert [len(lane["commands"]) for lane in session["lanes"]] == [1, 2] and state["step"] == 15
+    assert [(plain(a), plain(b)) for a, b in race_step(ws, 3)] == [(plain(a), plain(b)) for a, b in pairs[15:18]]
+
+
+@pytest.mark.parametrize("request_, words", [
+    ({"type": "driver", "name": "human"}, "race is between simulated users"),
+    ({"type": "hand", "move": [0.001, 0.0]}, "race is between simulated users"),
+    ({"type": "decoder", "name": "kalman", "lane": 2}, "lane must be between 0 and 1"),
+    ({"type": "hardening", "on": True, "lane": True}, "whole number"),
+    ({"type": "reset", "driver": "human"}, "race is between simulated users"),
+    ({"type": "reset", "race": {"decoder": "kalman refit", "hardened": True}}, "no decoder"),
+    ({"type": "reset", "race": "kalman"}, "race needs"),
+])
+def test_bad_race_requests_get_an_error(server, request_, words):
+    _, ws, _ = server
+    start_race(ws)
+    ws.send_json(request_)
+    error = ws.receive_json()
+    assert error["type"] == "error" and words in error["message"]
+    a, b = race_step(ws)[0]
+    assert (a["lane"], b["lane"], a["step"]) == (0, 1, 1)
+
+
+def test_reset_with_race_null_goes_back_to_one_lane(server):
+    _, ws, _ = server
+    start_race(ws)
+    ws.send_json({"type": "reset", "race": None})
+    session, _ = ws.receive_json(), ws.receive_json()
+    assert len(session["lanes"]) == 1
+    frame = step(ws)[0]
+    assert frame["lane"] == 0 and frame["step"] == 1
+    ws.send_json({"type": "driver", "name": "human"})
     assert step(ws)[0]["driver"] == "human"

@@ -57,8 +57,8 @@ def number(message, key, kind=int):
     return kind(value)
 
 
-def describe(timeline):
-    session = timeline.session
+def describe(lanes):
+    session = lanes[0].session
     cal, task = session.calibration, session.task
     low, high = task.bounds
     decoders = []
@@ -73,7 +73,8 @@ def describe(timeline):
                      "timeout": task.timeout_steps * DT, "targets": [[float(x), float(y)] for x, y in task.targets]},
             "units": cal.n_units, "decoders": decoders,
             "faults": [{"id": key, "label": label} for key, label in FAULT_LABELS.items()],
-            "commands": [[step, command] for step, command in session.commands if command["type"] != "hand"]}
+            "lanes": [{"commands": [[step, command] for step, command in lane.session.commands
+                                    if command["type"] != "hand"]} for lane in lanes]}
 
 
 class Live:
@@ -81,9 +82,10 @@ class Live:
                  realtime=False, clock=time.monotonic):
         self.make_calibration, self.clock, self.realtime = make_calibration, clock, realtime
         self.promoted = False
-        self.config = {"seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened, "driver": "simulated"}
+        self.config = {"seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened, "driver": "simulated",
+                       "race": None}
         self.calibrations = {}
-        self.timeline = None
+        self.lanes = []
         self.paused, self.loading = paused, False
         self.pacer = Pacer(DT, speed, clock())
         self.clients = {}
@@ -117,13 +119,15 @@ class Live:
 
     async def load(self, config):
         cal = await self.calibration(config["seed"], config["grid"])
-        self.timeline = Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"]))
-        self.config = config
+        lanes = [Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"]))]
+        if config["race"]:
+            lanes.append(Timeline(Session(cal, config["race"]["decoder"], config["race"]["hardened"])))
+        self.lanes, self.config = lanes, config
         self.pacer.reset(self.clock())
         self.changed.set()
 
     def state(self):
-        step = self.timeline.session.steps if self.timeline else 0
+        step = self.lanes[0].session.steps if self.lanes else 0
         return {"type": "state", "step": step, "paused": self.paused, "speed": self.pacer.speed,
                 "loading": self.loading}
 
@@ -144,15 +148,14 @@ class Live:
             queue.put_nowait(json.dumps(message))
 
     def advance(self, late):
-        frame = self.timeline.step()
-        session = self.timeline.session
-        frame = {"type": "frame", **frame, "timing": {**session.timing, "late": late}}
-        self.broadcast(frame)
-        return frame
+        for lane, timeline in enumerate(self.lanes):
+            frame = timeline.step()
+            self.broadcast({"type": "frame", "lane": lane, **frame,
+                            "timing": {**timeline.session.timing, "late": late}})
 
     async def run(self):
         while True:
-            if self.paused or self.loading or self.timeline is None:
+            if self.paused or self.loading or not self.lanes:
                 self.changed.clear()
                 await self.changed.wait()
                 continue
@@ -177,8 +180,16 @@ class Live:
             if self.loading:
                 raise RequestError("a new calibration is loading; try again in a few seconds")
             if kind in SESSION_COMMANDS:
+                command = {k: v for k, v in message.items() if k != "lane"}
+                lane = number(message, "lane") if "lane" in message else None
+                if lane is not None and not 0 <= lane < len(self.lanes):
+                    raise RequestError(f"lane must be between 0 and {len(self.lanes) - 1}")
+                if len(self.lanes) > 1 and kind in ("driver", "hand"):
+                    raise RequestError("a race is between simulated users; reset without race to drive")
+                targets = range(len(self.lanes)) if lane is None and kind == "fault" else [lane or 0]
                 try:
-                    self.timeline.command(message)
+                    for i in targets:
+                        self.lanes[i].command(command)
                 except ValueError as error:
                     raise RequestError(str(error)) from None
             elif kind == "pause":
@@ -202,19 +213,22 @@ class Live:
                 self.broadcast(self.state())
             elif kind == "history":
                 first, last = number(message, "first"), number(message, "last")
-                steps = self.timeline.session.steps
+                steps = self.lanes[0].session.steps
                 if not 1 <= first <= last <= steps:
                     raise RequestError(f"first and last must satisfy 1 <= first <= last <= {steps}")
                 if last - first + 1 > MAX_HISTORY:
                     raise RequestError(f"at most {MAX_HISTORY} frames per request")
-                self.send(websocket, {"type": "history", "frames": await self.history(first, last)})
+                lanes = [await self.history(timeline, first, last) for timeline in list(self.lanes)]
+                self.send(websocket, {"type": "history", "lanes": lanes})
             elif kind == "rewind":
                 step = number(message, "step")
-                if not 0 <= step <= self.timeline.session.steps:
-                    raise RequestError(f"step must be between 0 and {self.timeline.session.steps}")
-                self.timeline.rewind(step)
+                steps = self.lanes[0].session.steps
+                if not 0 <= step <= steps:
+                    raise RequestError(f"step must be between 0 and {steps}")
+                for timeline in self.lanes:
+                    timeline.rewind(step)
                 self.paused = True
-                self.broadcast(describe(self.timeline))
+                self.broadcast(describe(self.lanes))
                 self.broadcast(self.state())
             elif kind == "reset":
                 config = dict(self.config)
@@ -233,22 +247,31 @@ class Live:
                     if message["driver"] not in DRIVERS:
                         raise RequestError(f"driver must be one of {list(DRIVERS)}")
                     config["driver"] = message["driver"]
-                if config["decoder"] not in DECODERS or (config["hardened"] and config["decoder"] == "kalman refit"):
-                    raise RequestError(f"no decoder {config['decoder']!r} with hardening {config['hardened']}")
+                if "race" in message:
+                    race = message["race"]
+                    if race is not None:
+                        if not isinstance(race, dict) or not isinstance(race.get("hardened", False), bool):
+                            raise RequestError("race needs {decoder, hardened} or null")
+                        race = {"decoder": race.get("decoder"), "hardened": race.get("hardened", False)}
+                    config["race"] = race
+                for lane in [config] + ([config["race"]] if config["race"] else []):
+                    if lane["decoder"] not in DECODERS or (lane["hardened"] and lane["decoder"] == "kalman refit"):
+                        raise RequestError(f"no decoder {lane['decoder']!r} with hardening {lane['hardened']}")
+                if config["race"] and config["driver"] == "human":
+                    raise RequestError("a race is between simulated users; reset without race to drive")
                 try:
                     await self.load(config)
                 except Exception as error:
                     self.broadcast(self.state())
                     raise RequestError(f"calibration failed: {error}") from None
-                self.broadcast(describe(self.timeline))
+                self.broadcast(describe(self.lanes))
                 self.broadcast(self.state())
             else:
                 raise RequestError(f"unknown request type {kind!r}")
         except RequestError as error:
             self.send(websocket, {"type": "error", "message": str(error), "request": message})
 
-    async def history(self, first, last):
-        timeline = self.timeline
+    async def history(self, timeline, first, last):
         start = max(s for s in list(timeline.snapshots) if s <= first - 1)
         session = snapshot(timeline.snapshots[start])
         commands = list(timeline.session.commands)
@@ -263,7 +286,7 @@ class Live:
         await websocket.accept()
         queue = asyncio.Queue(CLIENT_BACKLOG)
         self.clients[websocket] = queue
-        self.send(websocket, describe(self.timeline))
+        self.send(websocket, describe(self.lanes))
         self.send(websocket, self.state())
         sender = asyncio.create_task(self.forward(websocket, queue))
         try:

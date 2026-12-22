@@ -1072,10 +1072,10 @@ The server runs one session in real time and talks to the browser over a WebSock
  "decoders": [{"id": "wiener", "label": "Wiener filter, 200 ms", "hardening": true,
                "offline_r2": {"plain": 0.359, "hardened": 0.359}}, "..."],
  "faults": [{"id": "top-units", "label": "top 10 units die"}, "..."],
- "commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}
+ "lanes": [{"commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}]}
 ```
 
-`commands` is the log so far: each command that changed something, with the step it took effect on. Hand moves are logged too but left out here, since there's one per step while someone drives.
+There's one lane, or two in a race (step 29). Each lane's `commands` is its log so far: each command that changed something, with the step it took effect on. Hand moves are logged too but left out here, since there's one per step while someone drives.
 
 **`state`**, on connect and whenever a control changes:
 
@@ -1083,10 +1083,11 @@ The server runs one session in real time and talks to the browser over a WebSock
 {"type": "state", "step": 2100, "paused": false, "speed": 1.0, "loading": false}
 ```
 
-**`frame`**, one per 20 ms step:
+**`frame`**, one per 20 ms step per lane:
 
 | Field | What it is |
 |---|---|
+| `lane` | 0, or 0 and 1 in a race (lane 0's frame comes first) |
 | `step`, `time` | steps since the start, and that times 0.02 s; the frame describes the step that just ended |
 | `cursor` | the cursor after this step |
 | `driver` | `"simulated"` or `"human"` (Drive mode, step 28) |
@@ -1105,7 +1106,7 @@ The server runs one session in real time and talks to the browser over a WebSock
 | `score` | `correct`, `wrong`, `timed_out`, `bits_per_second` for the whole session and `recent_bits_per_second` for the last 60 s |
 | `timing` | ms this step spent in each stage: `user`, `encoder`, `faults`, `decoder`, `task`, and `late`, how far behind schedule the step started |
 
-**`history`**, the answer to a history request: `{"type": "history", "frames": [...]}`. These frames are recomputed from the timeline, so they have no `timing`.
+**`history`**, the answer to a history request: `{"type": "history", "lanes": [[...frames...]]}`, one list per lane. These frames are recomputed from the timeline, so they have no `timing`.
 
 **`error`**: `{"type": "error", "message": "...", "request": {...}}`, sent only to whoever sent the bad request. Nothing changes.
 
@@ -1113,17 +1114,17 @@ The server runs one session in real time and talks to the browser over a WebSock
 
 | Message | What it does |
 |---|---|
-| `{"type": "fault", "id": "top-units", "on": true}` | switch a fault on or off |
-| `{"type": "decoder", "name": "kalman"}` | `wiener`, `kalman` or `kalman refit` |
-| `{"type": "hardening", "on": true}` | hardening for the current decoder (ReFIT has none) |
+| `{"type": "fault", "id": "top-units", "on": true}` | switch a fault on or off, in every lane unless it says `"lane": 0` or `1` |
+| `{"type": "decoder", "name": "kalman"}` | `wiener`, `kalman` or `kalman refit`, for lane 0 unless it says `"lane": 1` |
+| `{"type": "hardening", "on": true}` | hardening for that lane's decoder (ReFIT has none) |
 | `{"type": "driver", "name": "human"}` | `human` or `simulated`: who supplies the intention |
 | `{"type": "hand", "move": [0.001, -0.0005]}` | while a human drives: how far the hand moved since the last message, in workspace meters |
 | `{"type": "pause"}`, `{"type": "resume"}` | |
 | `{"type": "step"}` | while paused, run exactly one step |
 | `{"type": "speed", "value": 2}` | 0.25x to 8x real time |
 | `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
-| `{"type": "rewind", "step": 2000}` | go back to step 2000 and pause; whatever happens next is a new history |
-| `{"type": "reset", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated"}` | start over, every field optional; a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile) |
+| `{"type": "rewind", "step": 2000}` | go back to step 2000 (every lane) and pause; whatever happens next is a new history |
+| `{"type": "reset", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile) |
 
 The first five are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
 
@@ -1180,6 +1181,26 @@ The point of the whole simulator: you steer the cursor yourself, through simulat
 | simulated user, same session | 1.56 (36, 12) | 0.00 (16, 17) |
 
 The scripted hand has no 120 ms visual delay and no noise, so it's not a stand-in for a person; it just shows the whole path works. Its much bigger edge with the Kalman filter is a guess for now: Kalman's lag might hurt a user who also sees late much more than one who doesn't. Step 23's delay sweep only tried the Wiener filter.
+
+## Race mode (step 29)
+
+Two decoders side by side. In closed loop they can't share one neural stream: as soon as their cursors differ, each user pushes differently and the spikes differ. So a race gives both lanes the same start instead: same calibration, same simulated user with the same seed, same targets, and faults that hit both lanes on the same step. Everything after that is down to the decoder. Each lane is its own session, so history and rewind work on both, and rewinding a race rewinds both lanes to the same step.
+
+Only simulated users race. One person can only watch one cursor, so a human driver and a second lane would never be a fair race.
+
+### Checks
+
+- each lane's frames over the server are exactly a separate engine session's with the same commands; both lanes start with the same intention and target, then drift apart
+- a fault without a lane lands in both lanes on the same step; a decoder or hardening change only touches its own lane
+- history and rewind cover both lanes; driving, hand moves and out-of-range lanes are refused in a race
+- the pitch's demo on MC_RTT: plain vs hardened Wiener on 4x4 at 4x speed, the top 10 units killed at 90 s:
+
+| | First 90 s | The 180 s after the top 10 units die |
+|---|---|---|
+| plain Wiener | 1.61 bits/s (55 right, 18 wrong) | 0.00 (51 right, 93 wrong) |
+| hardened Wiener | 1.65 (57, 19) | 0.33 (81, 66) |
+
+Step 25 had this fault on from the start and found 0 and 0.34, so the same thing happens when it hits mid-session. Two lanes at 4x kept time exactly (67.5 s for 270 s of simulation, steps at most 0.6 ms late at p99).
 
 ## Getting started
 
