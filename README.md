@@ -795,6 +795,54 @@ Bugs found on the way, all fixed:
 - the first chunk after connecting (whatever queued up meanwhile) showed as a ~600 ms delay spike
 - an error while searching for streams would silently stop the view from finding new ones; it now shows the error and keeps trying
 
+## An encoding model for the simulator (step 21)
+
+First piece of the closed-loop simulator. A decoder turns spikes into movement; the simulator needs the opposite, something that turns an intended movement into spikes, so a simulated user can "drive" a decoder. The question for this step: how much of real motor cortex does a simple tuning model actually capture, and is it close enough to trust?
+
+Data is MC_RTT (DANDI 000129): a monkey reaching to random targets, 130 units from motor cortex, 649 s. Everything is fit on the NLB train chunks and checked on the val chunks.
+
+The model: each unit's rate in a 20 ms bin is Poisson, with log rate = baseline + tuning to hand velocity, speed and position (Moran & Schwartz 1999 style), plus a few shared hidden factors that drift slowly and push groups of units up and down together. The factors are fit with factor analysis on what the tuning model leaves over, and each one gets its own timescale.
+
+### Results
+
+Neurons lead the hand by **160 ms** (best lag on the train chunks), which is about what you'd expect for motor cortex.
+
+| Features | Bits per spike (val) | Units above 0.05 |
+|---|---|---|
+| Velocity | 0.022 | 22 |
+| Velocity + speed | 0.068 | 61 |
+| Velocity + speed + position | 0.089 | 77 |
+
+Velocity alone barely does anything here. The hand is still 42% of the time in this task, and speed is what tells a unit "moving or not". The simulator uses all three.
+
+Simulated spikes vs real on the val chunks (117 units with 50+ val spikes, 5 seeds):
+
+| Shared factors | Mean rate, sim / real | Fano factor (real 1.11) | Noise correlation (real 0.039) | Noise pattern match | Wiener R², sim → sim | sim → real |
+|---|---|---|---|---|---|---|
+| 0 | 1.01 | 1.05 | 0.000 | 0.00 | 0.39 | 0.29 |
+| 1 | 1.02 | 1.08 | 0.032 | 0.63 | 0.35 | 0.31 |
+| 4 | 1.01 | 1.10 | 0.031 | 0.65 | 0.32 | 0.33 |
+| 8 (chosen) | 1.01 | 1.11 | 0.031 | 0.66 | 0.33 | 0.34 |
+
+A Wiener filter trained and tested on the real data gets **0.40**.
+
+- **Rates and variability match.** Mean rates correlate 0.997 with the real ones, and with 8 factors the Fano factor is right on.
+- **Who-fires-with-whom mostly matches.** The real noise correlation pattern only agrees with itself at 0.57 across the two halves of the val data, so the best any model could score against it is about 0.85. The simulation gets 0.66.
+- **With shared noise, simulated spikes are harder to decode than real ones**: 0.33 vs 0.40. Without it they're about as easy (0.39), but then there are no noise correlations at all, which isn't real either. My guess (not tested yet): in real cortex a lot of the shared variability sits in directions that don't get in the way of the movement signal, and factor analysis matches which units move together without matching that. Practically, closed-loop scores from the simulator will be on the pessimistic side.
+- **A decoder trained on simulated spikes works on real ones** (0.34), better than one trained on simulated spikes with no shared noise (0.29).
+- 8 factors was picked by 5-fold cross-validation on the train chunks; 4 to 16 are all within a hair of each other.
+
+Bugs found on the way, all fixed and tested:
+- the first version said the shared noise changed about twice as fast as it does, because the factor estimates are noisy and that eats into their correlation from one window to the next. Using the ratio of the lag-2 to lag-1 correlation cancels the noise (recovers 0.975-0.978 on synthetic data where the truth is 0.98, was 0.959)
+- a unit firing at 0.08 Hz got a huge shared-noise gain (its loading is mostly noise, then divided by the square root of its tiny rate), and one seed made it fire 181 spikes in one 20 ms bin. That single burst dragged a real-trained decoder's R² on simulated data to -0.62. Units under 1 Hz (37 of 130) now get no shared noise
+- plain Poisson spikes have no refractory period. The real data never has 4+ spikes from one unit in a 20 ms bin; the simulation did that about once a second across the array. A simulated unit now never fires more in a bin than it did in the real recording
+
+```bash
+python experiments/encoding_model.py
+```
+
+The NWB file goes in `data/raw/dandi/000129/` (from https://dandiarchive.org/dandiset/000129, 50 MB).
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -898,6 +946,7 @@ neuromirror/
   view.py           live view server: finds streams, keeps the last 30 s, serves view.html
   spike_scenarios.py reproducible spike stress scenarios (dropout, sorting errors, drift, jitter)
   spike_benchmark.py the live benchmark for spike decoders: tasks, conditions, bootstrap CIs, live checks
+  encoding.py       encoding model for the simulator: Poisson tuning plus shared slow factors, fit and simulate
 experiments/        runnable analyses
 tests/
 ```
@@ -927,6 +976,10 @@ OpenNeuro datasets used in the benchmark (all CC0):
 The P300 decoder follows Blankertz, B., Lemm, S., Treder, M., Haufe, S., Müller, K.-R. (2011). Single-trial analysis and classification of ERP components: a tutorial. *NeuroImage*, 56(2), 814-825.
 
 Area2_Bump (DANDI 000127, CC-BY-4.0): Chowdhury, R.H., Glaser, J.I., Miller, L.E. (2020). Area 2 of primary somatosensory cortex encodes kinematics of the whole arm. *eLife*, 9, e48198. Packaged by the Neural Latents Benchmark: Pei, F., et al. (2021). Neural Latents Benchmark '21. arXiv:2109.04463.
+
+MC_RTT (DANDI 000129, CC-BY-4.0): O'Doherty, J.E., Cardoso, M.M.B., Makin, J.G., Sabes, P.N. (2017). Nonhuman primate reaching with multichannel sensorimotor cortex electrophysiology. Zenodo. doi:10.5281/zenodo.3854034. Makin, J.G., O'Doherty, J.E., Cardoso, M.M.B., Sabes, P.N. (2018). Superior arm-movement decoding from cortex with a new, unsupervised-learning algorithm. *Journal of Neural Engineering*, 15(2), 026010. Packaged by the Neural Latents Benchmark (Pei et al. 2021, above).
+
+The encoding model's tuning follows Moran, D.W., Schwartz, A.B. (1999). Motor cortical representation of speed and direction during reaching. *Journal of Neurophysiology*, 82(5), 2676-2692.
 
 The Kalman decoder follows Wu, W., Gao, Y., Bienenstock, E., Donoghue, J.P., Black, M.J. (2006). Bayesian population decoding of motor cortical activity using a Kalman filter. *Neural Computation*, 18(1), 80-118. Watermarks: Akidau, T., et al. (2015). The Dataflow Model. *Proceedings of the VLDB Endowment*, 8(12), 1792-1803.
 

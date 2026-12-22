@@ -1,0 +1,177 @@
+{
+ "bins": 32455,
+ "units": 130,
+ "bin ms": 20,
+ "still fraction": 0.42064396857186875,
+ "lag sweep, train bits per spike": {
+  "0": 0.03857539348370919,
+  "20": 0.04385388268722726,
+  "40": 0.049762907220253956,
+  "60": 0.05606279597573558,
+  "80": 0.0623315851839583,
+  "100": 0.06802892101751444,
+  "120": 0.07267253138030846,
+  "140": 0.07585553828536734,
+  "160": 0.0772104382282438,
+  "180": 0.0764206927853029,
+  "200": 0.07331067845424061,
+  "220": 0.06795578464265119,
+  "240": 0.06079667879107133,
+  "260": 0.052486182985536166,
+  "280": 0.04371049167475314,
+  "300": 0.035190136970971425
+ },
+ "lag ms": 160,
+ "units with 50+ val spikes": 117,
+ "feature sets, val": {
+  "velocity": {
+   "bits per spike": 0.022343793165902227,
+   "median unit": 0.008867757265453309,
+   "units above 0.05": 22
+  },
+  "velocity + speed": {
+   "bits per spike": 0.06837373635122078,
+   "median unit": 0.046828725154723194,
+   "units above 0.05": 61
+  },
+  "velocity + speed + position": {
+   "bits per spike": 0.08948987332353596,
+   "median unit": 0.06996658896232555,
+   "units above 0.05": 77
+  }
+ },
+ "units with shared noise (1 Hz or more)": 93,
+ "factor cross-validation, train": {
+  "1": -133.71621747141356,
+  "2": -133.45917055675298,
+  "4": -133.29097258442792,
+  "8": -133.27372545061593,
+  "16": -133.30465480742836
+ },
+ "factors chosen": 8,
+ "noise pattern, real split-half": 0.5742558640732207,
+ "noise pattern, best possible match": 0.8541419601827681,
+ "Wiener decoding R2 real -> real, val": 0.4020820545584824,
+ "simulated vs real, val": {
+  "0 shared factors": {
+   "mean rate ratio, median": 1.0124508044205003,
+   "mean rate correlation": 0.9972559684059631,
+   "Fano factor, real": 1.1053987904131042,
+   "Fano factor, simulated": 1.0484944056816288,
+   "noise correlation, real mean": 0.03898771978233169,
+   "noise correlation, simulated mean": -9.254433968753244e-05,
+   "noise correlation pattern match": 0.004082740522472196,
+   "Wiener R2 sim -> sim": 0.39309562560230404,
+   "Wiener R2 sim -> real": 0.290967603652895,
+   "Wiener R2 real -> sim": 0.31829514073971077,
+   "Wiener R2 sim -> sim, seed sd": 0.016200772135634107,
+   "timescale ms": []
+  },
+  "1 shared factors": {
+   "mean rate ratio, median": 1.0174362656420561,
+   "mean rate correlation": 0.9972203776376883,
+   "Fano factor, real": 1.1053987904131042,
+   "Fano factor, simulated": 1.0788147054434456,
+   "noise correlation, real mean": 0.03898771978233169,
+   "noise correlation, simulated mean": 0.031638661729787035,
+   "noise correlation pattern match": 0.6325790512683278,
+   "Wiener R2 sim -> sim": 0.3503399153248592,
+   "Wiener R2 sim -> real": 0.3119091992447415,
+   "Wiener R2 real -> sim": 0.28591233290297136,
+   "Wiener R2 sim -> sim, seed sd": 0.014831850589416815,
+   "timescale ms": [
+    307.84261915269974
+   ]
+  },
+  "2 shared factors": {
+   "mean rate ratio, median": 1.0129610235795365,
+   "mean rate correlation": 0.9974786457718394,
+   "Fano factor, real": 1.1053987904131042,
+   "Fano factor, simulated": 1.090800890087042,
+   "noise correlation, real mean": 0.03898771978233169,
+   "noise correlation, simulated mean": 0.030408475339460596,
+   "noise correlation pattern match": 0.6383979292150346,
+   "Wiener R2 sim -> sim": 0.34379840775264564,
+   "Wiener R2 sim -> real": 0.3209355684131111,
+   "Wiener R2 real -> sim": 0.28490994924540297,
+   "Wiener R2 sim -> sim, seed sd": 0.01698513785132645,
+   "timescale ms": [
+    306.43661152738633,
+    200.34191791787578
+   ]
+  },
+  "4 shared factors": {
+   "mean rate ratio, median": 1.0127014092802404,
+   "mean rate correlation": 0.9971130007508897,
+   "Fano factor, real": 1.1053987904131042,
+   "Fano factor, simulated": 1.0962164814182,
+   "noise correlation, real mean": 0.03898771978233169,
+   "noise correlation, simulated mean": 0.0306243024796539,
+   "noise correlation pattern match": 0.6540725832388773,
+   "Wiener R2 sim -> sim": 0.32253237907470567,
+   "Wiener R2 sim -> real": 0.3278848299967088,
+   "Wiener R2 real -> sim": 0.2676067119726624,
+   "Wiener R2 sim -> sim, seed sd": 0.017195565243788742,
+   "timescale ms": [
+    308.29234367891536,
+    200.767663022585,
+    78.39769722829028,
+    73.66567516304902
+   ]
+  },
+  "8 shared factors": {
+   "mean rate ratio, median": 1.009935228251589,
+   "mean rate correlation": 0.9969206661981124,
+   "Fano factor, real": 1.1053987904131042,
+   "Fano factor, simulated": 1.109789952643272,
+   "noise correlation, real mean": 0.03898771978233169,
+   "noise correlation, simulated mean": 0.03084923541112411,
+   "noise correlation pattern match": 0.6564273773790261,
+   "Wiener R2 sim -> sim": 0.3322749165310607,
+   "Wiener R2 sim -> real": 0.3351664788175661,
+   "Wiener R2 real -> sim": 0.2622891000911337,
+   "Wiener R2 sim -> sim, seed sd": 0.012530774512237516,
+   "timescale ms": [
+    309.8337752441445,
+    198.08393119449357,
+    85.08751494087672,
+    90.30717906573238,
+    150.18959045765544,
+    103.10764045885335,
+    129.62614082363194,
+    78.172686632147
+   ]
+  },
+  "16 shared factors": {
+   "mean rate ratio, median": 0.9970227183724909,
+   "mean rate correlation": 0.9969690322003972,
+   "Fano factor, real": 1.1053987904131042,
+   "Fano factor, simulated": 1.1189952598086443,
+   "noise correlation, real mean": 0.03898771978233169,
+   "noise correlation, simulated mean": 0.02914840928272704,
+   "noise correlation pattern match": 0.6496882353270566,
+   "Wiener R2 sim -> sim": 0.3217696158929151,
+   "Wiener R2 sim -> real": 0.3261321148578265,
+   "Wiener R2 real -> sim": 0.25428281197501307,
+   "Wiener R2 sim -> sim, seed sd": 0.012005347897884705,
+   "timescale ms": [
+    309.6221741000749,
+    196.86697360610233,
+    85.41795248667762,
+    89.49037257872031,
+    97.32450622413583,
+    198.86116268578175,
+    89.66015415119388,
+    136.17522637272864,
+    104.85148635618293,
+    110.68831288245836,
+    128.4848224547662,
+    133.7373524364368,
+    103.06443991323299,
+    28.77961502710688,
+    526.7505678452228,
+    155.33885517727174
+   ]
+  }
+ }
+}
