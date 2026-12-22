@@ -134,3 +134,63 @@ def test_aim_errors_bend_the_first_movement_but_the_user_still_gets_there():
         errors[aim] = np.nanmedian(reach_metrics(log["cursor"], log["velocity"], log["target"], user.dt)["initial error"])
     assert errors[0.0] < 1.0
     assert errors[0.3] > 5.0
+
+
+def test_grid_cells_tile_the_grid_and_nothing_outside_it():
+    from neuromirror.tasks import GridTask
+    task = GridTask([0])
+    for i, t in enumerate(task.targets):
+        assert task.locate(t) == i
+        assert task.locate(t + 0.0074) == i
+    assert task.locate(task.targets[0] - 0.008) is None
+    assert task.locate(task.targets[63] + 0.008) is None
+
+
+def test_holding_on_a_wrong_square_counts_as_a_wrong_selection():
+    from neuromirror.tasks import GridTask
+    task = GridTask([0, 5], hold=0.1, dt=0.02)
+    for _ in range(5):
+        task.step(task.targets[1])
+    for _ in range(5):
+        task.step(task.targets[5])
+    assert [t["selected"] for t in task.trials] == [1, 5]
+    s = task.score()
+    assert (s["correct"], s["wrong"]) == (1, 1)
+    assert s["bits per second"] == 0.0
+
+
+def test_timeouts_end_the_trial_without_a_selection():
+    from neuromirror.tasks import GridTask
+    task = GridTask([3, 4], hold=0.1, timeout=0.2, dt=0.02)
+    for _ in range(10):
+        task.step((1.0, 1.0))
+    assert task.trials[0]["selected"] is None and task.score()["timed out"] == 1
+
+
+def test_bitrate_follows_the_achieved_bitrate_formula():
+    from neuromirror.tasks import bitrate
+    assert bitrate(64, 10, 2, 8.0) == np.log2(63) * 8 / 8.0
+    assert bitrate(64, 2, 5, 8.0) == 0.0
+
+
+def test_pushing_against_a_stuck_cursor_never_passes_the_speed_limit():
+    capped = SimulatedUser(max_speed=0.44, rng=np.random.default_rng(8))
+    free = SimulatedUser(rng=np.random.default_rng(8))
+    for user in (capped, free):
+        user.top = max(np.hypot(*user.step((0.0, 0.06), (0.05, 0.1))) for _ in range(200))
+    assert capped.top <= 0.44 + 1e-12
+    assert free.top > 0.5
+
+
+def test_a_square_cannot_be_selected_again_until_the_cursor_leaves_it():
+    from neuromirror.tasks import GridTask
+    task = GridTask([0, 5, 6], hold=0.1, dt=0.02)
+    for _ in range(5):
+        task.step(task.targets[0])
+    for _ in range(20):
+        task.step(task.targets[0])
+    assert len(task.trials) == 1
+    task.step(task.targets[1])
+    for _ in range(5):
+        task.step(task.targets[0])
+    assert [t["selected"] for t in task.trials] == [0, 0]

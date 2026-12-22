@@ -1,0 +1,293 @@
+{
+ "calibration s": 300,
+ "session s": 300,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "user": {
+  "stiffness": 67.09124003326275,
+  "damping": 16.86392352932756,
+  "reaction": 0.23618950008370046,
+  "reaction_sd": 0.040695234835222006,
+  "aim": 0.24673071237568892,
+  "aim_tau": 0.2183630680168195,
+  "noise": 0.20867336318897714,
+  "tremor": 0.2649732450407992,
+  "max_speed": 0.44
+ },
+ "workspace m": 0.12,
+ "hold s": 0.45,
+ "grids": {
+  "8x8": {
+   "hand control": {
+    "bits per second": 5.366269086875481,
+    "correct": 269.3333333333333,
+    "wrong": 0.0,
+    "timed out": 0.0,
+    "bits per second by seed": [
+     5.399476197561592,
+     5.319779131914927,
+     5.379551931149925
+    ]
+   },
+   "Wiener, 200 ms history": {
+    "offline R2": 0.32265960110291564,
+    "bits per second": 0.06641422137222129,
+    "correct": 77.66666666666667,
+    "wrong": 78.33333333333333,
+    "timed out": 0.0,
+    "closed-loop R2": 0.4484715155369767,
+    "bits per second by seed": [
+     0.039848532823332776,
+     0.1593941312933311,
+     0.0
+    ]
+   },
+   "Kalman filter": {
+    "offline R2": 0.15910461901619963,
+    "bits per second": 0.0,
+    "correct": 24.666666666666668,
+    "wrong": 50.333333333333336,
+    "timed out": 3.0,
+    "closed-loop R2": 0.23231516505770497,
+    "bits per second by seed": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "6x6": {
+   "hand control": {
+    "bits per second": 4.844322849336913,
+    "correct": 283.3333333333333,
+    "wrong": 0.0,
+    "timed out": 0.0,
+    "bits per second by seed": [
+     4.855721256041235,
+     4.855721256041235,
+     4.821526035928269
+    ]
+   },
+   "Wiener, 200 ms history": {
+    "offline R2": 0.33605396591846964,
+    "bits per second": 0.9688645698673826,
+    "correct": 123.66666666666667,
+    "wrong": 67.0,
+    "timed out": 0.0,
+    "closed-loop R2": 0.47314785635577555,
+    "bits per second by seed": [
+     0.9574661631630603,
+     0.9916613832760269,
+     0.9574661631630603
+    ]
+   },
+   "Kalman filter": {
+    "offline R2": 0.17374260492520208,
+    "bits per second": 0.0,
+    "correct": 38.666666666666664,
+    "wrong": 62.0,
+    "timed out": 1.6666666666666667,
+    "closed-loop R2": 0.23968590653453412,
+    "bits per second by seed": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "4x4": {
+   "hand control": {
+    "bits per second": 3.976346428419337,
+    "correct": 305.3333333333333,
+    "wrong": 0.0,
+    "timed out": 0.0,
+    "bits per second by seed": [
+     3.9850284075206894,
+     3.9850284075206894,
+     3.9589824702166325
+    ]
+   },
+   "Wiener, 200 ms history": {
+    "offline R2": 0.36023376037469584,
+    "bits per second": 1.710349882966396,
+    "correct": 180.66666666666666,
+    "wrong": 49.333333333333336,
+    "timed out": 0.0,
+    "closed-loop R2": 0.4871991523832854,
+    "bits per second by seed": [
+     1.8492615485880322,
+     1.5236873322873223,
+     1.7581007680238334
+    ]
+   },
+   "Kalman filter": {
+    "offline R2": 0.14793628634436082,
+    "bits per second": 0.31255124764868153,
+    "correct": 74.66666666666667,
+    "wrong": 50.666666666666664,
+    "timed out": 0.3333333333333333,
+    "closed-loop R2": 0.23835624053011242,
+    "bits per second by seed": [
+     0.27348234169259633,
+     0.3385971849527383,
+     0.32557421630070993
+    ]
+   }
+  }
+ },
+ "offline vs closed loop, 4x4": {
+  "decoders": {
+   "Wiener, 20 ms history": {
+    "offline R2": 0.15690024476745873,
+    "bits per second": 0.0,
+    "correct": 68.0,
+    "wrong": 146.66666666666666,
+    "timed out": 3.6666666666666665,
+    "closed-loop R2": 0.2493903517058167,
+    "bits per second by seed": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Wiener, 60 ms history": {
+    "offline R2": 0.28461623489839816,
+    "bits per second": 0.6337844743987152,
+    "correct": 144.66666666666666,
+    "wrong": 96.0,
+    "timed out": 0.6666666666666666,
+    "closed-loop R2": 0.4223138803107003,
+    "bits per second by seed": [
+     0.5860335893412778,
+     0.6771943699054765,
+     0.6381254639493914
+    ]
+   },
+   "Wiener, 100 ms history": {
+    "offline R2": 0.3304722702101983,
+    "bits per second": 1.1069523354224136,
+    "correct": 166.0,
+    "wrong": 81.0,
+    "timed out": 0.0,
+    "closed-loop R2": 0.47508296224595714,
+    "bits per second by seed": [
+     1.7971696739799183,
+     0.6120795266453346,
+     0.9116078056419877
+    ]
+   },
+   "Wiener, 200 ms history": {
+    "offline R2": 0.36023376037469584,
+    "bits per second": 1.710349882966396,
+    "correct": 180.66666666666666,
+    "wrong": 49.333333333333336,
+    "timed out": 0.0,
+    "closed-loop R2": 0.4871991523832854,
+    "bits per second by seed": [
+     1.8492615485880322,
+     1.5236873322873223,
+     1.7581007680238334
+    ]
+   },
+   "Wiener, 400 ms history": {
+    "offline R2": 0.3547228863989342,
+    "bits per second": 1.2154770741893168,
+    "correct": 159.0,
+    "wrong": 65.66666666666667,
+    "timed out": 0.0,
+    "closed-loop R2": 0.427560360968984,
+    "bits per second by seed": [
+     1.2241590532906692,
+     1.4455495203751518,
+     0.9767226489021297
+    ]
+   },
+   "Wiener, 200 ms, heavy ridge": {
+    "offline R2": 0.30029438576686923,
+    "bits per second": 0.07813781191217038,
+    "correct": 122.0,
+    "wrong": 120.0,
+    "timed out": 0.6666666666666666,
+    "closed-loop R2": 0.36134782511721947,
+    "bits per second by seed": [
+     0.0,
+     0.16929859247636914,
+     0.06511484326014198
+    ]
+   },
+   "Kalman filter": {
+    "offline R2": 0.14793628634436082,
+    "bits per second": 0.31255124764868153,
+    "correct": 74.66666666666667,
+    "wrong": 50.666666666666664,
+    "timed out": 0.3333333333333333,
+    "closed-loop R2": 0.23835624053011242,
+    "bits per second by seed": [
+     0.27348234169259633,
+     0.3385971849527383,
+     0.32557421630070993
+    ]
+   }
+  },
+  "rank correlation, offline R2 vs bits per second": 0.8214285714285715,
+  "best offline": "Wiener, 200 ms history",
+  "best closed loop": "Wiener, 200 ms history"
+ },
+ "visual delay, Wiener 200 ms, 4x4": {
+  "60 ms": {
+   "offline R2": 0.36023376037469584,
+   "bits per second": 2.8390071661421903,
+   "correct": 231.66666666666666,
+   "wrong": 13.666666666666666,
+   "timed out": 0.0,
+   "closed-loop R2": 0.473095083550038,
+   "bits per second by seed": [
+    2.9431909153584175,
+    2.8129612288381334,
+    2.7608693542300196
+   ]
+  },
+  "120 ms": {
+   "offline R2": 0.36023376037469584,
+   "bits per second": 1.710349882966396,
+   "correct": 180.66666666666666,
+   "wrong": 49.333333333333336,
+   "timed out": 0.0,
+   "closed-loop R2": 0.4871991523832854,
+   "bits per second by seed": [
+    1.8492615485880322,
+    1.5236873322873223,
+    1.7581007680238334
+   ]
+  },
+  "180 ms": {
+   "offline R2": 0.36023376037469584,
+   "bits per second": 0.2691413521419202,
+   "correct": 126.0,
+   "wrong": 105.33333333333333,
+   "timed out": 0.0,
+   "closed-loop R2": 0.45396870992861277,
+   "bits per second by seed": [
+    0.07813781191217037,
+    0.27348234169259633,
+    0.45580390282099387
+   ]
+  },
+  "240 ms": {
+   "offline R2": 0.36023376037469584,
+   "bits per second": 0.0,
+   "correct": 94.33333333333333,
+   "wrong": 155.0,
+   "timed out": 0.0,
+   "closed-loop R2": 0.4142317012123033,
+   "bits per second by seed": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

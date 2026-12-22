@@ -44,6 +44,74 @@ class TargetTask:
             self.index, self.held = self.index + 1, 0
 
 
+class GridTask:
+    def __init__(self, sequence, n=8, spacing=0.015, center=(0.0, 0.06), hold=0.45, timeout=10.0, dt=0.02):
+        self.targets = grid_targets(n, spacing, center)
+        self.sequence = list(sequence)
+        self.n, self.spacing, self.dt = n, spacing, dt
+        self.origin = np.asarray(center) - (n - 1) / 2 * spacing
+        self.hold_steps, self.timeout_steps = int(round(hold / dt)), int(round(timeout / dt))
+        self.index = self.steps = self.trial_steps = self.held = 0
+        self.cell = self.locked = None
+        self.trials = []
+
+    @property
+    def done(self):
+        return self.index >= len(self.sequence)
+
+    @property
+    def target_index(self):
+        return self.sequence[min(self.index, len(self.sequence) - 1)]
+
+    @property
+    def target(self):
+        return self.targets[self.target_index]
+
+    def locate(self, cursor):
+        col, row = np.floor((np.asarray(cursor) - self.origin) / self.spacing + 0.5).astype(int)
+        return int(row * self.n + col) if 0 <= col < self.n and 0 <= row < self.n else None
+
+    def finish(self, selected):
+        self.trials.append({"target": self.target_index, "selected": selected, "steps": self.trial_steps,
+                            "end": self.steps})
+        self.index += 1
+        self.trial_steps = self.held = 0
+        self.cell = None
+        if selected is not None:
+            self.locked = selected
+
+    def step(self, cursor):
+        self.steps += 1
+        if self.done:
+            return None
+        self.trial_steps += 1
+        cell = self.locate(cursor)
+        if cell != self.locked:
+            self.locked = None
+        if cell is not None and cell == self.locked:
+            cell = None
+        self.held = self.held + 1 if cell is not None and cell == self.cell else int(cell is not None)
+        self.cell = cell
+        if self.held >= self.hold_steps:
+            self.finish(cell)
+            return cell
+        if self.trial_steps >= self.timeout_steps:
+            self.finish(None)
+        return None
+
+    def score(self):
+        correct = sum(t["selected"] == t["target"] for t in self.trials)
+        wrong = sum(t["selected"] is not None and t["selected"] != t["target"] for t in self.trials)
+        seconds = self.steps * self.dt
+        return {"trials": len(self.trials), "correct": correct, "wrong": wrong,
+                "timed out": sum(t["selected"] is None for t in self.trials), "seconds": seconds,
+                "bits per second": bitrate(len(self.targets), correct, wrong, seconds)}
+
+
+def bitrate(n_targets, correct, wrong, seconds):
+    return float(np.log2(n_targets - 1) * max(correct - wrong, 0) / seconds) if seconds > 0 else 0.0
+
+
 def hand_control(user, task, start, max_steps):
     cursor = np.asarray(start, dtype=float)
     log = {"cursor": [], "velocity": [], "target": []}

@@ -106,3 +106,22 @@ class EncodingModel:
             g = self.gains
             eta = eta + self.latent(len(features), rng) @ g.T - 0.5 * (g**2).sum(axis=1)
         return np.minimum(rng.poisson(np.exp(eta)), self.ceiling)
+
+    def live(self, rng, shared=True):
+        return LiveEncoder(self, rng, shared)
+
+
+class LiveEncoder:
+    def __init__(self, model, rng, shared=True):
+        self.model, self.rng = model, rng
+        self.shared = shared and model.factors > 0
+        self.z = rng.standard_normal(model.factors) if self.shared else None
+        self.correction = 0.5 * (model.gains**2).sum(axis=1)
+
+    def step(self, features):
+        m = self.model
+        eta = m.log_rates(np.asarray(features, dtype=float)[None, :])[0]
+        if self.shared:
+            eta = eta + m.gains @ self.z - self.correction
+            self.z = m.persistence * self.z + np.sqrt(1 - m.persistence**2) * self.rng.standard_normal(m.factors)
+        return np.minimum(self.rng.poisson(np.exp(eta)), m.ceiling)

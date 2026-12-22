@@ -5,11 +5,11 @@ import numpy as np
 
 class SimulatedUser:
     def __init__(self, stiffness=60.0, damping=15.0, reaction=0.25, reaction_sd=0.0, aim=0.0, aim_tau=0.2,
-                 noise=0.0, tremor=0.0, delay=0.12, dt=0.02, rng=None):
+                 noise=0.0, tremor=0.0, max_speed=np.inf, delay=0.12, dt=0.02, rng=None):
         self.stiffness, self.damping, self.dt = stiffness, damping, dt
         self.reaction, self.reaction_sd = reaction, reaction_sd
         self.aim, self.aim_decay = aim, np.exp(-dt / aim_tau)
-        self.noise, self.tremor = noise, tremor
+        self.noise, self.tremor, self.max_speed = noise, tremor, max_speed
         self.delay_steps = int(round(delay / dt))
         self.rng = rng if rng is not None else np.random.default_rng()
         self.reset()
@@ -58,6 +58,9 @@ class SimulatedUser:
         push = self.stiffness * (aim - estimate) - self.damping * seen_velocity
         push = push + (self.noise * np.abs(push) + self.tremor) * self.rng.standard_normal(2)
         self.velocity = self.velocity + self.dt * push
+        speed = np.hypot(*self.velocity)
+        if speed > self.max_speed:
+            self.velocity = self.velocity * (self.max_speed / speed)
         if self.delay_steps:
             self.commands.append(self.velocity.copy())
         return self.velocity.copy()

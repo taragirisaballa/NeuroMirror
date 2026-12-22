@@ -890,6 +890,64 @@ Things that were wrong on the way:
 python experiments/simulated_user.py
 ```
 
+## Closing the loop (step 23)
+
+Everything together: every 20 ms the simulated user looks at the cursor and decides where to push, the encoding model turns that push into spikes from 130 units, a decoder turns the spikes into a velocity, and the cursor moves by that velocity. Nothing in the loop knows what the user wanted except through the spikes.
+
+Like a real session it starts with calibration: 5 minutes where the cursor follows the user's intention perfectly while the "implant" records, then the decoder is fit on that and takes over. Offline R² is the decoder on 2 more minutes of calibration-style data; closed-loop performance is 5 minutes of the decoder actually driving.
+
+The task is a grid: hold the cursor on any square for 450 ms and that square is selected, right or wrong, then a new target lights up (10 s timeout). The score is achieved bitrate, log2(N-1) x (correct - wrong) / time (Nuyujukian et al. 2015). A square you just selected can't be selected again until the cursor leaves it; without that, a slow cursor that couldn't get out of a square within 450 ms got charged a wrong selection, and on the 4x4 grid that was 104 of 158 "errors".
+
+The question for this step is the one Cunningham et al. (2011) asked with their own closed-loop simulator, where real people drove a cursor through simulated neurons: does offline accuracy predict how well a decoder actually works in closed loop? Here the person is simulated too, which makes it cheap to run thousands of sessions but means everything rests on how good the simulated user is.
+
+### Results
+
+Mean of 3 seeds, 5 min each. Same 12 cm workspace, cut into more or fewer squares:
+
+| Grid | Hand control | Wiener (200 ms) | Kalman |
+|---|---|---|---|
+| 8x8, 15 mm squares (MC_RTT's) | 5.37 bits/s | 0.07 | 0.00 |
+| 6x6, 20 mm | 4.84 | 0.97 | 0.00 |
+| 4x4, 30 mm | 3.98 | 1.71 | 0.31 |
+
+Hand control gets the most out of many small targets; decoders need big ones. On MC_RTT's own grid neither decoder gets anywhere: the decoded cursor jitters at 4-7 cm/s while the user is trying to hold still, which drifts it out of a 15 mm square in a 450 ms hold.
+
+Seven decoders on the 4x4 grid, same calibration data:
+
+| Decoder | Offline R² | Bits/s | By seed |
+|---|---|---|---|
+| Wiener, 200 ms history | 0.360 | 1.71 | 1.85, 1.52, 1.76 |
+| Wiener, 400 ms history | 0.355 | 1.22 | 1.22, 1.45, 0.98 |
+| Wiener, 100 ms history | 0.330 | 1.11 | 1.80, 0.61, 0.91 |
+| Wiener, 200 ms, heavy ridge | 0.300 | 0.08 | 0.00, 0.17, 0.07 |
+| Wiener, 60 ms history | 0.285 | 0.63 | 0.59, 0.68, 0.64 |
+| Wiener, 20 ms history | 0.157 | 0.00 | 0, 0, 0 |
+| Kalman | 0.148 | 0.31 | 0.27, 0.34, 0.33 |
+
+- **Offline R² gets the rough order right** (rank correlation 0.82, and the best offline decoder is also the best in closed loop), **but misses differences of 10x.**
+- **Heavy ridge** is better offline than the 60 ms Wiener and 8x worse driving. Heavy regularization shrinks the output, so the cursor crawls. R² barely notices; a user feels it right away.
+- **Kalman** is worse offline than the 20 ms Wiener but actually selects targets, because its smoothing keeps the cursor steady enough to hold.
+- **400 ms vs 200 ms history**: same offline R², 30% fewer bits. The longer history adds lag, and lag is what closed loop punishes.
+- Those three hold in every seed. The 100 ms row bounces around too much to say anything about.
+
+So in simulation too, offline accuracy misses gain, lag and jitter at rest, and those decide how usable a decoder is. Which is the case for testing decoders in a loop at all.
+
+### The visual delay matters a lot
+
+| User's visual delay | 60 ms | 120 ms (used above) | 180 ms | 240 ms |
+|---|---|---|---|---|
+| Bits/s, Wiener 200 ms, 4x4 | 2.84 | 1.71 | 0.27 | 0.00 |
+
+That's the one parameter I took from the literature instead of the data, because hand control can't tell you the delay (step 22). The user's spring and damping were fit to hand control, where the delay doesn't matter; with a noisy cursor and a longer delay it overcorrects. My guess (not tested yet): a real person slows down when the cursor is hard to control, and this user doesn't adapt. Until it does, the absolute bits/s here lean on that 120 ms, and comparisons between decoders at the same delay are the trustworthy part.
+
+Bugs found on the way, all fixed and tested:
+- with a sluggish decoder the user kept adding to its push and reached 2 m/s, 8x the fastest real reach, which also pushed the encoder far outside the speeds it was fit on. The user now tops out at 0.44 m/s, the 99.9th percentile of the monkey's real finger speed
+- the square-lock above, and a timeout used to clear the lock, which let a frozen cursor re-select its square after every timeout
+
+```bash
+python experiments/closed_loop.py
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -995,7 +1053,8 @@ neuromirror/
   spike_benchmark.py the live benchmark for spike decoders: tasks, conditions, bootstrap CIs, live checks
   encoding.py       encoding model for the simulator: Poisson tuning plus shared slow factors, fit and simulate
   user.py           simulated BCI user: delayed vision, forward model, feedback control, reaction time, aim error, noise
-  tasks.py          the target grid task with a hold, and reach measurements for real and simulated cursors
+  tasks.py          target and grid selection tasks with a hold, achieved bitrate, reach measurements
+  closed_loop.py    the loop: simulated user -> encoding model -> decoder -> cursor -> task, every 20 ms
 experiments/        runnable analyses
 tests/
 ```
@@ -1027,6 +1086,8 @@ The P300 decoder follows Blankertz, B., Lemm, S., Treder, M., Haufe, S., Müller
 Area2_Bump (DANDI 000127, CC-BY-4.0): Chowdhury, R.H., Glaser, J.I., Miller, L.E. (2020). Area 2 of primary somatosensory cortex encodes kinematics of the whole arm. *eLife*, 9, e48198. Packaged by the Neural Latents Benchmark: Pei, F., et al. (2021). Neural Latents Benchmark '21. arXiv:2109.04463.
 
 MC_RTT (DANDI 000129, CC-BY-4.0): O'Doherty, J.E., Cardoso, M.M.B., Makin, J.G., Sabes, P.N. (2017). Nonhuman primate reaching with multichannel sensorimotor cortex electrophysiology. Zenodo. doi:10.5281/zenodo.3854034. Makin, J.G., O'Doherty, J.E., Cardoso, M.M.B., Sabes, P.N. (2018). Superior arm-movement decoding from cortex with a new, unsupervised-learning algorithm. *Journal of Neural Engineering*, 15(2), 026010. Packaged by the Neural Latents Benchmark (Pei et al. 2021, above).
+
+The closed-loop question follows Cunningham, J.P., Nuyujukian, P., Gilja, V., Chestek, C.A., Ryu, S.I., Shenoy, K.V. (2011). A closed-loop human simulator for investigating the role of feedback control in brain-machine interfaces. *Journal of Neurophysiology*, 105(4), 1932-1949. Achieved bitrate is from Nuyujukian, P., Fan, J.M., Kao, J.C., Ryu, S.I., Shenoy, K.V. (2015). A high-performance keyboard neural prosthesis enabled by task optimization. *IEEE Transactions on Biomedical Engineering*, 62(1), 21-29.
 
 The simulated user's forward model follows Wolpert, D.M., Ghahramani, Z., Jordan, M.I. (1995). An internal model for sensorimotor integration. *Science*, 269(5232), 1880-1882. Its motor noise follows Harris, C.M., Wolpert, D.M. (1998). Signal-dependent noise determines motor planning. *Nature*, 394(6695), 780-784.
 

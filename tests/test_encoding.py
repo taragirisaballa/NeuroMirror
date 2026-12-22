@@ -106,3 +106,25 @@ def test_simulated_counts_never_pass_the_most_seen_in_training():
     simulated = fitted.simulate(v, np.random.default_rng(8))
     assert (simulated <= counts.max(axis=0)).all()
     assert (simulated == counts.max(axis=0)).any()
+
+
+def test_live_encoder_matches_the_batch_simulation():
+    rng = np.random.default_rng(10)
+    v, truth = synthetic(rng, n=40000)
+    batch = truth.simulate(v, np.random.default_rng(11))
+    live = truth.live(np.random.default_rng(12))
+    stepped = np.array([live.step(row) for row in v])
+    np.testing.assert_allclose(stepped.mean(axis=0), batch.mean(axis=0), rtol=0.15)
+    pool = lambda c: pooled(c, 5)
+    shared_corr = lambda c: np.corrcoef(pool(c).T)[np.triu_indices(c.shape[1], 1)].mean()
+    assert abs(shared_corr(stepped) - shared_corr(batch)) < 0.02
+    assert shared_corr(stepped) > 0.05
+
+
+def test_live_encoder_without_shared_noise_uses_the_tuning_alone():
+    rng = np.random.default_rng(13)
+    v, truth = synthetic(rng, n=20000)
+    live = truth.live(np.random.default_rng(14), shared=False)
+    stepped = np.array([live.step(row) for row in v])
+    np.testing.assert_allclose(stepped.mean(axis=0), truth.rates(v).mean(axis=0), rtol=0.1)
+    assert abs(np.corrcoef(pooled(stepped - truth.rates(v), 5).T)[np.triu_indices(30, 1)].mean()) < 0.01
