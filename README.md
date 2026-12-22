@@ -843,6 +843,53 @@ python experiments/encoding_model.py
 
 The NWB file goes in `data/raw/dandi/000129/` (from https://dandiarchive.org/dandiset/000129, 50 MB).
 
+## A simulated user (step 22)
+
+The other half of the loop. In a real BCI session a person looks at the cursor, tries to move it toward the target, sees where it actually went, and corrects, 50 times a second. The encoding model turns an intention into spikes; this is the thing that has the intention. The question for this step: can a simple feedback controller with a visual delay reach the way the real monkey does?
+
+MC_RTT is a hand-control session (the cursor follows the finger), so it doubles as ground truth for what reaching looks like with a perfect decoder. The task rules came out of the data too: an 8x8 grid of 15 mm square targets, and a target counts once the cursor has stayed on it for 450 ms (99.4% of real reaches end inside a 15 mm square, after a 458-477 ms final stay).
+
+The user, every 20 ms:
+- sees the cursor as it was 120 ms ago and adds up its own commands since then to guess where the cursor is now (an internal forward model, Wolpert et al. 1995)
+- pushes toward the target like a spring, and damps the motion it *sees* (more on why below)
+- reacts to a new target after a reaction time drawn fresh for each one
+- aims a little off at first, by an amount that grows with distance, and corrects as it goes
+- has motor noise that grows with how hard it's pushing (Harris & Wolpert 1998), plus a small constant tremor
+
+Eight parameters, fit by matching the real reaches on the first half of the session (272 reaches) and checked on the second half (273). The visual delay stays at 120 ms: with a perfect decoder the forward model is exact, so hand control can't tell you the delay. It'll matter once the decoder makes mistakes.
+
+### Results
+
+Second half of the session, never used for fitting:
+
+| | Real | Simulated |
+|---|---|---|
+| Reaction time (speed past 5 cm/s), median | 0.26 s | 0.24 s |
+| Reaction time p10 / p90 | 0.20 / 0.34 s | 0.20 / 0.30 s |
+| Time until it enters the target, median | 0.64 s | 0.68 s |
+| Same, p10 / p90 | 0.46 / 0.96 s | 0.50 / 0.88 s |
+| Peak speed per metre of reach distance | 3.0 | 3.1 |
+| Peak speed, median | 0.24 m/s | 0.18 m/s |
+| Straightness up to entering the target, median / p10 | 0.945 / 0.73 | 0.941 / 0.85 |
+| Hand wander while holding on the target | 8 mm | 8 mm |
+| First-movement direction error, median / p90 | 13° / 41° | 8° / 21° |
+| Time per target | 1.10 s | 1.10 s |
+
+Fitted: reaction 236 ± 41 ms, aim error 25% of the distance fading with a 218 ms time constant, stiffness 67 /s², damping 16.9 /s.
+
+- **Timing and the hold match well**, and every simulated target was acquired. The hold matters a lot here: in a BCI, selecting a target means sitting still on it, and a user who sat perfectly still would make every decoder look better at that than it is.
+- **The monkey is faster and sloppier.** Its first movement is off by more (13° vs 8°, and a long tail of big misses), its peak speed is a third higher, and it corrects more, which lands it on the target in about the same time. The model settles on slower and better aimed. I'm leaving that rather than adding parameters until it fits; it means the simulated user is a bit too tidy.
+- The fit and test halves come out the same, so it isn't memorizing the first half.
+
+Things that were wrong on the way:
+- the first version damped its own intended velocity. With a decoder that has a constant bias, that leaves the cursor sitting 9 mm off target forever (more than half a target width), because to cancel a bias you have to keep pushing and the damping keeps pulling the push back to zero. A person damps the motion they see. Fixed, and there's a test with a biased decoder
+- my straightness measure first counted the hold: a real hand wanders 8 mm during a hold, the first simulated one sat perfectly still, so the real reaches looked curvier than they are (0.86 vs 0.94 once you stop at the target edge). That's also what showed the user needed tremor
+- the first fit had one fixed reaction time, so every simulated reach started at exactly 300 ms
+
+```bash
+python experiments/simulated_user.py
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -947,6 +994,8 @@ neuromirror/
   spike_scenarios.py reproducible spike stress scenarios (dropout, sorting errors, drift, jitter)
   spike_benchmark.py the live benchmark for spike decoders: tasks, conditions, bootstrap CIs, live checks
   encoding.py       encoding model for the simulator: Poisson tuning plus shared slow factors, fit and simulate
+  user.py           simulated BCI user: delayed vision, forward model, feedback control, reaction time, aim error, noise
+  tasks.py          the target grid task with a hold, and reach measurements for real and simulated cursors
 experiments/        runnable analyses
 tests/
 ```
@@ -978,6 +1027,8 @@ The P300 decoder follows Blankertz, B., Lemm, S., Treder, M., Haufe, S., Müller
 Area2_Bump (DANDI 000127, CC-BY-4.0): Chowdhury, R.H., Glaser, J.I., Miller, L.E. (2020). Area 2 of primary somatosensory cortex encodes kinematics of the whole arm. *eLife*, 9, e48198. Packaged by the Neural Latents Benchmark: Pei, F., et al. (2021). Neural Latents Benchmark '21. arXiv:2109.04463.
 
 MC_RTT (DANDI 000129, CC-BY-4.0): O'Doherty, J.E., Cardoso, M.M.B., Makin, J.G., Sabes, P.N. (2017). Nonhuman primate reaching with multichannel sensorimotor cortex electrophysiology. Zenodo. doi:10.5281/zenodo.3854034. Makin, J.G., O'Doherty, J.E., Cardoso, M.M.B., Sabes, P.N. (2018). Superior arm-movement decoding from cortex with a new, unsupervised-learning algorithm. *Journal of Neural Engineering*, 15(2), 026010. Packaged by the Neural Latents Benchmark (Pei et al. 2021, above).
+
+The simulated user's forward model follows Wolpert, D.M., Ghahramani, Z., Jordan, M.I. (1995). An internal model for sensorimotor integration. *Science*, 269(5232), 1880-1882. Its motor noise follows Harris, C.M., Wolpert, D.M. (1998). Signal-dependent noise determines motor planning. *Nature*, 394(6695), 780-784.
 
 The encoding model's tuning follows Moran, D.W., Schwartz, A.B. (1999). Motor cortical representation of speed and direction during reaching. *Journal of Neurophysiology*, 82(5), 2676-2692.
 

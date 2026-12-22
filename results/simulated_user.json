@@ -1,0 +1,104 @@
+{
+ "bin s": 0.02,
+ "reaches": {
+  "fit": 272,
+  "test": 273
+ },
+ "parameters": {
+  "stiffness": 67.09124003326275,
+  "damping": 16.86392352932756,
+  "reaction": 0.23618950008370046,
+  "reaction_sd": 0.040695234835222006,
+  "aim": 0.24673071237568892,
+  "aim_tau": 0.2183630680168195,
+  "noise": 0.20867336318897714,
+  "tremor": 0.2649732450407992
+ },
+ "visual delay s (fixed)": 0.12,
+ "fit loss": 0.5899866590936491,
+ "fitted on": [
+  "onset median",
+  "onset p10",
+  "onset p90",
+  "acquire median",
+  "acquire p10",
+  "acquire p90",
+  "peak speed median",
+  "peak speed per metre",
+  "path efficiency median",
+  "path efficiency p10",
+  "hold path median",
+  "initial error median",
+  "initial error p90"
+ ],
+ "fit": {
+  "real": {
+   "onset median": 0.26,
+   "onset p10": 0.2,
+   "onset p90": 0.34,
+   "acquire median": 0.66,
+   "acquire p10": 0.48,
+   "acquire p90": 1.04,
+   "peak speed median": 0.22258593917537234,
+   "peak speed per metre": 3.188301474764437,
+   "path efficiency median": 0.9373364281717097,
+   "path efficiency p10": 0.7165097577899062,
+   "hold path median": 0.008191175915315192,
+   "initial error median": 14.87775373080866,
+   "initial error p90": 42.863285705917235,
+   "interval median": 1.1300000000000001
+  },
+  "simulated": {
+   "onset median": 0.24,
+   "onset p10": 0.2,
+   "onset p90": 0.32,
+   "acquire median": 0.66,
+   "acquire p10": 0.48,
+   "acquire p90": 0.88,
+   "peak speed median": 0.17329348450770943,
+   "peak speed per metre": 3.0547941087417043,
+   "path efficiency median": 0.9376301569265371,
+   "path efficiency p10": 0.8317746978768009,
+   "hold path median": 0.007988774506408277,
+   "initial error median": 8.20400775494605,
+   "initial error p90": 20.245490437805064,
+   "interval median": 1.08
+  },
+  "targets acquired": 1.0
+ },
+ "test": {
+  "real": {
+   "onset median": 0.26,
+   "onset p10": 0.2,
+   "onset p90": 0.34,
+   "acquire median": 0.64,
+   "acquire p10": 0.46,
+   "acquire p90": 0.9640000000000003,
+   "peak speed median": 0.23785102967973015,
+   "peak speed per metre": 2.97638122101873,
+   "path efficiency median": 0.9445804893578901,
+   "path efficiency p10": 0.7321512518770998,
+   "hold path median": 0.008243316644417775,
+   "initial error median": 13.080540547368939,
+   "initial error p90": 41.01800180524468,
+   "interval median": 1.1
+  },
+  "simulated": {
+   "onset median": 0.24,
+   "onset p10": 0.2,
+   "onset p90": 0.3,
+   "acquire median": 0.68,
+   "acquire p10": 0.4980000000000001,
+   "acquire p90": 0.88,
+   "peak speed median": 0.17597966676121823,
+   "peak speed per metre": 3.078360174628751,
+   "path efficiency median": 0.9406289349701344,
+   "path efficiency p10": 0.8537487514042336,
+   "hold path median": 0.008017396881529831,
+   "initial error median": 8.027479732903885,
+   "initial error p90": 20.508523590937834,
+   "interval median": 1.1
+  },
+  "targets acquired": 1.0
+ }
+}
