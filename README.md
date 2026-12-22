@@ -1065,7 +1065,7 @@ The server runs one session in real time and talks to the browser over a WebSock
 **`session`**, on connect and whenever the session is replaced (reset or rewind):
 
 ```json
-{"type": "session", "protocol": 1, "seed": 0, "dt": 0.02,
+{"type": "session", "protocol": 1, "mode": "simulate", "seed": 0, "dt": 0.02,
  "workspace": {"low": [-0.06, 0.0], "high": [0.06, 0.12]},
  "grid": {"n": 4, "spacing": 0.03, "hold": 0.44, "timeout": 10.0, "targets": [[-0.045, 0.015], "..."]},
  "units": 130,
@@ -1075,13 +1075,15 @@ The server runs one session in real time and talks to the browser over a WebSock
  "lanes": [{"commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}]}
 ```
 
-There's one lane, or two in a race (step 29). Each lane's `commands` is its log so far: each command that changed something, with the step it took effect on. Hand moves are logged too but left out here, since there's one per step while someone drives.
+That's the simulator's; a replay's is a little different (step 30). There's one lane, or two in a race (step 29). Each lane's `commands` is its log so far: each command that changed something, with the step it took effect on. Hand moves are logged too but left out here, since there's one per step while someone drives.
 
 **`state`**, on connect and whenever a control changes:
 
 ```json
-{"type": "state", "step": 2100, "paused": false, "speed": 1.0, "loading": false}
+{"type": "state", "step": 2100, "paused": false, "speed": 1.0, "loading": false, "done": false}
 ```
+
+`done` only turns true when a replay reaches the end of its recording; the server pauses there.
 
 **`frame`**, one per 20 ms step per lane:
 
@@ -1119,17 +1121,18 @@ There's one lane, or two in a race (step 29). Each lane's `commands` is its log 
 | `{"type": "hardening", "on": true}` | hardening for that lane's decoder (ReFIT has none) |
 | `{"type": "driver", "name": "human"}` | `human` or `simulated`: who supplies the intention |
 | `{"type": "hand", "move": [0.001, -0.0005]}` | while a human drives: how far the hand moved since the last message, in workspace meters |
+| `{"type": "source", "name": "simulator"}` | replay only: decode with the decoder fit on the `recording` or on the `simulator` |
 | `{"type": "pause"}`, `{"type": "resume"}` | |
 | `{"type": "step"}` | while paused, run exactly one step |
 | `{"type": "speed", "value": 2}` | 0.25x to 8x real time |
 | `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
 | `{"type": "rewind", "step": 2000}` | go back to step 2000 (every lane) and pause; whatever happens next is a new history |
-| `{"type": "reset", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile) |
+| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate` or `replay`; `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
 
-The first five are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
+The first six are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
 
 ```bash
-neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --paused, --port
+neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --paused, --replay, --port
 ```
 
 ### Checks
@@ -1202,6 +1205,63 @@ Only simulated users race. One person can only watch one cursor, so a human driv
 
 Step 25 had this fault on from the start and found 0 and 0.34, so the same thing happens when it hits mid-session. Two lanes at 4x kept time exactly (67.5 s for 270 s of simulation, steps at most 0.6 ms late at p99).
 
+## Replay mode (step 30)
+
+Everything in steps 26-29 runs on simulated neurons. Replay mode streams the real thing instead: MC_RTT's own spikes, played back at their original 20 ms pace through the same server, with the monkey's real hand next to what the decoder reads from them. It's open loop (the monkey's cursor doesn't care what our decoder says), so there are no trials or bits/s here, just decoded vs real velocity.
+
+- **Only the last third plays.** The decoders are fit on the first two thirds, so nothing you watch was in their training data (216 s, from 432.7 s in).
+- **Two sets of decoders.** `recording` is fit on the real first two thirds; `simulator` is the one calibrated on the simulated user. Switching between them mid-replay (`source`) shows how far a decoder fit on simulated neurons gets on real ones.
+- **Faults work the same**, on the real spikes. Killing the top 10 units picks the units the recording's own Wiener filter leans on most.
+- **The score is a running R2** of the velocity that moved the cursor against the real hand velocity, over the last 30 s. The bins where the hand signal is missing (5 in the replayed part) are left out and come through as null.
+- **A race shares the spikes exactly**, since open loop nothing feeds back. Two decoders on identical input is the fairest race there is.
+- Snapshots, history, rewind, commands at any step: all the same as a simulated session. When the recording runs out the server pauses and says `done`; rewind to keep going.
+
+A replay's `session` message has `"mode": "replay"`, the 8x8 grid MC_RTT's targets sit on (15 mm squares, no hold or timeout), `recording` (where the replay starts, in seconds, and how many steps it has), `sources`, and each decoder's offline R2 for both sources. Its frames:
+
+| Field | What it is |
+|---|---|
+| `step`, `time` | steps since the replay started, and that times 0.02 s |
+| `recording_time` | where this bin is in the original recording, in seconds |
+| `hand`, `velocity`, `cursor` | the monkey's finger position, finger velocity and on-screen cursor (null in the gaps) |
+| `target` | the monkey's target, an index into `grid.targets` |
+| `decoded`, `applied` | the decoder's velocity and the one that would move a cursor after any delay fault |
+| `counts`, `lost`, `faults`, `decoder`, `hardened`, `commands` | as in the simulator |
+| `source` | `recording` or `simulator` |
+| `r2` | the running 30 s R2 (null until there's enough) |
+| `done` | this was the last bin |
+| `timing` | `faults`, `decoder` and `late` |
+
+Driving and ReFIT aren't there: there's nobody to drive, and ReFIT needs a closed loop to learn from.
+
+### Checks
+
+- live decoding over the whole replay is exactly the offline prediction, all 10,819 steps, for every decoder, plain and hardened, from both sources
+- the decoders never see the replayed part: changing those spikes doesn't change the fit (and the test fails if the split is broken on purpose)
+- the running R2 equals R2 over the last 1500 steps; gaps come through as null and stay out of it
+- the top-units fault silences exactly those 10 units from its step on; a delay holds the applied velocity back; switching source or decoder warm-starts from the last 50 bins (the test fails without the warm start)
+- frames over the server are exactly a separate replay engine's, in both race lanes; at the end the server pauses, refuses step and resume, and rewinding keeps going
+- driving, hand moves, ReFIT and a `source` outside replay are refused
+
+Problem found on the way: a missing position (NaN) counted as square 0. Turning NaN into an integer gives 0 on Apple Silicon (and a huge negative number on Intel, which is off the grid), so the 15 bins with no target all "had" target 0, but only on my laptop. A position that isn't a number is now on no square. Steps 23-25 never had a NaN cursor: rerunning them gives byte-identical results.
+
+Offline R2 on the held-out third:
+
+| | Wiener | Kalman |
+|---|---|---|
+| fit on the recording | 0.51 (hardened 0.51) | 0.12 (hardened 0.13) |
+| fit on the simulator | 0.26 (0.26) | 0.36 (0.36) |
+
+The Kalman filter fit on the recording is weak even on its own training data (0.13), so it's the model, not overfitting; step 17 saw the same thing on Area2. Oddly, the Kalman filter calibrated on the simulated user does better on the real spikes than the one fit on the real ones. I don't know why yet.
+
+Over the real server: a race of plain vs hardened Wiener (both fit on the recording) through the whole held-out third at 8x, with the top 10 units killed 72 s in:
+
+| | R2, first 72 s | R2, the 144 s after the top 10 die |
+|---|---|---|
+| plain Wiener | 0.486 | 0.361 |
+| hardened Wiener | 0.488 | 0.408 |
+
+Both lanes got identical spikes on every step, 10,819 steps took 27.0 s (exactly 216 s / 8), and the server paused itself on the last one. So on real neurons too, hardening holds on to more when the best units die, though less dramatically than in closed loop (step 29), where the user's corrections fall apart along with the decoder.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1237,9 +1297,15 @@ To see a decoder live, run the view, then the decoder, then a replay of the part
 
 ```bash
 neuromirror view --open
-neuromirror simulate
 neuromirror decode data/raw/dandi/000127/sub-Han_desc-train_behavior+ecephys.nwb
 neuromirror replay data/raw/dandi/000127/sub-Han_desc-train_behavior+ecephys.nwb --signals hand_vel --start 1482
+```
+
+The closed-loop simulator (steps 26-30) is its own server, for the browser:
+
+```bash
+neuromirror simulate             # simulated user on the grid
+neuromirror simulate --replay    # the real MC_RTT recording's last third instead
 ```
 
 `decode` takes `--model wiener|kalman`, `--hardened`, `--target` and `--fit-until`. It warns if the replay overlaps the part it was fit on.
@@ -1314,6 +1380,7 @@ neuromirror/
   loop_faults.py    implant faults applied bin by bin inside the closed loop, plus added delay
   mc_rtt.py         MC_RTT loading and the fitted encoding model the simulator uses
   simulator.py      live sessions: calibration, commands at any step, snapshots, rewind and replay
+  playback.py       replaying the real recording through the same session machinery
   server.py         the live server: paces a session in real time and talks to the browser over a WebSocket
 experiments/        runnable analyses
 tests/

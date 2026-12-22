@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from neuromirror.playback import GRID, REPLAY_DECODERS, SOURCES, ReplaySession
 from neuromirror.realtime import promote_current_thread
 from neuromirror.simulator import (DECODER_LABELS, DECODERS, DRIVERS, DT, FAULT_LABELS, Calibration, Session, Timeline,
                                    advance, snapshot)
@@ -17,7 +18,8 @@ SPEEDS = (0.25, 8.0)
 GRIDS = (2, 10)
 RESYNC_S = 1.0
 CLIENT_BACKLOG = 500
-SESSION_COMMANDS = ("fault", "decoder", "hardening", "driver", "hand")
+SESSION_COMMANDS = ("fault", "decoder", "hardening", "driver", "hand", "source")
+MODES = ("simulate", "replay")
 HISTORY_SLICE = 50
 
 
@@ -57,8 +59,15 @@ def number(message, key, kind=int):
     return kind(value)
 
 
+def lane_commands(lanes):
+    return [{"commands": [[step, command] for step, command in lane.session.commands if command["type"] != "hand"]}
+            for lane in lanes]
+
+
 def describe(lanes):
     session = lanes[0].session
+    if session.kind == "replay":
+        return describe_replay(lanes)
     cal, task = session.calibration, session.task
     low, high = task.bounds
     decoders = []
@@ -67,24 +76,43 @@ def describe(lanes):
         decoders.append({"id": name, "label": DECODER_LABELS[name], "hardening": hardening,
                          "offline_r2": {"plain": cal.offline_r2(name),
                                         "hardened": cal.offline_r2(name, True) if hardening else None}})
-    return {"type": "session", "protocol": PROTOCOL, "seed": cal.seed, "dt": DT,
+    return {"type": "session", "protocol": PROTOCOL, "mode": "simulate", "seed": cal.seed, "dt": DT,
             "workspace": {"low": [float(x) for x in low], "high": [float(x) for x in high]},
             "grid": {"n": task.n, "spacing": float(task.spacing), "hold": task.hold_steps * DT,
                      "timeout": task.timeout_steps * DT, "targets": [[float(x), float(y)] for x, y in task.targets]},
             "units": cal.n_units, "decoders": decoders,
             "faults": [{"id": key, "label": label} for key, label in FAULT_LABELS.items()],
-            "lanes": [{"commands": [[step, command] for step, command in lane.session.commands
-                                    if command["type"] != "hand"]} for lane in lanes]}
+            "lanes": lane_commands(lanes)}
+
+
+def describe_replay(lanes):
+    session = lanes[0].session
+    rec, cal = session.recording, session.calibration
+    low, high = rec.grid.bounds
+    decoders = [{"id": name, "label": DECODER_LABELS[name], "hardening": True,
+                 "offline_r2": {source: {"plain": rec.offline_r2(session.chain(name, False, source)),
+                                         "hardened": rec.offline_r2(session.chain(name, True, source))}
+                                for source in SOURCES}}
+                for name in REPLAY_DECODERS]
+    return {"type": "session", "protocol": PROTOCOL, "mode": "replay", "seed": cal.seed, "dt": DT,
+            "workspace": {"low": [float(x) for x in low], "high": [float(x) for x in high]},
+            "grid": {"n": rec.grid.n, "spacing": float(rec.grid.spacing),
+                     "targets": [[float(x), float(y)] for x, y in rec.grid.targets]},
+            "recording": {"start": rec.split * DT, "steps": len(rec.counts) - rec.split},
+            "units": rec.n_units, "decoders": decoders, "sources": list(SOURCES),
+            "faults": [{"id": key, "label": label} for key, label in FAULT_LABELS.items()],
+            "lanes": lane_commands(lanes)}
 
 
 class Live:
     def __init__(self, make_calibration, seed=0, grid=4, decoder="wiener", hardened=False, speed=1.0, paused=False,
-                 realtime=False, clock=time.monotonic):
-        self.make_calibration, self.clock, self.realtime = make_calibration, clock, realtime
+                 realtime=False, clock=time.monotonic, make_recording=None, mode="simulate"):
+        self.make_calibration, self.make_recording = make_calibration, make_recording
+        self.clock, self.realtime = clock, realtime
         self.promoted = False
-        self.config = {"seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened, "driver": "simulated",
-                       "race": None}
-        self.calibrations = {}
+        self.config = {"mode": mode, "seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened,
+                       "driver": "simulated", "source": "recording", "race": None}
+        self.calibrations, self.recording, self.scored = {}, None, set()
         self.lanes = []
         self.paused, self.loading = paused, False
         self.pacer = Pacer(DT, speed, clock())
@@ -117,19 +145,38 @@ class Live:
                 self.loading = False
         return self.calibrations[key]
 
+    async def load_recording(self, cal):
+        if self.recording is None or cal not in self.scored:
+            self.loading = True
+            self.broadcast(self.state())
+            try:
+                if self.recording is None:
+                    self.recording = await asyncio.to_thread(self.make_recording)
+                await asyncio.to_thread(describe_replay, [Timeline(ReplaySession(self.recording, cal))])
+                self.scored.add(cal)
+            finally:
+                self.loading = False
+        return self.recording
+
     async def load(self, config):
         cal = await self.calibration(config["seed"], config["grid"])
-        lanes = [Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"]))]
-        if config["race"]:
-            lanes.append(Timeline(Session(cal, config["race"]["decoder"], config["race"]["hardened"])))
+        race = [config["race"]] if config["race"] else []
+        if config["mode"] == "replay":
+            rec = await self.load_recording(cal)
+            lanes = [Timeline(ReplaySession(rec, cal, lane["decoder"], lane["hardened"], config["source"]))
+                     for lane in [config] + race]
+        else:
+            lanes = [Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"]))]
+            lanes += [Timeline(Session(cal, lane["decoder"], lane["hardened"])) for lane in race]
         self.lanes, self.config = lanes, config
         self.pacer.reset(self.clock())
         self.changed.set()
 
     def state(self):
         step = self.lanes[0].session.steps if self.lanes else 0
+        done = self.lanes[0].session.done if self.lanes else False
         return {"type": "state", "step": step, "paused": self.paused, "speed": self.pacer.speed,
-                "loading": self.loading}
+                "loading": self.loading, "done": done}
 
     def broadcast(self, message):
         text = json.dumps(message)
@@ -152,6 +199,9 @@ class Live:
             frame = timeline.step()
             self.broadcast({"type": "frame", "lane": lane, **frame,
                             "timing": {**timeline.session.timing, "late": late}})
+        if self.lanes[0].session.done:
+            self.paused = True
+            self.broadcast(self.state())
 
     async def run(self):
         while True:
@@ -184,7 +234,7 @@ class Live:
                 lane = number(message, "lane") if "lane" in message else None
                 if lane is not None and not 0 <= lane < len(self.lanes):
                     raise RequestError(f"lane must be between 0 and {len(self.lanes) - 1}")
-                if len(self.lanes) > 1 and kind in ("driver", "hand"):
+                if len(self.lanes) > 1 and kind in ("driver", "hand") and self.config["mode"] == "simulate":
                     raise RequestError("a race is between simulated users; reset without race to drive")
                 targets = range(len(self.lanes)) if lane is None and kind == "fault" else [lane or 0]
                 try:
@@ -196,6 +246,8 @@ class Live:
                 self.paused = True
                 self.broadcast(self.state())
             elif kind == "resume":
+                if self.lanes[0].session.done:
+                    raise RequestError("the replay has reached the end of the recording; rewind or reset")
                 self.paused = False
                 self.pacer.reset(self.clock())
                 self.changed.set()
@@ -203,6 +255,8 @@ class Live:
             elif kind == "step":
                 if not self.paused:
                     raise RequestError("pause before stepping")
+                if self.lanes[0].session.done:
+                    raise RequestError("the replay has reached the end of the recording; rewind or reset")
                 self.advance(0.0)
             elif kind == "speed":
                 value = number(message, "value", float)
@@ -232,6 +286,13 @@ class Live:
                 self.broadcast(self.state())
             elif kind == "reset":
                 config = dict(self.config)
+                for key, choices in (("mode", MODES), ("source", SOURCES)):
+                    if key in message:
+                        if message[key] not in choices:
+                            raise RequestError(f"{key} must be one of {list(choices)}")
+                        config[key] = message[key]
+                if config["mode"] == "replay" and self.make_recording is None:
+                    raise RequestError("this server has no recording to replay")
                 for key in ("seed", "grid"):
                     if key in message:
                         config[key] = number(message, key)
@@ -254,16 +315,20 @@ class Live:
                             raise RequestError("race needs {decoder, hardened} or null")
                         race = {"decoder": race.get("decoder"), "hardened": race.get("hardened", False)}
                     config["race"] = race
+                decoders = REPLAY_DECODERS if config["mode"] == "replay" else DECODERS
                 for lane in [config] + ([config["race"]] if config["race"] else []):
-                    if lane["decoder"] not in DECODERS or (lane["hardened"] and lane["decoder"] == "kalman refit"):
-                        raise RequestError(f"no decoder {lane['decoder']!r} with hardening {lane['hardened']}")
+                    if lane["decoder"] not in decoders or (lane["hardened"] and lane["decoder"] == "kalman refit"):
+                        raise RequestError(f"no {config['mode']} decoder {lane['decoder']!r} "
+                                           f"with hardening {lane['hardened']}")
+                if config["driver"] == "human" and config["mode"] == "replay":
+                    raise RequestError("a replay has no driver: the recording's hand is fixed")
                 if config["race"] and config["driver"] == "human":
                     raise RequestError("a race is between simulated users; reset without race to drive")
                 try:
                     await self.load(config)
                 except Exception as error:
                     self.broadcast(self.state())
-                    raise RequestError(f"calibration failed: {error}") from None
+                    raise RequestError(f"loading failed: {error}") from None
                 self.broadcast(describe(self.lanes))
                 self.broadcast(self.state())
             else:
@@ -350,5 +415,17 @@ def mc_rtt_calibrations(path=None):
         cal = Calibration(encoder, seed=seed, grid=grid)
         cal.prepare()
         return cal
+
+    return make
+
+
+def mc_rtt_recording(path=None):
+    from neuromirror import mc_rtt
+    from neuromirror.playback import Recording
+
+    def make():
+        rec = Recording.from_nwb(path or mc_rtt.PATH)
+        rec.prepare()
+        return rec
 
     return make

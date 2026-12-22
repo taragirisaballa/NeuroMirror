@@ -217,7 +217,7 @@ def serve_view(args):
 def simulate(args):
     from . import mc_rtt
     from .realtime import quiet_gc
-    from .server import GRIDS, create_app, mc_rtt_calibrations
+    from .server import GRIDS, create_app, mc_rtt_calibrations, mc_rtt_recording
 
     path = Path(args.data) if args.data else mc_rtt.PATH
     if not path.exists():
@@ -226,11 +226,14 @@ def simulate(args):
         raise ValueError(f"--grid must be between {GRIDS[0]} and {GRIDS[1]}")
     if args.hardened and args.decoder == "kalman refit":
         raise ValueError("kalman refit has no hardened version")
+    if args.replay and args.decoder == "kalman refit":
+        raise ValueError("a replay decodes with wiener or kalman")
     import uvicorn
 
     print("fitting the encoding model and calibrating the decoders...", flush=True)
     app = create_app(mc_rtt_calibrations(path), seed=args.seed, grid=args.grid, decoder=args.decoder,
-                     hardened=args.hardened, paused=args.paused, realtime=True)
+                     hardened=args.hardened, paused=args.paused, realtime=True, make_recording=mc_rtt_recording(path),
+                     mode="replay" if args.replay else "simulate")
     print(f"serving ws://127.0.0.1:{args.port}/live (Ctrl+C to stop)", flush=True)
     with quiet_gc():
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
@@ -273,6 +276,7 @@ def main(argv=None):
     sim.add_argument("--decoder", choices=["wiener", "kalman", "kalman refit"], default="wiener")
     sim.add_argument("--hardened", action="store_true")
     sim.add_argument("--paused", action="store_true", help="start paused")
+    sim.add_argument("--replay", action="store_true", help="start by replaying the last third of the recording")
     sim.add_argument("--port", type=int, default=8770)
     watch = commands.add_parser("monitor", help="watch NeuroMirror streams live")
     watch.add_argument("--name", default="NeuroMirror", help="stream name prefix")

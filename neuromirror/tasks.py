@@ -74,6 +74,8 @@ class GridTask:
         return self.targets[self.target_index]
 
     def locate(self, cursor):
+        if not np.isfinite(cursor).all():
+            return None
         col, row = np.floor((np.asarray(cursor) - self.origin) / self.spacing + 0.5).astype(int)
         return int(row * self.n + col) if 0 <= col < self.n and 0 <= row < self.n else None
 

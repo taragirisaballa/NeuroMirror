@@ -95,3 +95,9 @@ def test_the_cursor_stops_at_the_edge_of_the_screen():
     np.testing.assert_allclose(high, [0.06, 0.12])
     np.testing.assert_allclose(log["cursor"][-1], [0.06, 0.0])
     assert (log["cursor"] >= low - 1e-12).all() and (log["cursor"] <= high + 1e-12).all()
+
+
+def test_a_position_that_is_not_a_number_is_on_no_square():
+    task = GridTask(sequence(5, 7))
+    assert task.locate([np.nan, 0.06]) is None and task.locate([0.0, np.inf]) is None
+    assert task.locate(task.targets[9]) == 9

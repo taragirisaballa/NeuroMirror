@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from neuromirror.playback import Recording, ReplaySession
 from neuromirror.server import Pacer, create_app
 from neuromirror.simulator import DECODERS, FAULTS, Calibration, Session
 from test_closed_loop import tuned_encoder
@@ -50,7 +51,7 @@ def test_a_new_connection_gets_the_session_and_the_state(server):
     assert session["decoders"][2]["offline_r2"]["hardened"] is None
     assert [f["id"] for f in session["faults"]] == list(FAULTS)
     assert session["units"] == 60 and session["lanes"] == [{"commands": []}]
-    assert state == {"type": "state", "step": 0, "paused": True, "speed": 1.0, "loading": False}
+    assert state == {"type": "state", "step": 0, "paused": True, "speed": 1.0, "loading": False, "done": False}
 
 
 def test_the_frames_the_server_sends_are_the_engines_frames(server):
@@ -107,7 +108,7 @@ def test_rewinding_pauses_and_replays_from_that_step(server):
     ({"type": "speed", "value": True}, "must be a number"),
     ({"type": "rewind", "step": -1}, "step must be"),
     ({"type": "reset", "grid": 40}, "grid must be"),
-    ({"type": "reset", "decoder": "kalman refit", "hardened": True}, "no decoder"),
+    ({"type": "reset", "decoder": "kalman refit", "hardened": True}, "no simulate decoder"),
     ([1, 2], "JSON object"),
 ])
 def test_bad_requests_get_an_error_and_change_nothing(server, request_, words):
@@ -289,7 +290,7 @@ def test_a_race_runs_two_decoders_from_the_same_start_and_faults_hit_both(server
     ({"type": "decoder", "name": "kalman", "lane": 2}, "lane must be between 0 and 1"),
     ({"type": "hardening", "on": True, "lane": True}, "whole number"),
     ({"type": "reset", "driver": "human"}, "race is between simulated users"),
-    ({"type": "reset", "race": {"decoder": "kalman refit", "hardened": True}}, "no decoder"),
+    ({"type": "reset", "race": {"decoder": "kalman refit", "hardened": True}}, "no simulate decoder"),
     ({"type": "reset", "race": "kalman"}, "race needs"),
 ])
 def test_bad_race_requests_get_an_error(server, request_, words):
@@ -312,3 +313,100 @@ def test_reset_with_race_null_goes_back_to_one_lane(server):
     assert frame["lane"] == 0 and frame["step"] == 1
     ws.send_json({"type": "driver", "name": "human"})
     assert step(ws)[0]["driver"] == "human"
+
+
+def make_recording():
+    log = make_calibration(0, 4).log
+    return Recording(log["counts"], log["intended"], log["cursor"], log["cursor"], log["target"], fit_fraction=0.75)
+
+
+@pytest.fixture
+def replay():
+    with TestClient(create_app(make_calibration, paused=True, make_recording=make_recording)) as client:
+        with client.websocket_connect("/live") as ws:
+            ws.receive_json(), ws.receive_json()
+            ws.send_json({"type": "reset", "mode": "replay"})
+            loading, session, state = ws.receive_json(), ws.receive_json(), ws.receive_json()
+            yield ws, (loading, session, state)
+
+
+def test_replay_mode_describes_the_recording(replay):
+    ws, (loading, session, state) = replay
+    assert loading["loading"] and not state["loading"] and not state["done"]
+    assert session["mode"] == "replay" and session["units"] == 60 and session["sources"] == ["recording", "simulator"]
+    assert session["recording"] == {"start": pytest.approx(45.0), "steps": 750}
+    assert session["grid"]["n"] == 8 and len(session["grid"]["targets"]) == 64
+    assert [d["id"] for d in session["decoders"]] == ["wiener", "kalman"]
+    r2 = session["decoders"][0]["offline_r2"]
+    assert set(r2) == {"recording", "simulator"} and all(0 < v["plain"] <= 1 for v in r2.values())
+    ws.send_json({"type": "reset", "source": "simulator"})
+    assert ws.receive_json()["type"] == "session"
+
+
+def test_replay_frames_over_the_server_match_the_engine_in_both_lanes(replay):
+    ws, _ = replay
+    ws.send_json({"type": "reset", "race": {"decoder": "kalman", "hardened": True}})
+    session, _ = ws.receive_json(), ws.receive_json()
+    assert len(session["lanes"]) == 2
+    commands = {3: [{"type": "fault", "id": "top-units", "on": True}], 8: [{"type": "source", "name": "simulator", "lane": 1}]}
+    pairs = []
+    for k in range(20):
+        for c in commands.get(k, []):
+            ws.send_json(c)
+        pairs += race_step(ws)
+    rec = make_recording()
+    engines = [ReplaySession(rec, make_calibration(0, 4)), ReplaySession(rec, make_calibration(0, 4), "kalman", True)]
+    expected = [[], []]
+    for k in range(20):
+        for c in commands.get(k, []):
+            for lane in ([c["lane"]] if "lane" in c else [0, 1]):
+                engines[lane].command({key: v for key, v in c.items() if key != "lane"})
+        for lane in (0, 1):
+            expected[lane].append(engines[lane].step())
+    assert [plain(a) for a, _ in pairs] == expected[0] and [plain(b) for _, b in pairs] == expected[1]
+    assert [a["counts"] == b["counts"] for a, b in pairs] == [True] * 20
+    assert pairs[19][1]["source"] == "simulator" and pairs[19][0]["source"] == "recording"
+
+
+def test_a_replay_pauses_at_the_end_of_the_recording(replay):
+    ws, _ = replay
+    for _ in range(749):
+        ws.send_json({"type": "step"})
+        ws.receive_json()
+    ws.send_json({"type": "step"})
+    last, state = ws.receive_json(), ws.receive_json()
+    assert last["step"] == 750 and last["done"] and state["done"] and state["paused"]
+    for request in ({"type": "step"}, {"type": "resume"}):
+        ws.send_json(request)
+        error = ws.receive_json()
+        assert error["type"] == "error" and "end of the recording" in error["message"]
+    ws.send_json({"type": "rewind", "step": 700})
+    ws.receive_json(), ws.receive_json()
+    assert step(ws)[0]["step"] == 701
+
+
+@pytest.mark.parametrize("request_, words", [
+    ({"type": "driver", "name": "human"}, "no driver"),
+    ({"type": "hand", "move": [0.001, 0.0]}, "no driver"),
+    ({"type": "decoder", "name": "kalman refit"}, "replay decodes with"),
+    ({"type": "source", "name": "dream"}, "source name must be one of"),
+    ({"type": "reset", "decoder": "kalman refit"}, "no replay decoder"),
+    ({"type": "reset", "driver": "human"}, "no driver"),
+    ({"type": "reset", "mode": "dream"}, "mode must be one of"),
+    ({"type": "reset", "source": "dream"}, "source must be one of"),
+])
+def test_bad_replay_requests_get_an_error(replay, request_, words):
+    ws, _ = replay
+    ws.send_json(request_)
+    error = ws.receive_json()
+    assert error["type"] == "error" and words in error["message"]
+    assert step(ws)[0]["step"] == 1
+
+
+def test_simulate_mode_refuses_a_source_and_a_server_without_a_recording_refuses_replay(server):
+    _, ws, _ = server
+    ws.send_json({"type": "source", "name": "simulator"})
+    assert ws.receive_json()["type"] == "error"
+    ws.send_json({"type": "reset", "mode": "replay"})
+    error = ws.receive_json()
+    assert error["type"] == "error" and "no recording" in error["message"]

@@ -189,9 +189,18 @@ class Session:
         self.correct = self.wrong = self.timeouts = 0
         self.timing = {}
 
+    kind = "simulate"
+
     @property
     def user(self):
         return self.human if self.driver == "human" else self.simulated
+
+    @property
+    def done(self):
+        return self.task.done
+
+    def shared(self):
+        return self.calibration.fitted() + [self.task.sequence, self.task.targets]
 
     @property
     def steps(self):
@@ -315,8 +324,7 @@ def rebuild(calibration, decoder, hardened, commands, until):
 
 
 def snapshot(session):
-    shared = session.calibration.fitted() + [session.task.sequence, session.task.targets]
-    memo = {id(x): x for x in shared}
+    memo = {id(x): x for x in session.shared()}
     memo[id(session.commands)] = []
     return copy.deepcopy(session, memo)
 
