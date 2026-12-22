@@ -55,17 +55,6 @@ def test_a_calibrated_decoder_drives_the_cursor_to_targets():
     assert score["bits per second"] > 1.0
 
 
-def test_a_decoder_that_ignores_the_spikes_scores_nothing():
-    class Frozen:
-        def step(self, counts):
-            return np.zeros(2)
-    loop = ClosedLoop(user(4), tuned_encoder().live(np.random.default_rng(4)), GridTask(sequence(5, 4), timeout=2.0),
-                      (0.2, 0.2), decoder=Frozen())
-    loop.run(int(30 / 0.02))
-    assert loop.task.score()["correct"] == 0
-    assert loop.task.score()["timed out"] == 5
-
-
 def test_a_frozen_cursor_on_the_grid_selects_its_square_once_then_times_out():
     class Frozen:
         def step(self, counts):
@@ -92,3 +81,17 @@ def test_the_encoder_sees_the_users_intention_and_believed_position():
     np.testing.assert_allclose(seen[:, :2], log["intended"])
     np.testing.assert_allclose(seen[:, 2], np.hypot(*log["intended"].T))
     np.testing.assert_allclose(seen[:, 3:], log["cursor"], atol=1e-12)
+
+
+def test_the_cursor_stops_at_the_edge_of_the_screen():
+    class Runaway:
+        def step(self, counts):
+            return np.array([1.0, -1.0])
+    task = GridTask(sequence(5, 7))
+    loop = ClosedLoop(user(7), tuned_encoder().live(np.random.default_rng(7)), task, START, decoder=Runaway())
+    log = loop.run(500)
+    low, high = task.bounds
+    np.testing.assert_allclose(low, [-0.06, 0.0])
+    np.testing.assert_allclose(high, [0.06, 0.12])
+    np.testing.assert_allclose(log["cursor"][-1], [0.06, 0.0])
+    assert (log["cursor"] >= low - 1e-12).all() and (log["cursor"] <= high + 1e-12).all()

@@ -55,7 +55,7 @@ class EncodingModel:
         self.mean, self.scale = X.mean(axis=0), X.std(axis=0)
         Z = (X - self.mean) / self.scale
         self.weights = np.column_stack([poisson_regression(Z, Y[:, i], self.alpha) for i in range(Y.shape[1])])
-        self.ceiling = Y.max(axis=0)
+        self.ceiling = Y.max(axis=0).astype(np.int64)
         self.gains = np.zeros((Y.shape[1], self.factors))
         self.persistence = np.zeros(self.factors)
         if self.factors:

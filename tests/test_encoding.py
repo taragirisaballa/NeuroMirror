@@ -128,3 +128,12 @@ def test_live_encoder_without_shared_noise_uses_the_tuning_alone():
     stepped = np.array([live.step(row) for row in v])
     np.testing.assert_allclose(stepped.mean(axis=0), truth.rates(v).mean(axis=0), rtol=0.1)
     assert abs(np.corrcoef(pooled(stepped - truth.rates(v), 5).T)[np.triu_indices(30, 1)].mean()) < 0.01
+
+
+def test_simulated_counts_are_whole_numbers_even_when_fit_on_float_counts():
+    rng = np.random.default_rng(15)
+    v, truth = synthetic(rng, n=6000)
+    counts = truth.simulate(v, rng).astype(float)
+    fitted = EncodingModel().fit([counts], [v])
+    assert fitted.simulate(v, rng).dtype.kind == "i"
+    assert fitted.live(rng).step(v[0]).dtype.kind == "i"

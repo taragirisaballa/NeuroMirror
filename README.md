@@ -906,9 +906,9 @@ Mean of 3 seeds, 5 min each. Same 12 cm workspace, cut into more or fewer square
 
 | Grid | Hand control | Wiener (200 ms) | Kalman |
 |---|---|---|---|
-| 8x8, 15 mm squares (MC_RTT's) | 5.37 bits/s | 0.07 | 0.00 |
-| 6x6, 20 mm | 4.84 | 0.97 | 0.00 |
-| 4x4, 30 mm | 3.98 | 1.71 | 0.31 |
+| 8x8, 15 mm squares (MC_RTT's) | 5.34 bits/s | 0.11 | 0.00 |
+| 6x6, 20 mm | 4.84 | 0.65 | 0.00 |
+| 4x4, 30 mm | 3.97 | 1.75 | 0.41 |
 
 Hand control gets the most out of many small targets; decoders need big ones. On MC_RTT's own grid neither decoder gets anywhere: the decoded cursor jitters at 4-7 cm/s while the user is trying to hold still, which drifts it out of a 15 mm square in a 450 ms hold.
 
@@ -916,19 +916,19 @@ Seven decoders on the 4x4 grid, same calibration data:
 
 | Decoder | Offline R² | Bits/s | By seed |
 |---|---|---|---|
-| Wiener, 200 ms history | 0.360 | 1.71 | 1.85, 1.52, 1.76 |
-| Wiener, 400 ms history | 0.355 | 1.22 | 1.22, 1.45, 0.98 |
-| Wiener, 100 ms history | 0.330 | 1.11 | 1.80, 0.61, 0.91 |
-| Wiener, 200 ms, heavy ridge | 0.300 | 0.08 | 0.00, 0.17, 0.07 |
-| Wiener, 60 ms history | 0.285 | 0.63 | 0.59, 0.68, 0.64 |
+| Wiener, 200 ms history | 0.360 | 1.75 | 1.86, 1.47, 1.91 |
+| Wiener, 400 ms history | 0.355 | 0.95 | 0.63, 1.19, 1.04 |
+| Wiener, 100 ms history | 0.330 | 1.42 | 1.61, 1.39, 1.24 |
+| Wiener, 200 ms, heavy ridge | 0.300 | 0.00 | 0, 0, 0 |
+| Wiener, 60 ms history | 0.285 | 0.80 | 0.64, 1.07, 0.69 |
 | Wiener, 20 ms history | 0.157 | 0.00 | 0, 0, 0 |
-| Kalman | 0.148 | 0.31 | 0.27, 0.34, 0.33 |
+| Kalman | 0.148 | 0.41 | 0.20, 0.86, 0.18 |
 
-- **Offline R² gets the rough order right** (rank correlation 0.82, and the best offline decoder is also the best in closed loop), **but misses differences of 10x.**
-- **Heavy ridge** is better offline than the 60 ms Wiener and 8x worse driving. Heavy regularization shrinks the output, so the cursor crawls. R² barely notices; a user feels it right away.
+- **Offline R² gets the rough order right** (rank correlation 0.86, and the best offline decoder is also the best in closed loop), **but misses the big differences.**
+- **Heavy ridge** is better offline than the 60 ms Wiener and selects nothing at all when driving. Heavy regularization shrinks the output, so the cursor crawls. R² barely notices; a user feels it right away.
 - **Kalman** is worse offline than the 20 ms Wiener but actually selects targets, because its smoothing keeps the cursor steady enough to hold.
-- **400 ms vs 200 ms history**: same offline R², 30% fewer bits. The longer history adds lag, and lag is what closed loop punishes.
-- Those three hold in every seed. The 100 ms row bounces around too much to say anything about.
+- **400 ms vs 200 ms history**: same offline R², about half the bits. The longer history adds lag, and lag is what closed loop punishes.
+- All three hold in every seed.
 
 So in simulation too, offline accuracy misses gain, lag and jitter at rest, and those decide how usable a decoder is. Which is the case for testing decoders in a loop at all.
 
@@ -936,13 +936,14 @@ So in simulation too, offline accuracy misses gain, lag and jitter at rest, and 
 
 | User's visual delay | 60 ms | 120 ms (used above) | 180 ms | 240 ms |
 |---|---|---|---|---|
-| Bits/s, Wiener 200 ms, 4x4 | 2.84 | 1.71 | 0.27 | 0.00 |
+| Bits/s, Wiener 200 ms, 4x4 | 2.88 | 1.75 | 0.43 | 0.03 |
 
 That's the one parameter I took from the literature instead of the data, because hand control can't tell you the delay (step 22). The user's spring and damping were fit to hand control, where the delay doesn't matter; with a noisy cursor and a longer delay it overcorrects. My guess (not tested yet): a real person slows down when the cursor is hard to control, and this user doesn't adapt. Until it does, the absolute bits/s here lean on that 120 ms, and comparisons between decoders at the same delay are the trustworthy part.
 
 Bugs found on the way, all fixed and tested:
 - with a sluggish decoder the user kept adding to its push and reached 2 m/s, 8x the fastest real reach, which also pushed the encoder far outside the speeds it was fit on. The user now tops out at 0.44 m/s, the 99.9th percentile of the monkey's real finger speed
 - the square-lock above, and a timeout used to clear the lock, which let a frozen cursor re-select its square after every timeout
+- the cursor could leave the screen (found in step 25, where one session sent it 4.3 m away). It now stops at the edge of the 12 cm workspace like a real cursor would. The numbers in this section are from after that fix; it moved most of them a little and didn't change any conclusion
 
 ```bash
 python experiments/closed_loop.py
@@ -962,16 +963,17 @@ Bits per second on the 4x4 grid:
 
 | | Original | Retrained, no correction | ReFIT | ReFIT, skipping the reaction time |
 |---|---|---|---|---|
-| Kalman | 0.31 (0.27, 0.34, 0.33) | 0.85 | **1.21** (0.86, 1.55, 1.22) | 1.16 |
-| Wiener, 200 ms | **1.71** (1.85, 1.52, 1.76) | 1.55 | 0.33 (0.30, 0.33, 0.38) | 0.88 (0.78, 0.82, 1.03) |
+| Kalman | 0.41 (0.20, 0.86, 0.18) | 0.63 (0.44, 0.85, 0.60) | **1.26** (1.20, 1.46, 1.13) | 1.31 |
+| Wiener, 200 ms | **1.75** (1.86, 1.47, 1.91) | 1.65 | 0.16 (0.08, 0.20, 0.20) | 0.92 (0.47, 1.08, 1.21) |
 
-- **ReFIT makes the Kalman filter 4x better**, 0.31 to 1.21, which is the direction Gilja et al. found in monkeys. Its offline R² doubles too (0.148 to 0.285).
-- **But most of that is just retraining on closed-loop data.** Without the correction it already gets to 0.85; the correction adds the rest, and on one seed it adds nothing.
-- **ReFIT makes the Wiener filter 5x worse**, 1.71 to 0.33. The paper only did Kalman, so nothing promised otherwise, but I wanted to know why:
-  - after each new target the user sits still for about 240 ms while it reacts, and ReFIT labels those bins "moving toward the new target". Dropping the first 300 ms after every target change from the retraining takes it from 0.33 to 0.88 on every seed. For Kalman the skip makes no consistent difference.
+- **ReFIT makes the Kalman filter 3x better**, 0.41 to 1.26, which is the direction Gilja et al. found in monkeys. Its offline R² doubles too (0.148 to 0.285).
+- **Retraining on closed-loop data helps a bit on its own** (0.63), **and the correction does most of it**: ReFIT beats plain retraining on every seed.
+- That last point flipped when the cursor got a screen edge (step 25). Before, cursors could wander off screen, plain retraining reached 0.85 and ReFIT 1.21, and I wrote that most of the gain was just retraining. A conclusion that turns over on a detail like that wasn't solid, so treat the split between the two as fragile.
+- **ReFIT makes the Wiener filter 10x worse**, 1.75 to 0.16. The paper only did Kalman, so nothing promised otherwise, but I wanted to know why:
+  - after each new target the user sits still for about 240 ms while it reacts, and ReFIT labels those bins "moving toward the new target". Dropping the first 300 ms after every target change from the retraining takes it from 0.16 to 0.92, up on every seed. For Kalman the skip makes no consistent difference.
   - the rest of the gap: ReFIT keeps the *decoded* speed, so its labels are as slow as the decoder was (0.38 of the user's real speed for Wiener). Retraining on slow labels can't fix slowness.
-- **None of it rescues the small grids.** On 8x8 everything is still at or near 0; on 6x6 the best is still the plain Wiener filter (0.97).
-- Even after ReFIT, the Kalman filter (1.21) doesn't catch the plain Wiener filter (1.71) here.
+- **None of it rescues the small grids.** On 8x8 nothing gets past 0.3 bits/s; on 6x6 nothing gets past 1.
+- Even after ReFIT, the Kalman filter (1.26) doesn't catch the plain Wiener filter (1.75) here.
 
 Not done: the original ReFIT-KF also treats the cursor's position as known instead of estimating it. These Kalman filters only track velocity, so that half of ReFIT isn't in here.
 
@@ -979,6 +981,50 @@ On the way I first read the Wiener failure as extra jitter while the user holds 
 
 ```bash
 python experiments/refit.py
+```
+
+## Faults in the loop (step 25)
+
+Step 18 asked what implant faults do to a decoder's R². The question that matters for a user: what do they cost in control, and does the offline damage tell you that?
+
+Same faults as step 18, now applied bin by bin between the "implant" and the decoder while the loop runs, plus one only closed loop can feel:
+
+- **top 10 units die**: the ones the Wiener filter leans on most (same ranking as step 18)
+- **20% of units die**: a random fifth
+- **30% missed spikes**, **5 Hz false spikes**, **10 merged pairs**
+- **rate drift**: each unit's rate scales toward its own random gain (log-normal, sd 0.5) over the session
+- **10% packet loss**: bursty, whole 20 ms bins never arrive
+- **100 ms added delay**: every decoded velocity reaches the cursor 100 ms late
+
+200 ms Wiener on the 4x4 grid, calibrated on clean data, then 5 minutes with the fault on from the start. Plain vs hardened (step 18's running normalization, silence guard and gap awareness). Offline R² is the same fault applied to the held-out calibration data. 3 seeds.
+
+### Results
+
+| Fault | Offline R², plain | hardened | Bits/s, plain | hardened |
+|---|---|---|---|---|
+| none | 0.361 | 0.360 | 1.75 | 1.46 |
+| top 10 units die | 0.196 | 0.274 | **0.00** (0, 0, 0) | 0.34 (0.46, 0.46, 0.12) |
+| 20% of units die | 0.293 | 0.328 | 0.58 (0, 0.70, 1.03) | **1.07** (0.74, 1.43, 1.03) |
+| 30% missed spikes | 0.292 | 0.299 | 0.76 | 0.74 |
+| 5 Hz false spikes | -0.674 | 0.084 | **0.07** | **0.05** |
+| 10 merged pairs | 0.296 | 0.331 | 1.32 | 1.26 |
+| rate drift, sd 0.5 | 0.345 | 0.349 | 1.45 | 0.85 |
+| 10% packet loss | 0.329 | 0.339 | 1.49 | 1.13 |
+| 100 ms added delay | 0.106 | 0.106 | 0.68 | 0.79 |
+
+- **What costs the most**: false spikes (control is gone), losing the 10 most-used units (the plain decoder selects nothing at all), 20% of units dying, 30% missed spikes, and 100 ms of extra delay (each -57% to -67%).
+- **Offline damage misleads in both directions.**
+  - drift and packet loss barely dent offline R² (-4%, -9%) but cost 15-17% of the bits
+  - for false spikes, hardening looks like a rescue offline (-0.67 to 0.08) and in the loop neither version can do anything
+  - merged pairs and 20% dead units look the same offline (0.296 vs 0.293), and merged pairs cost a third as much in the loop
+- **Hardening isn't free.** The silence guard is a clear win when units die: 20% dead goes from 0.58 to 1.07 and it's never worse on a seed, and with the top 10 gone it's the only version that selects anything. But it costs 17% when nothing is wrong, and it's *worse* than plain under drift (0.85 vs 1.45) and packet loss. Step 18 found the opposite offline: normalization rescued drift. My guess (not tested yet): the user already corrects slow drift on its own, the way it corrected a biased decoder in step 22, so normalization only adds its own noise.
+
+Faults change one at a time here and stay on the whole session; a fault that hits mid-session, and the user adapting to it, aren't in this yet.
+
+A bug this step found: the cursor could leave the screen. One false-spike session sent it 4.3 m off a 12 cm workspace, the simulated user's believed position went with it, and the encoder's position tuning turned that into a firing rate numpy refused to draw from. The cursor now stops at the edge of the screen, and steps 23 and 24 are rerun with that (see the note there; one step 24 conclusion flipped).
+
+```bash
+python experiments/loop_faults.py
 ```
 
 ## Getting started
@@ -1089,6 +1135,7 @@ neuromirror/
   tasks.py          target and grid selection tasks with a hold, achieved bitrate, reach measurements
   closed_loop.py    the loop: simulated user -> encoding model -> decoder -> cursor -> task, every 20 ms
   refit.py          ReFIT: retrain a decoder on closed-loop data with intentions pointed at the target
+  loop_faults.py    implant faults applied bin by bin inside the closed loop, plus added delay
 experiments/        runnable analyses
 tests/
 ```

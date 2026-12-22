@@ -50,6 +50,7 @@ class GridTask:
         self.sequence = list(sequence)
         self.n, self.spacing, self.dt = n, spacing, dt
         self.origin = np.asarray(center) - (n - 1) / 2 * spacing
+        self.bounds = (np.asarray(center) - n / 2 * spacing, np.asarray(center) + n / 2 * spacing)
         self.hold_steps, self.timeout_steps = int(round(hold / dt)), int(round(timeout / dt))
         self.index = self.steps = self.trial_steps = self.held = 0
         self.cell = self.locked = None

@@ -1,0 +1,245 @@
+{
+ "grid": "4x4",
+ "session s": 300,
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "faults": {
+  "clean": {
+   "plain": {
+    "offline R2": 0.3612893129240647,
+    "bits per second": 1.7494187889224813,
+    "bits per second by seed": [
+     1.8622845172400604,
+     1.4715954576792087,
+     1.9143763918481742
+    ],
+    "correct": 187.33333333333334,
+    "wrong": 53.0,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.3597255219286115,
+    "bits per second": 1.4585724890271805,
+    "bits per second by seed": [
+     1.4195035830710951,
+     1.6408940501555778,
+     1.315319833854868
+    ],
+    "correct": 177.33333333333334,
+    "wrong": 65.33333333333333,
+    "timed out": 0.0
+   }
+  },
+  "top 10 units die": {
+   "plain": {
+    "offline R2": 0.19627183764373016,
+    "bits per second": 0.0,
+    "bits per second by seed": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "correct": 79.0,
+    "wrong": 164.66666666666666,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.27433899594239025,
+    "bits per second": 0.3429381745034144,
+    "bits per second by seed": [
+     0.45580390282099387,
+     0.45580390282099387,
+     0.11720671786825555
+    ],
+    "correct": 137.0,
+    "wrong": 110.66666666666667,
+    "timed out": 0.0
+   }
+  },
+  "20% of units die": {
+   "plain": {
+    "offline R2": 0.2927002601931318,
+    "bits per second": 0.5773516102399255,
+    "bits per second by seed": [
+     0.0,
+     0.7032403072095333,
+     1.0288145235102433
+    ],
+    "correct": 141.66666666666666,
+    "wrong": 98.66666666666667,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.3276102323610342,
+    "bits per second": 1.0678834294663286,
+    "bits per second by seed": [
+     0.7423092131656186,
+     1.4325265517231236,
+     1.0288145235102433
+    ],
+    "correct": 161.66666666666666,
+    "wrong": 79.66666666666667,
+    "timed out": 0.3333333333333333
+   }
+  },
+  "30% missed spikes": {
+   "plain": {
+    "offline R2": 0.2918234397182687,
+    "bits per second": 0.759673171368323,
+    "bits per second by seed": [
+     0.7944010877737321,
+     0.7162632758615618,
+     0.7683551504696754
+    ],
+    "correct": 153.0,
+    "wrong": 94.66666666666667,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.29916413295569105,
+    "bits per second": 0.7423092131656185,
+    "bits per second by seed": [
+     0.8204470250777889,
+     0.5860335893412778,
+     0.8204470250777889
+    ],
+    "correct": 150.0,
+    "wrong": 93.0,
+    "timed out": 0.0
+   }
+  },
+  "5 Hz false spikes": {
+   "plain": {
+    "offline R2": -0.6742727814677681,
+    "bits per second": 0.06945583281081812,
+    "bits per second by seed": [
+     0.20836749843245433,
+     0.0,
+     0.0
+    ],
+    "correct": 67.0,
+    "wrong": 104.33333333333333,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.08396432092642502,
+    "bits per second": 0.047750885057437444,
+    "bits per second by seed": [
+     0.14325265517231234,
+     0.0,
+     0.0
+    ],
+    "correct": 70.0,
+    "wrong": 164.33333333333334,
+    "timed out": 0.6666666666666666
+   }
+  },
+  "10 merged pairs": {
+   "plain": {
+    "offline R2": 0.2959154212768393,
+    "bits per second": 1.32400181295622,
+    "bits per second by seed": [
+     1.4195035830710951,
+     0.6902173385575049,
+     1.8622845172400604
+    ],
+    "correct": 169.0,
+    "wrong": 67.33333333333333,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.3310520900150475,
+    "bits per second": 1.2632279592467544,
+    "bits per second by seed": [
+     1.0809063981183569,
+     1.1590442100305272,
+     1.549733269591379
+    ],
+    "correct": 168.0,
+    "wrong": 71.0,
+    "timed out": 0.0
+   }
+  },
+  "rate drift, sd 0.5": {
+   "plain": {
+    "offline R2": 0.34536092462220963,
+    "bits per second": 1.4455495203751518,
+    "bits per second by seed": [
+     1.7190318620677483,
+     1.3674117084629815,
+     1.250204990594726
+    ],
+    "correct": 171.66666666666666,
+    "wrong": 60.666666666666664,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.34903592484557144,
+    "bits per second": 0.8508339519325219,
+    "bits per second by seed": [
+     1.250204990594726,
+     0.6771943699054765,
+     0.625102495297363
+    ],
+    "correct": 155.0,
+    "wrong": 89.66666666666667,
+    "timed out": 0.3333333333333333
+   }
+  },
+  "10% packet loss": {
+   "plain": {
+    "offline R2": 0.32890192685881714,
+    "bits per second": 1.4889594158819133,
+    "bits per second by seed": [
+     1.5367103009393508,
+     1.4455495203751518,
+     1.4846184263312372
+    ],
+    "correct": 174.33333333333334,
+    "wrong": 60.0,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.33922275163070587,
+    "bits per second": 1.1286572831757942,
+    "bits per second by seed": [
+     1.315319833854868,
+     1.1460212413784987,
+     0.9246307742940161
+    ],
+    "correct": 167.33333333333334,
+    "wrong": 80.66666666666667,
+    "timed out": 0.0
+   }
+  },
+  "100 ms added delay": {
+   "plain": {
+    "offline R2": 0.10617036622120117,
+    "bits per second": 0.6771943699054765,
+    "bits per second by seed": [
+     0.49487280877707907,
+     0.7423092131656186,
+     0.7944010877737321
+    ],
+    "correct": 130.0,
+    "wrong": 78.0,
+    "timed out": 0.0
+   },
+   "hardened": {
+    "offline R2": 0.10592486105743788,
+    "bits per second": 0.790060098223056,
+    "bits per second by seed": [
+     0.950676711598073,
+     0.5860335893412778,
+     0.8334699937298173
+    ],
+    "correct": 142.33333333333334,
+    "wrong": 81.66666666666667,
+    "timed out": 0.0
+   }
+  }
+ }
+}
