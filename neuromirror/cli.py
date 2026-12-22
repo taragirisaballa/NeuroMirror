@@ -214,6 +214,28 @@ def serve_view(args):
         server.server_close()
 
 
+def simulate(args):
+    from . import mc_rtt
+    from .realtime import quiet_gc
+    from .server import GRIDS, create_app, mc_rtt_calibrations
+
+    path = Path(args.data) if args.data else mc_rtt.PATH
+    if not path.exists():
+        raise OSError(f"{path} not found; MC_RTT comes from https://dandiarchive.org/dandiset/000129")
+    if not GRIDS[0] <= args.grid <= GRIDS[1]:
+        raise ValueError(f"--grid must be between {GRIDS[0]} and {GRIDS[1]}")
+    if args.hardened and args.decoder == "kalman refit":
+        raise ValueError("kalman refit has no hardened version")
+    import uvicorn
+
+    print("fitting the encoding model and calibrating the decoders...", flush=True)
+    app = create_app(mc_rtt_calibrations(path), seed=args.seed, grid=args.grid, decoder=args.decoder,
+                     hardened=args.hardened, paused=args.paused, realtime=True)
+    print(f"serving ws://127.0.0.1:{args.port}/live (Ctrl+C to stop)", flush=True)
+    with quiet_gc():
+        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="neuromirror", description="Check, replay and watch recordings as live streams.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -244,6 +266,14 @@ def main(argv=None):
     view.add_argument("--name", default="", help="only streams whose name starts with this")
     view.add_argument("--port", type=int, default=8765)
     view.add_argument("--open", action="store_true", help="open the page in the default browser")
+    sim = commands.add_parser("simulate", help="run the closed-loop simulator live for the browser")
+    sim.add_argument("--data", default=None, help="the MC_RTT NWB file (default: data/raw/dandi/000129/...)")
+    sim.add_argument("--seed", type=int, default=0)
+    sim.add_argument("--grid", type=int, default=4, help="squares per side")
+    sim.add_argument("--decoder", choices=["wiener", "kalman", "kalman refit"], default="wiener")
+    sim.add_argument("--hardened", action="store_true")
+    sim.add_argument("--paused", action="store_true", help="start paused")
+    sim.add_argument("--port", type=int, default=8770)
     watch = commands.add_parser("monitor", help="watch NeuroMirror streams live")
     watch.add_argument("--name", default="NeuroMirror", help="stream name prefix")
     watch.add_argument("--seconds", type=float, default=None)
@@ -257,6 +287,8 @@ def main(argv=None):
             decode(args)
         elif args.command == "view":
             serve_view(args)
+        elif args.command == "simulate":
+            simulate(args)
         else:
             monitor(args.name, args.seconds)
     except (OSError, ValueError, TimeoutError, RecordingError, SessionError, ReplayError) as error:

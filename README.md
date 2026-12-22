@@ -896,7 +896,7 @@ Everything together: every 20 ms the simulated user looks at the cursor and deci
 
 Like a real session it starts with calibration: 5 minutes where the cursor follows the user's intention perfectly while the "implant" records, then the decoder is fit on that and takes over. Offline R² is the decoder on 2 more minutes of calibration-style data; closed-loop performance is 5 minutes of the decoder actually driving.
 
-The task is a grid: hold the cursor on any square for 450 ms and that square is selected, right or wrong, then a new target lights up (10 s timeout). The score is achieved bitrate, log2(N-1) x (correct - wrong) / time (Nuyujukian et al. 2015). A square you just selected can't be selected again until the cursor leaves it; without that, a slow cursor that couldn't get out of a square within 450 ms got charged a wrong selection, and on the 4x4 grid that was 104 of 158 "errors".
+The task is a grid: hold the cursor on any square for 440 ms and that square is selected, right or wrong, then a new target lights up (10 s timeout). The real task's 450 ms is 22.5 steps of 20 ms, so the simulator uses 22; that's been the hold since step 22, which I only noticed in step 27. The score is achieved bitrate, log2(N-1) x (correct - wrong) / time (Nuyujukian et al. 2015). A square you just selected can't be selected again until the cursor leaves it; without that, a slow cursor that couldn't get out of a square within 440 ms got charged a wrong selection, and on the 4x4 grid that was 104 of 158 "errors".
 
 The question for this step is the one Cunningham et al. (2011) asked with their own closed-loop simulator, where real people drove a cursor through simulated neurons: does offline accuracy predict how well a decoder actually works in closed loop? Here the person is simulated too, which makes it cheap to run thousands of sessions but means everything rests on how good the simulated user is.
 
@@ -910,7 +910,7 @@ Mean of 3 seeds, 5 min each. Same 12 cm workspace, cut into more or fewer square
 | 6x6, 20 mm | 4.84 | 0.65 | 0.00 |
 | 4x4, 30 mm | 3.97 | 1.75 | 0.41 |
 
-Hand control gets the most out of many small targets; decoders need big ones. On MC_RTT's own grid neither decoder gets anywhere: the decoded cursor jitters at 4-7 cm/s while the user is trying to hold still, which drifts it out of a 15 mm square in a 450 ms hold.
+Hand control gets the most out of many small targets; decoders need big ones. On MC_RTT's own grid neither decoder gets anywhere: the decoded cursor jitters at 4-7 cm/s while the user is trying to hold still, which drifts it out of a 15 mm square in a 440 ms hold.
 
 Seven decoders on the 4x4 grid, same calibration data:
 
@@ -1056,6 +1056,103 @@ Two things this turned up:
 
 And one finding for later: the hardened Wiener filter re-solves its weights without the units it thinks are silent. Under packet loss, a few dozen bins in a 5-minute session take 10-25 ms to decode, more than the 20 ms bin. On a real implant those would be missed deadlines, so it belongs in the latency breakdown.
 
+## The live server and its messages (step 27)
+
+The server runs one session in real time and talks to the browser over a WebSocket at `ws://127.0.0.1:8770/live`. Every message is one JSON object with a `type`. Positions are in meters, velocities in m/s, the workspace is 12 cm square.
+
+### From the server
+
+**`session`**, on connect and whenever the session is replaced (reset or rewind):
+
+```json
+{"type": "session", "protocol": 1, "seed": 0, "dt": 0.02,
+ "workspace": {"low": [-0.06, 0.0], "high": [0.06, 0.12]},
+ "grid": {"n": 4, "spacing": 0.03, "hold": 0.44, "timeout": 10.0, "targets": [[-0.045, 0.015], "..."]},
+ "units": 130,
+ "decoders": [{"id": "wiener", "label": "Wiener filter, 200 ms", "hardening": true,
+               "offline_r2": {"plain": 0.359, "hardened": 0.359}}, "..."],
+ "faults": [{"id": "top-units", "label": "top 10 units die"}, "..."],
+ "commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}
+```
+
+`commands` is the log so far: each command that changed something, with the step it took effect on.
+
+**`state`**, on connect and whenever a control changes:
+
+```json
+{"type": "state", "step": 2100, "paused": false, "speed": 1.0, "loading": false}
+```
+
+**`frame`**, one per 20 ms step:
+
+| Field | What it is |
+|---|---|
+| `step`, `time` | steps since the start, and that times 0.02 s; the frame describes the step that just ended |
+| `cursor` | the cursor after this step |
+| `believed` | where the user thinks the cursor is: its 120 ms old view plus what it has pushed since |
+| `aim` | the point the user is aiming at: the target plus its aim error |
+| `intended` | the velocity the user meant |
+| `decoded` | the velocity the decoder read from the spikes |
+| `applied` | the velocity that moved the cursor: `decoded`, held back by any added delay |
+| `target` | the current target, an index into `grid.targets` |
+| `held`, `hold` | the square the cursor is holding (null if none) and how much of the 440 ms hold is done, 0 to 1 |
+| `ended`, `outcome` | when a trial ends this step: its target, and `"correct"`, `"wrong"` or `"timeout"`; otherwise null |
+| `counts` | spikes per unit in this 20 ms bin, after faults |
+| `lost` | this bin never reached the decoder (packet loss) |
+| `faults`, `decoder`, `hardened` | what's active, faults in the order they were switched on |
+| `commands` | commands that took effect at the start of this step, usually none |
+| `score` | `correct`, `wrong`, `timed_out`, `bits_per_second` for the whole session and `recent_bits_per_second` for the last 60 s |
+| `timing` | ms this step spent in each stage: `user`, `encoder`, `faults`, `decoder`, `task`, and `late`, how far behind schedule the step started |
+
+**`history`**, the answer to a history request: `{"type": "history", "frames": [...]}`. These frames are recomputed from the timeline, so they have no `timing`.
+
+**`error`**: `{"type": "error", "message": "...", "request": {...}}`, sent only to whoever sent the bad request. Nothing changes.
+
+### To the server
+
+| Message | What it does |
+|---|---|
+| `{"type": "fault", "id": "top-units", "on": true}` | switch a fault on or off |
+| `{"type": "decoder", "name": "kalman"}` | `wiener`, `kalman` or `kalman refit` |
+| `{"type": "hardening", "on": true}` | hardening for the current decoder (ReFIT has none) |
+| `{"type": "pause"}`, `{"type": "resume"}` | |
+| `{"type": "step"}` | while paused, run exactly one step |
+| `{"type": "speed", "value": 2}` | 0.25x to 8x real time |
+| `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
+| `{"type": "rewind", "step": 2000}` | go back to step 2000 and pause; whatever happens next is a new history |
+| `{"type": "reset", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false}` | start over, every field optional; a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile) |
+
+The first three are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
+
+```bash
+neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --paused, --port
+```
+
+### Checks
+
+The tests run the server in-process with a small synthetic neuron model: the frames it sends are exactly the engine's frames for the same commands, history is the same frames again, rewind replays from that step, bad requests (wrong ids, hardened ReFIT, NaN, binary, out-of-range steps or speeds) get an error and change nothing, a reset recalibrates and every connected client sees it, and a failed calibration tells everyone loading stopped. The pacer is tested with a fake clock, not wall time.
+
+Then the real thing, the server on MC_RTT with a separate WebSocket client:
+
+| | |
+|---|---|
+| Startup | 7.6 s |
+| 32 s of frames at 1x | every step in order, interval p99 22 ms, worst 36 ms |
+| Work per step | median 0.7 ms, worst 1.1 ms |
+| Frame size | about 1.3 KB, so 64 KB/s |
+| History of 500 / 3000 frames | 0.13 s / 0.30 s, live frames keep coming meanwhile (worst gap 44 ms) |
+| History vs what was streamed live | identical, 500 of 500 |
+| Rewind | forks the history: a fault switched on after the rewind point is gone |
+
+Problems found on the way:
+- a step's work sometimes took 6-14 ms instead of under 1 ms, which is macOS putting the process on a slow footing. The server's thread now asks for real-time scheduling, the same fix step 3 used for the replay sender (worst step went from 13.7 ms to 1.1 ms)
+- a history request blocked the live stream for half a second; it's now computed in 50-step slices with live steps running in between
+- 450 ms isn't a whole number of 20 ms steps, so the hold has been 440 ms all along. The code now says 0.44 so it matches what it does; no result changed
+- the pacer counted steps with a plain `int()`, and (15.00 - 14.98) / 0.02 is 0.99999..., so it was occasionally one step short
+- if a new calibration failed, other browsers were never told loading had stopped
+
+Still open: the hardened Wiener filter's re-solves (step 26) show up live. With the top 10 units dead and 10% packet loss, 24 steps in 30 s took longer than 20 ms to decode and the stream fell up to 40 ms behind. The results don't change, since simulated time doesn't depend on the wall clock; the screen just hiccups.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1091,6 +1188,7 @@ To see a decoder live, run the view, then the decoder, then a replay of the part
 
 ```bash
 neuromirror view --open
+neuromirror simulate
 neuromirror decode data/raw/dandi/000127/sub-Han_desc-train_behavior+ecephys.nwb
 neuromirror replay data/raw/dandi/000127/sub-Han_desc-train_behavior+ecephys.nwb --signals hand_vel --start 1482
 ```
@@ -1167,6 +1265,7 @@ neuromirror/
   loop_faults.py    implant faults applied bin by bin inside the closed loop, plus added delay
   mc_rtt.py         MC_RTT loading and the fitted encoding model the simulator uses
   simulator.py      live sessions: calibration, commands at any step, snapshots, rewind and replay
+  server.py         the live server: paces a session in real time and talks to the browser over a WebSocket
 experiments/        runnable analyses
 tests/
 ```

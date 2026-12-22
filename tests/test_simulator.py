@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from neuromirror import mc_rtt
-from neuromirror.simulator import Calibration, Session, Timeline, rebuild
+from neuromirror.simulator import FAULT_LABELS, FAULTS, Calibration, Session, Timeline, rebuild
 from test_closed_loop import tuned_encoder
 
 COMMANDS = {
@@ -59,6 +59,8 @@ def test_each_command_takes_effect_on_the_step_it_arrives(calibration):
     assert all(f["applied"] == [0.0, 0.0] for f in frames[150:155]) and frames[155]["applied"] != [0.0, 0.0]
     assert frames[330]["applied"] == frames[330]["decoded"] and frames[329]["applied"] != frames[329]["decoded"]
     assert not any(f["lost"] for f in frames[:300]) and any(f["lost"] for f in frames[300:])
+    assert [(f["step"] - 1, c) for f in frames for c in f["commands"]] == sorted(COMMANDS.items())
+    assert set(session.timing) == {"user", "encoder", "faults", "decoder", "task"}
 
 
 def test_a_switched_in_wiener_filter_decodes_as_if_it_had_been_running_all_along(calibration):
@@ -72,12 +74,12 @@ def test_a_switched_in_wiener_filter_decodes_as_if_it_had_been_running_all_along
 def test_the_running_score_matches_the_task(calibration):
     session, frames = drive(calibration, steps=4000, commands={})
     task, last = session.task.score(), frames[-1]["score"]
-    assert (last["correct"], last["wrong"], last["timed out"]) == (task["correct"], task["wrong"], task["timed out"])
-    assert last["bits per second"] == task["bits per second"]
+    assert (last["correct"], last["wrong"], last["timed_out"]) == (task["correct"], task["wrong"], task["timed out"])
+    assert last["bits_per_second"] == task["bits per second"]
     recent = [t for t in session.task.trials if t["end"] > 4000 - 3000]
     correct = sum(t["selected"] == t["target"] for t in recent)
     wrong = sum(t["selected"] is not None and t["selected"] != t["target"] for t in recent)
-    assert last["recent bits per second"] == pytest.approx(np.log2(15) * max(correct - wrong, 0) / 60)
+    assert last["recent_bits_per_second"] == pytest.approx(np.log2(15) * max(correct - wrong, 0) / 60)
     assert task["correct"] > 0
     ends = [f for f in frames if f["outcome"]]
     assert len(ends) == len(session.task.trials)
@@ -193,4 +195,10 @@ def test_the_live_engine_reproduces_the_published_closed_loop_results():
             session.command({"type": "fault", "id": fault, "on": True})
         for _ in range(15000):
             frame = session.step()
-        assert frame["score"]["bits per second"] == published["bits per second by seed"][0]
+        assert frame["score"]["bits_per_second"] == published["bits per second by seed"][0]
+
+
+def test_every_fault_label_is_the_name_the_fault_reports(calibration):
+    rng = np.random.default_rng(0)
+    assert list(FAULT_LABELS) == list(FAULTS)
+    assert {key: FAULTS[key](calibration, calibration.n_units, rng).name for key in FAULTS} == FAULT_LABELS

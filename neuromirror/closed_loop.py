@@ -1,3 +1,4 @@
+import time
 from collections import deque
 
 import numpy as np
@@ -29,12 +30,18 @@ class ClosedLoop:
 
     def step(self):
         task, user = self.task, self.user
+        t0 = time.perf_counter()
         target = task.target.copy()
         intended = user.step(self.cursor, target)
         features = kinematic_features(intended[None, :], user.last_estimate[None, :], NAMES)[0]
-        counts = self.fault.counts(self.steps, self.encoder.step(features), self.fault_rng)
+        t1 = time.perf_counter()
+        raw = self.encoder.step(features)
+        t2 = time.perf_counter()
+        counts = self.fault.counts(self.steps, raw, self.fault_rng)
         lost = self.fault.lost(self.steps)
+        t3 = time.perf_counter()
         decoded = np.asarray(self.decode(intended, counts, lost), dtype=float)
+        t4 = time.perf_counter()
         self.pending.append(decoded)
         while len(self.pending) > self.fault.delay_steps + 1:
             self.pending.popleft()
@@ -51,6 +58,9 @@ class ClosedLoop:
         self.steps += 1
         record["selected"] = task.step(self.cursor)
         record["applied"] = applied
+        t5 = time.perf_counter()
+        record["timing"] = {"user": 1000 * (t1 - t0), "encoder": 1000 * (t2 - t1), "faults": 1000 * (t3 - t2),
+                            "decoder": 1000 * (t4 - t3), "task": 1000 * (t5 - t4)}
         return record
 
     def run(self, max_steps):

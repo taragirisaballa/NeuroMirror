@@ -22,7 +22,7 @@ def grid_sequence(seed, n, count=3000):
 
 
 class TargetTask:
-    def __init__(self, sequence, half_width=0.0075, hold=0.45, dt=0.02):
+    def __init__(self, sequence, half_width=0.0075, hold=0.44, dt=0.02):
         self.sequence, self.half_width, self.dt = np.asarray(sequence, dtype=float), half_width, dt
         self.hold_steps = int(round(hold / dt))
         self.index, self.held, self.acquired = 0, 0, []
@@ -50,7 +50,7 @@ class TargetTask:
 
 
 class GridTask:
-    def __init__(self, sequence, n=8, spacing=0.015, center=(0.0, 0.06), hold=0.45, timeout=10.0, dt=0.02):
+    def __init__(self, sequence, n=8, spacing=0.015, center=(0.0, 0.06), hold=0.44, timeout=10.0, dt=0.02):
         self.targets = grid_targets(n, spacing, center)
         self.sequence = list(sequence)
         self.n, self.spacing, self.dt = n, spacing, dt

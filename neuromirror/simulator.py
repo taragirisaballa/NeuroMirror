@@ -43,6 +43,11 @@ FAULTS = {
     "delay": lambda cal, n, rng: AddedDelay(0.1, DT),
 }
 
+FAULT_LABELS = {"top-units": "top 10 units die", "random-units": "20% of units die", "missed-spikes": "30% missed spikes",
+                "false-spikes": "5 Hz false spikes", "merged-units": "10 merged pairs",
+                "rate-drift": "rate drift, sd 0.5", "packet-loss": "10% packet loss", "delay": "100 ms added delay"}
+DECODER_LABELS = {"wiener": "Wiener filter, 200 ms", "kalman": "Kalman filter", "kalman refit": "ReFIT Kalman filter"}
+
 
 def user_params(path=USER_FILE):
     return {**json.loads(Path(path).read_text())["parameters"], "max_speed": MAX_SPEED}
@@ -144,6 +149,7 @@ class Session:
         self.queue, self.commands = [], []
         self.outcomes = deque()
         self.correct = self.wrong = self.timeouts = 0
+        self.timing = {}
 
     @property
     def steps(self):
@@ -185,12 +191,15 @@ class Session:
         return True
 
     def step(self):
+        applied = []
         for command in self.queue:
             if self._apply(command):
                 self.commands.append((self.steps, command))
+                applied.append(command)
         self.queue = []
         before = len(self.task.trials)
         record = self.loop.step()
+        self.timing = record["timing"]
         self.recent.append((record["counts"], record["lost"]))
         outcome = ended = None
         if len(self.task.trials) > before:
@@ -206,18 +215,18 @@ class Session:
         window = int(WINDOW_S / DT)
         while self.outcomes and self.outcomes[0][0] <= self.steps - window:
             self.outcomes.popleft()
-        return self.frame(record, outcome, ended)
+        return self.frame(record, outcome, ended, applied)
 
     def score(self):
         n = len(self.task.targets)
         recent_correct = sum(o == "correct" for _, o in self.outcomes)
         recent_wrong = sum(o == "wrong" for _, o in self.outcomes)
         window = min(self.steps, int(WINDOW_S / DT)) * DT
-        return {"correct": self.correct, "wrong": self.wrong, "timed out": self.timeouts,
-                "bits per second": bitrate(n, self.correct, self.wrong, self.steps * DT),
-                "recent bits per second": bitrate(n, recent_correct, recent_wrong, window)}
+        return {"correct": self.correct, "wrong": self.wrong, "timed_out": self.timeouts,
+                "bits_per_second": bitrate(n, self.correct, self.wrong, self.steps * DT),
+                "recent_bits_per_second": bitrate(n, recent_correct, recent_wrong, window)}
 
-    def frame(self, record, outcome, ended):
+    def frame(self, record, outcome, ended, commands=()):
         vector = lambda v: [float(v[0]), float(v[1])]
         return {"step": self.steps, "time": self.steps * DT,
                 "cursor": vector(self.loop.cursor), "believed": vector(self.user.last_estimate),
@@ -228,7 +237,7 @@ class Session:
                 "ended": ended, "outcome": outcome,
                 "counts": [int(c) for c in record["counts"]], "lost": bool(record["lost"]),
                 "faults": list(self.faults.active), "decoder": self.decoder, "hardened": self.hardened,
-                "score": self.score()}
+                "commands": [dict(c) for c in commands], "score": self.score()}
 
 
 def advance(session, until, commands):

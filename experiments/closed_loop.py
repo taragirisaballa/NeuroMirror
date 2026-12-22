@@ -80,7 +80,7 @@ def fit(make, cal, held):
 def main():
     encoder = encoder_model()
     results = {"calibration s": CALIBRATION_S, "session s": SESSION_S, "seeds": list(SEEDS),
-               "user": user_params(), "workspace m": 0.12, "hold s": 0.45}
+               "user": user_params(), "workspace m": 0.12, "hold s": 0.44}
 
     grids = {}
     for n in GRIDS:
