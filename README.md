@@ -1262,6 +1262,74 @@ Over the real server: a race of plain vs hardened Wiener (both fit on the record
 
 Both lanes got identical spikes on every step, 10,819 steps took 27.0 s (exactly 216 s / 8), and the server paused itself on the last one. So on real neurons too, hardening holds on to more when the best units die, though less dramatically than in closed loop (step 29), where the user's corrections fall apart along with the decoder.
 
+## Can you tell real spikes from simulated ones? (step 31)
+
+Step 21 checked the encoder one statistic at a time: mean rates, Fano factor, noise correlations. Each one looked close. This step asks the harder version: give a classifier everything at once. Can it tell a second of real MC_RTT spikes from a second the encoder made for the exact same hand movements? If it can't, the simulated neurons are as good as real ones as far as any decoder could tell. If it can, whatever it uses is what the encoder is missing.
+
+How it's set up:
+- **Every fake is held out.** The session is cut into 5 contiguous blocks (about 130 s each). Each block's fakes come from an encoder fit on the other 4, with the same recipe as the shipped one (160 ms lag, velocity + speed + position, 8 shared factors). So no fake was made by a model that saw the real spikes it's being compared to.
+- **Same movements on both sides.** Each real 1 s window has a fake twin made from the same kinematics, so the classifier can't win by noticing different behavior. 644 windows of each.
+- **Features**, per unit (130): spikes in the window, Fano factor across its 20 ms bins, most spikes in one bin, lag-1 autocorrelation. For the population: total spikes, population Fano factor, mean pairwise correlation, and how the population rate's power splits across 1-4, 4-8, 8-13 and 13-25 Hz. A second, stricter version also gets the model's prediction for the window and two features per unit built from it: how far the count is from the prediction, and how closely the bins follow it.
+- **Classifier**: gradient boosting, default settings, trained on 4 blocks and scored on the 5th (ROC AUC, 0.5 is chance). 5 seeds for the fakes.
+- **Check that the pipeline doesn't leak**: two sets of fakes from the same encoder with different seeds should be impossible to tell apart.
+
+### Results
+
+| Encoder | Spikes only | Given the movement |
+|---|---|---|
+| as shipped | 0.993 | 0.993 |
+| no shared factors | 0.995 | 0.996 |
+| no cap on spikes per bin | 0.993 | 0.994 |
+| velocity tuning only | 0.994 | 0.994 |
+| **with a 7.65 ms dead time** | **0.788** (0.76-0.80 over seeds) | **0.814** (0.80-0.83) |
+| fake vs fake (should be 0.5) | 0.491 (0.45-0.53) | 0.493 (0.47-0.51) |
+
+The shipped encoder is caught almost every time. And none of its parts (shared factors, the cap, position tuning) make any difference to that, because one thing gives it away before any of them matter.
+
+**It's how regular the spikes are inside a 20 ms bin.** The Fano factor across bins alone scores 0.985. Real units are steadier than Poisson: for the faster units, a real window has a Fano factor around 0.8 and the fake about 1.0, and the 15+ Hz units have a third fewer bins with 2+ spikes at the same mean rate (3.8% vs 5.7%). Going down to the spike times (they're stored to the microsecond):
+
+| Gap between two spikes of one unit (units 5+ Hz) | Real | Poisson at the unit's rate |
+|---|---|---|
+| 0-2 ms | 0 | 4,717 |
+| 2-5 ms | 0 | 6,864 |
+| 5-10 ms | 9,219 | 10,903 |
+
+Not one unit in the file ever fires twice within 5.9 ms (median shortest gap 7.5 ms). Across all units, gaps are almost absent below 7 ms, half as common as usual at 7.5 ms and back to normal by 8.5 ms. A real neuron's refractory period is more like 1-2 ms, so this is probably how the spikes were detected (something like a lockout after each spike) rather than biology. The file doesn't say. Either way, every unit in this recording has it, so a simulator meant to stream data like this one should too.
+
+**The fix: a dead time in the encoder.** After each spike the unit can't fire for τ, simulated in continuous time so it carries across bin edges, with the rate scaled up while it can fire so the mean stays the same. τ comes from the spike gaps, not from the classifier: the dead time that removes as many short gaps as the data are missing, 7.65 ms (the same from every fold's training blocks, 7.65-7.67). With it, 2+ spike bins match (about 0.4% of unit-bins in both), and detection drops from 0.99 to 0.79.
+
+As a check that 7.65 ms isn't arbitrary, sweeping τ (2 seeds each, spikes only):
+
+| Dead time | 0 | 2 ms | 4 ms | 6 ms | 8 ms | 10 ms | 12 ms |
+|---|---|---|---|---|---|---|---|
+| AUC | 0.993 | 0.977 | 0.920 | 0.822 | 0.810 | 0.859 | 0.941 |
+
+The fakes are hardest to catch between 6 and 8 ms, right where the gaps put it, and too long a dead time gets caught again.
+
+**The shipped encoder itself**, fit on NLB's train chunks and tested on its val chunks (0.6 s windows, since val comes in 600 ms pieces, 269 windows): 0.96 as shipped, 0.69 with the dead time. Cross-fitted 0.6 s windows on all the data give 0.98 and 0.77, so cross-fitting isn't what makes the fakes easy to catch.
+
+### What still gives it away
+
+With the dead time, the top features (spikes only, shuffling each type on the held-out block):
+- **pairwise correlation** (shuffling it drops the AUC by 0.10): within a 1 s window, real units fire together more bin to bin (mean correlation 0.012 vs 0.007)
+- **lag-1 autocorrelation** (0.10): real units carry more from one 20 ms bin to the next (one unit 0.10 vs 0.00, another 0.02 vs -0.03, where the dead time pushes the fake below zero)
+- **population Fano factor** (0.009): the real population count swings more within a second (2.13 vs 1.64), with more of its power at 1-4 Hz (52% vs 42%)
+- given the movement, how far each unit is from its prediction, and how closely it follows it, add a little (0.05 and 0.03)
+
+So the remaining gap looks like fast shared variability: real units move together on a 20-100 ms scale, and the encoder's 8 shared factors are slow (fit on 100 ms windows). That's my guess for the next thing to add, not tested yet.
+
+Two things I checked weren't the reason. The units drift a bit over the session (a block's real rates are 5-10% off what the other blocks predict, median per unit), but spike counts alone only score 0.61-0.64. And the dead time doesn't change mean rates: fake/real mean count per block is 0.93-1.05 with or without it, the same drift.
+
+### Not switched on yet
+
+The dead time is in the encoder as an option (`dead_bins`), off by default, so the simulator and every result in steps 21-30 are exactly what they were (checked: the encoder's output is byte-identical with it off). Turning it on in the simulator would change every closed-loop number from step 22 on, so those would all need rerunning.
+
+Tests: the window features against hand-built spike trains (Fano, autocorrelation, a 10 Hz rhythm landing in the 8-13 Hz band, synchrony), the classifier scoring chance on identical data and near the best possible AUC on a known difference, a held-out block never being trained on, and the dead time against theory (mean rate kept, long-run Fano factor (1 - λd)², at most 1 + 1/d spikes per bin, live identical to batch, the gap estimate recovering a hard edge and a ramp). Taking out the rate correction or forgetting the dead time at bin edges makes those tests fail.
+
+```bash
+python experiments/real_or_fake.py    # about 17 minutes
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1381,6 +1449,7 @@ neuromirror/
   mc_rtt.py         MC_RTT loading and the fitted encoding model the simulator uses
   simulator.py      live sessions: calibration, commands at any step, snapshots, rewind and replay
   playback.py       replaying the real recording through the same session machinery
+  real_or_fake.py   window features and the classifier test for telling real spikes from simulated ones
   server.py         the live server: paces a session in real time and talks to the browser over a WebSocket
 experiments/        runnable analyses
 tests/

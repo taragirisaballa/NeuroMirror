@@ -1,0 +1,899 @@
+{
+ "blocks": 5,
+ "window s": 1.0,
+ "seeds": 5,
+ "units": 130,
+ "spike intervals": {
+  "short intervals, units 5+ Hz": {
+   "0-2 ms": {
+    "observed": 0,
+    "Poisson at the unit's rate": 4716.860100564357
+   },
+   "2-5 ms": {
+    "observed": 0,
+    "Poisson at the unit's rate": 6864.074009961599
+   },
+   "5-10 ms": {
+    "observed": 9219,
+    "Poisson at the unit's rate": 10902.63385170679
+   }
+  },
+  "shortest interval per unit, ms": {
+   "min": 5.899,
+   "median": 7.4955,
+   "max": 56.647
+  }
+ },
+ "dead time ms, all data": 7.652235787581454,
+ "dead time ms, from each fold's training blocks": [
+  7.645962732919253,
+  7.6454792977185235,
+  7.646884272997034,
+  7.671965588180289,
+  7.650732531930879
+ ],
+ "windows per class": 644,
+ "variants": {
+  "as shipped": {
+   "spikes only": {
+    "mean": 0.9932347868451791,
+    "lowest": 0.992332192308577,
+    "highest": 0.9944219985007379,
+    "per seed": [
+     0.9944219985007379,
+     0.992413540974194,
+     0.9932452688566172,
+     0.992332192308577,
+     0.993760933585769
+    ]
+   },
+   "given the movement": {
+    "mean": 0.9929521303627901,
+    "lowest": 0.9917700086746872,
+    "highest": 0.9943924943240716,
+    "per seed": [
+     0.9943924943240716,
+     0.9917700086746872,
+     0.9934300710300896,
+     0.9918045090709224,
+     0.9933635687141791
+    ]
+   },
+   "real rate vs predicted, median |log ratio| per block": [
+    0.10352620791638603,
+    0.05770357655267072,
+    0.07104399590174544,
+    0.05113962280028014,
+    0.0623808329355973
+   ],
+   "mean count fake / real per block, seed 0": [
+    0.959338142188456,
+    0.9523220725693679,
+    1.0463689055574497,
+    1.0153672383556758,
+    1.0372046402617887
+   ],
+   "fake vs fake, spikes only": {
+    "mean": 0.49139120383085266,
+    "lowest": 0.44883952072324196,
+    "highest": 0.5297393026765125,
+    "per seed": [
+     0.44883952072324196,
+     0.5025458031051413,
+     0.5297393026765125,
+     0.4796756201327388,
+     0.4961557725166288
+    ]
+   },
+   "fake vs fake, given the movement": {
+    "mean": 0.49253573364309167,
+    "lowest": 0.47281465312049314,
+    "highest": 0.5120376431951299,
+    "per seed": [
+     0.47281465312049314,
+     0.5120376431951299,
+     0.4975896053750902,
+     0.4788872532156553,
+     0.5013495133090898
+    ]
+   }
+  },
+  "no shared factors": {
+   "spikes only": {
+    "mean": 0.9951953870288369,
+    "lowest": 0.9941523596240553,
+    "highest": 0.9959882220083773,
+    "per seed": [
+     0.9941523596240553,
+     0.9959882220083773,
+     0.9957921084700908,
+     0.994729059509457,
+     0.9953151855322039
+    ]
+   },
+   "given the movement": {
+    "mean": 0.9958645681048033,
+    "lowest": 0.9948338326765406,
+    "highest": 0.9964026485553378,
+    "per seed": [
+     0.9948338326765406,
+     0.9963495313544577,
+     0.9964026485553378,
+     0.9954449383300282,
+     0.996291889607652
+    ]
+   },
+   "real rate vs predicted, median |log ratio| per block": [
+    0.10352620791638603,
+    0.05770357655267072,
+    0.07104399590174544,
+    0.05113962280028014,
+    0.0623808329355973
+   ],
+   "mean count fake / real per block, seed 0": [
+    0.9471168210337616,
+    0.9821299771840731,
+    1.0568762979264172,
+    1.0025711143477098,
+    1.015182559219351
+   ]
+  },
+  "no cap on spikes per bin": {
+   "spikes only": {
+    "mean": 0.9933571494046143,
+    "lowest": 0.9923027350792095,
+    "highest": 0.9950702438689175,
+    "per seed": [
+     0.9950702438689175,
+     0.9923027350792095,
+     0.9932984330047961,
+     0.9926890240560307,
+     0.993425311014118
+    ]
+   },
+   "given the movement": {
+    "mean": 0.9935210252597594,
+    "lowest": 0.992784040987574,
+    "highest": 0.9939384303194106,
+    "per seed": [
+     0.993895210929519,
+     0.9930943068829903,
+     0.9939384303194106,
+     0.992784040987574,
+     0.993893137179303
+    ]
+   },
+   "real rate vs predicted, median |log ratio| per block": [
+    0.10352620791638603,
+    0.05770357655267072,
+    0.07104399590174544,
+    0.05113962280028014,
+    0.0623808329355973
+   ],
+   "mean count fake / real per block, seed 0": [
+    0.9632933543898587,
+    0.9562228600868478,
+    1.0536062982363699,
+    1.0190529976518148,
+    1.044044162084875
+   ]
+  },
+  "velocity tuning only": {
+   "spikes only": {
+    "mean": 0.9939512500129105,
+    "lowest": 0.9929737447524657,
+    "highest": 0.9948482550334546,
+    "per seed": [
+     0.9944017788859687,
+     0.9933639927069718,
+     0.9941684786856916,
+     0.9929737447524657,
+     0.9948482550334546
+    ]
+   },
+   "given the movement": {
+    "mean": 0.9942795956065309,
+    "lowest": 0.9930851162156908,
+    "highest": 0.9950229239258928,
+    "per seed": [
+     0.9944487217834996,
+     0.9941159270530523,
+     0.9947252890545188,
+     0.9930851162156908,
+     0.9950229239258928
+    ]
+   },
+   "real rate vs predicted, median |log ratio| per block": [
+    0.09187745549710949,
+    0.04363814881064915,
+    0.07135475712955437,
+    0.04431005190068611,
+    0.05677331935303688
+   ],
+   "mean count fake / real per block, seed 0": [
+    0.9599926017613498,
+    0.9741959225730478,
+    1.0360784799925613,
+    1.024789703653063,
+    1.0165239309562066
+   ]
+  },
+  "with a dead time": {
+   "spikes only": {
+    "mean": 0.78771863885227,
+    "lowest": 0.7642346249356822,
+    "highest": 0.8024743126387293,
+    "per seed": [
+     0.8024743126387293,
+     0.7931529462598965,
+     0.7968760907911465,
+     0.7818552196358957,
+     0.7642346249356822
+    ]
+   },
+   "given the movement": {
+    "mean": 0.8143268810726332,
+    "lowest": 0.7990587000562899,
+    "highest": 0.8294451653789023,
+    "per seed": [
+     0.8294451653789023,
+     0.8217526127932328,
+     0.8061687078178519,
+     0.8152092193168887,
+     0.7990587000562899
+    ]
+   },
+   "real rate vs predicted, median |log ratio| per block": [
+    0.10352620791638603,
+    0.05770357655267072,
+    0.07104399590174544,
+    0.05113962280028014,
+    0.0623808329355973
+   ],
+   "mean count fake / real per block, seed 0": [
+    0.9595230981547086,
+    0.9338338117318025,
+    1.051731085143973,
+    1.0174033231281396,
+    1.040698102917115
+   ]
+  }
+ },
+ "what gives it away": {
+  "as shipped": {
+   "spikes only": {
+    "auc": 0.9944219985007379,
+    "feature types": {
+     "spikes": {
+      "alone": 0.6068710694841148,
+      "drop when shuffled": 0.0001887706873272288
+     },
+     "Fano factor": {
+      "alone": 0.9845572545489585,
+      "drop when shuffled": 0.2922078680856018
+     },
+     "most in a bin": {
+      "alone": 0.9646346210566616,
+      "drop when shuffled": 0.02499375498228207
+     },
+     "lag-1 autocorrelation": {
+      "alone": 0.7257031942472658,
+      "drop when shuffled": 0.0002751908349013732
+     },
+     "population spikes": {
+      "alone": 0.548236800297458,
+      "drop when shuffled": 9.5016931543368e-06
+     },
+     "population Fano factor": {
+      "alone": 0.6287970472819158,
+      "drop when shuffled": 7.211105101858628e-06
+     },
+     "pairwise correlation": {
+      "alone": 0.6828713058931066,
+      "drop when shuffled": 0.011476722736999338
+     },
+     "power 1-4 Hz": {
+      "alone": 0.6454295528199364,
+      "drop when shuffled": -6.132740318528285e-05
+     },
+     "power 4-8 Hz": {
+      "alone": 0.4822989035194277,
+      "drop when shuffled": 2.884442040742119e-05
+     },
+     "power 8-13 Hz": {
+      "alone": 0.599748289123062,
+      "drop when shuffled": 5.085478120680609e-05
+     },
+     "power 13-25 Hz": {
+      "alone": 0.5718042210785861,
+      "drop when shuffled": 0.00019898876691978984
+     }
+    },
+    "top features": [
+     {
+      "type": "pairwise correlation",
+      "unit": "population",
+      "drop when shuffled": 0.01008158604289668,
+      "real median": 0.012262346049266584,
+      "fake median": 0.006198882870176449
+     },
+     {
+      "type": "Fano factor",
+      "unit": "5201",
+      "drop when shuffled": 0.008940798663926825,
+      "real median": 0.7776470588235292,
+      "fake median": 0.9733333333333332
+     },
+     {
+      "type": "most in a bin",
+      "unit": "5501",
+      "drop when shuffled": 0.005660377870592588,
+      "real median": 2.0,
+      "fake median": 2.0
+     },
+     {
+      "type": "Fano factor",
+      "unit": "2303",
+      "drop when shuffled": 0.005637028778224722,
+      "real median": 0.800869565217392,
+      "fake median": 0.9733333333333334
+     },
+     {
+      "type": "Fano factor",
+      "unit": "5501",
+      "drop when shuffled": 0.0038365433842335816,
+      "real median": 0.82,
+      "fake median": 1.0199999999999991
+     },
+     {
+      "type": "most in a bin",
+      "unit": "5201",
+      "drop when shuffled": 0.003721523822467856,
+      "real median": 2.0,
+      "fake median": 2.0
+     },
+     {
+      "type": "Fano factor",
+      "unit": "5001",
+      "drop when shuffled": 0.00351628548981056,
+      "real median": 0.853333333333333,
+      "fake median": 0.9999999999999996
+     },
+     {
+      "type": "Fano factor",
+      "unit": "601",
+      "drop when shuffled": 0.002328913479884016,
+      "real median": 0.8252631578947365,
+      "fake median": 0.9666666666666667
+     },
+     {
+      "type": "most in a bin",
+      "unit": "2303",
+      "drop when shuffled": 0.002035001969439185,
+      "real median": 2.0,
+      "fake median": 2.0
+     },
+     {
+      "type": "Fano factor",
+      "unit": "3704",
+      "drop when shuffled": 0.00154565545588643,
+      "real median": 0.8200000000000003,
+      "fake median": 0.9618181818181823
+     }
+    ]
+   },
+   "given the movement": {
+    "auc": 0.9943924943240716,
+    "feature types": {
+     "spikes": {
+      "alone": 0.6068710694841148,
+      "drop when shuffled": 2.4602585246933373e-05
+     },
+     "Fano factor": {
+      "alone": 0.9845572545489585,
+      "drop when shuffled": 0.2956929243789342
+     },
+     "most in a bin": {
+      "alone": 0.9646346210566616,
+      "drop when shuffled": 0.02464889450261213
+     },
+     "lag-1 autocorrelation": {
+      "alone": 0.7257031942472658,
+      "drop when shuffled": 0.00038057666423481075
+     },
+     "distance from prediction": {
+      "alone": 0.6520536354990593,
+      "drop when shuffled": -4.175815521514359e-06
+     },
+     "follows prediction": {
+      "alone": 0.6971557991298788,
+      "drop when shuffled": 0.0008020633513892684
+     },
+     "population spikes": {
+      "alone": 0.548236800297458,
+      "drop when shuffled": 2.1633315305584767e-05
+     },
+     "population Fano factor": {
+      "alone": 0.6287970472819158,
+      "drop when shuffled": 1.938043180247817e-05
+     },
+     "pairwise correlation": {
+      "alone": 0.6828713058931066,
+      "drop when shuffled": 0.010037885736612516
+     },
+     "power 1-4 Hz": {
+      "alone": 0.6454295528199364,
+      "drop when shuffled": -7.676763622229466e-05
+     },
+     "power 4-8 Hz": {
+      "alone": 0.4822989035194277,
+      "drop when shuffled": -4.8828125e-06
+     },
+     "power 8-13 Hz": {
+      "alone": 0.599748289123062,
+      "drop when shuffled": 9.690215901225763e-06
+     },
+     "power 13-25 Hz": {
+      "alone": 0.5718042210785861,
+      "drop when shuffled": 0.0001820497413673605
+     },
+     "population distance from prediction": {
+      "alone": 0.5215651852387835,
+      "drop when shuffled": 3.124812210805405e-05
+     }
+    },
+    "top features": [
+     {
+      "type": "Fano factor",
+      "unit": "5201",
+      "drop when shuffled": 0.009932405719260804,
+      "real median": 0.7776470588235292,
+      "fake median": 0.9733333333333332
+     },
+     {
+      "type": "pairwise correlation",
+      "unit": "population",
+      "drop when shuffled": 0.008532829424501233,
+      "real median": 0.012262346049266584,
+      "fake median": 0.006198882870176449
+     },
+     {
+      "type": "Fano factor",
+      "unit": "2303",
+      "drop when shuffled": 0.00629570906383333,
+      "real median": 0.800869565217392,
+      "fake median": 0.9733333333333334
+     },
+     {
+      "type": "most in a bin",
+      "unit": "5501",
+      "drop when shuffled": 0.005549289118132559,
+      "real median": 2.0,
+      "fake median": 2.0
+     },
+     {
+      "type": "Fano factor",
+      "unit": "5501",
+      "drop when shuffled": 0.004627530840854299,
+      "real median": 0.82,
+      "fake median": 1.0199999999999991
+     },
+     {
+      "type": "Fano factor",
+      "unit": "5001",
+      "drop when shuffled": 0.0037047639302025103,
+      "real median": 0.853333333333333,
+      "fake median": 0.9999999999999996
+     },
+     {
+      "type": "most in a bin",
+      "unit": "5201",
+      "drop when shuffled": 0.003469964643989245,
+      "real median": 2.0,
+      "fake median": 2.0
+     },
+     {
+      "type": "Fano factor",
+      "unit": "601",
+      "drop when shuffled": 0.0022129419149239824,
+      "real median": 0.8252631578947365,
+      "fake median": 0.9666666666666667
+     },
+     {
+      "type": "Fano factor",
+      "unit": "3704",
+      "drop when shuffled": 0.001848333347417519,
+      "real median": 0.8200000000000003,
+      "fake median": 0.9618181818181823
+     },
+     {
+      "type": "most in a bin",
+      "unit": "2303",
+      "drop when shuffled": 0.0018185934072847232,
+      "real median": 2.0,
+      "fake median": 2.0
+     }
+    ]
+   }
+  },
+  "with a dead time": {
+   "spikes only": {
+    "auc": 0.8024743126387293,
+    "feature types": {
+     "spikes": {
+      "alone": 0.6402861498015537,
+      "drop when shuffled": 0.01221565898984439
+     },
+     "Fano factor": {
+      "alone": 0.6600510792479793,
+      "drop when shuffled": 0.027466023799698428
+     },
+     "most in a bin": {
+      "alone": 0.6162883015136279,
+      "drop when shuffled": 0.0003680963116793601
+     },
+     "lag-1 autocorrelation": {
+      "alone": 0.7449040093521366,
+      "drop when shuffled": 0.10284924374356823
+     },
+     "population spikes": {
+      "alone": 0.5330544319012999,
+      "drop when shuffled": 0.005742688222284218
+     },
+     "population Fano factor": {
+      "alone": 0.6595959336215663,
+      "drop when shuffled": 0.00877306770199544
+     },
+     "pairwise correlation": {
+      "alone": 0.6622104319949598,
+      "drop when shuffled": 0.1016918098794018
+     },
+     "power 1-4 Hz": {
+      "alone": 0.6513826496662282,
+      "drop when shuffled": 0.002848895306584658
+     },
+     "power 4-8 Hz": {
+      "alone": 0.5083193760480984,
+      "drop when shuffled": -0.0004035108598491455
+     },
+     "power 8-13 Hz": {
+      "alone": 0.5598353457733112,
+      "drop when shuffled": 0.00036604134038295213
+     },
+     "power 13-25 Hz": {
+      "alone": 0.5741763694262993,
+      "drop when shuffled": 4.8008014373408515e-05
+     }
+    },
+    "top features": [
+     {
+      "type": "pairwise correlation",
+      "unit": "population",
+      "drop when shuffled": 0.09374257117679978,
+      "real median": 0.012262346049266584,
+      "fake median": 0.007288109632830703
+     },
+     {
+      "type": "lag-1 autocorrelation",
+      "unit": "1202",
+      "drop when shuffled": 0.016904026781321368,
+      "real median": -0.020816326530612248,
+      "fake median": -0.02255319148936166
+     },
+     {
+      "type": "lag-1 autocorrelation",
+      "unit": "5201",
+      "drop when shuffled": 0.015756951838644017,
+      "real median": 0.021231131953854426,
+      "fake median": -0.03402912065907666
+     },
+     {
+      "type": "lag-1 autocorrelation",
+      "unit": "5501",
+      "drop when shuffled": 0.014141711683257858,
+      "real median": 0.09836090442823106,
+      "fake median": 0.03705756929637525
+     },
+     {
+      "type": "population Fano factor",
+      "unit": "population",
+      "drop when shuffled": 0.009241855553255154,
+      "real median": 2.131400631111944,
+      "fake median": 1.643651380209955
+     },
+     {
+      "type": "Fano factor",
+      "unit": "1501",
+      "drop when shuffled": 0.006889319953118451,
+      "real median": 0.9400000000000006,
+      "fake median": 0.9600000000000004
+     },
+     {
+      "type": "lag-1 autocorrelation",
+      "unit": "301",
+      "drop when shuffled": 0.006705658012166875,
+      "real median": 0.10333333333333336,
+      "fake median": 6.644518272425328e-05
+     },
+     {
+      "type": "population spikes",
+      "unit": "population",
+      "drop when shuffled": 0.0062672418356300285,
+      "real median": 503.0,
+      "fake median": 498.0
+     },
+     {
+      "type": "lag-1 autocorrelation",
+      "unit": "9501",
+      "drop when shuffled": 0.00613921405761749,
+      "real median": 0.09576978417266185,
+      "fake median": 0.04710027100271
+     },
+     {
+      "type": "power 1-4 Hz",
+      "unit": "population",
+      "drop when shuffled": 0.004300184344437308,
+      "real median": 0.5164113560171866,
+      "fake median": 0.4214817930967256
+     }
+    ]
+   },
+   "given the movement": {
+    "auc": 0.8294451653789023,
+    "feature types": {
+     "spikes": {
+      "alone": 0.6402861498015537,
+      "drop when shuffled": 0.005653147839860924
+     },
+     "Fano factor": {
+      "alone": 0.6600510792479793,
+      "drop when shuffled": 0.015650095678595054
+     },
+     "most in a bin": {
+      "alone": 0.6162883015136279,
+      "drop when shuffled": -5.007237512955065e-05
+     },
+     "lag-1 autocorrelation": {
+      "alone": 0.7449040093521366,
+      "drop when shuffled": 0.06863865098345207
+     },
+     "distance from prediction": {
+      "alone": 0.6866609065265197,
+      "drop when shuffled": 0.04547025788855466
+     },
+     "follows prediction": {
+      "alone": 0.6986507610391879,
+      "drop when shuffled": 0.03170519206022592
+     },
+     "population spikes": {
+      "alone": 0.5330544319012999,
+      "drop when shuffled": 0.003191823611486719
+     },
+     "population Fano factor": {
+      "alone": 0.6595959336215663,
+      "drop when shuffled": 0.0024159839942574203
+     },
+     "pairwise correlation": {
+      "alone": 0.6622104319949598,
+      "drop when shuffled": 0.07696053841861782
+     },
+     "power 1-4 Hz": {
+      "alone": 0.6513826496662282,
+      "drop when shuffled": 0.0034813327856931275
+     },
+     "power 4-8 Hz": {
+      "alone": 0.5083193760480984,
+      "drop when shuffled": -0.0001581164485494746
+     },
+     "power 8-13 Hz": {
+      "alone": 0.5598353457733112,
+      "drop when shuffled": -0.0009054791546950591
+     },
+     "power 13-25 Hz": {
+      "alone": 0.5741763694262993,
+      "drop when shuffled": 0.0008129790385005852
+     },
+     "population distance from prediction": {
+      "alone": 0.5255061237909897,
+      "drop when shuffled": 0.003616863769032479
+     }
+    },
+    "top features": [
+     {
+      "type": "pairwise correlation",
+      "unit": "population",
+      "drop when shuffled": 0.07121814361695139,
+      "real median": 0.012262346049266584,
+      "fake median": 0.007288109632830703
+     },
+     {
+      "type": "lag-1 autocorrelation",
+      "unit": "5201",
+      "drop when shuffled": 0.017701612387373476,
+      "real median": 0.021231131953854426,
+      "fake median": -0.03402912065907666
+     },
+     {
+      "type": "distance from prediction",
+      "unit": "4302",
+      "drop when shuffled": 0.0166528066503666,
+      "real median": -0.37236317620243425,
+      "fake median": -0.15279435730849372
+     },
+     {
+      "type": "distance from prediction",
+      "unit": "5201",
+      "drop when shuffled": 0.01543090695608742,
+      "real median": -0.08214139810807145,
+      "fake median": -0.031702477766000985
+     },
+     {
+      "type": "lag-1 autocorrelation",
+      "unit": "1202",
+      "drop when shuffled": 0.01399543460992433,
+      "real median": -0.020816326530612248,
+      "fake median": -0.02255319148936166
+     },
+     {
+      "type": "follows prediction",
+      "unit": "2703",
+      "drop when shuffled": 0.008543424989718575,
+      "real median": 0.2010610751126855,
+      "fake median": 0.10799164185580719
+     },
+     {
+      "type": "lag-1 autocorrelation",
+      "unit": "5501",
+      "drop when shuffled": 0.006752412386950937,
+      "real median": 0.09836090442823106,
+      "fake median": 0.03705756929637525
+     },
+     {
+      "type": "follows prediction",
+      "unit": "9501",
+      "drop when shuffled": 0.006269598296611196,
+      "real median": 0.2921376236139827,
+      "fake median": 0.19029287083685592
+     },
+     {
+      "type": "power 1-4 Hz",
+      "unit": "population",
+      "drop when shuffled": 0.004275185934777119,
+      "real median": 0.5164113560171866,
+      "fake median": 0.4214817930967256
+     },
+     {
+      "type": "population distance from prediction",
+      "unit": "population",
+      "drop when shuffled": 0.004215743612350562,
+      "real median": -0.6984878301968354,
+      "fake median": -0.7392687641090282
+     }
+    ]
+   }
+  }
+ },
+ "dead time sweep, spikes only": {
+  "0": {
+   "mean": 0.993417769737466,
+   "lowest": 0.992413540974194,
+   "highest": 0.9944219985007379,
+   "per seed": [
+    0.9944219985007379,
+    0.992413540974194
+   ]
+  },
+  "2": {
+   "mean": 0.9774346157633538,
+   "lowest": 0.975930228450251,
+   "highest": 0.9789390030764565,
+   "per seed": [
+    0.975930228450251,
+    0.9789390030764565
+   ]
+  },
+  "4": {
+   "mean": 0.9200138847369871,
+   "lowest": 0.9160633542647865,
+   "highest": 0.9239644152091877,
+   "per seed": [
+    0.9239644152091877,
+    0.9160633542647865
+   ]
+  },
+  "6": {
+   "mean": 0.8221283217561295,
+   "lowest": 0.8179242718356582,
+   "highest": 0.8263323716766007,
+   "per seed": [
+    0.8179242718356582,
+    0.8263323716766007
+   ]
+  },
+  "8": {
+   "mean": 0.8096381454784118,
+   "lowest": 0.7997808954892097,
+   "highest": 0.8194953954676139,
+   "per seed": [
+    0.8194953954676139,
+    0.7997808954892097
+   ]
+  },
+  "10": {
+   "mean": 0.8588024663205946,
+   "lowest": 0.8554172532144815,
+   "highest": 0.8621876794267077,
+   "per seed": [
+    0.8554172532144815,
+    0.8621876794267077
+   ]
+  },
+  "12": {
+   "mean": 0.9407525015281346,
+   "lowest": 0.9369314410696379,
+   "highest": 0.9445735619866312,
+   "per seed": [
+    0.9445735619866312,
+    0.9369314410696379
+   ]
+  }
+ },
+ "0.6 s windows": {
+  "windows per class, cross-fitted": 1076,
+  "windows per class, val": 269,
+  "dead time ms, from NLB train": 7.641712294673969,
+  "as shipped": {
+   "cross-fitted, all data": {
+    "mean": 0.9801727738932987,
+    "lowest": 0.9770691127112544,
+    "highest": 0.9823070211081527,
+    "per seed": [
+     0.9822946707935282,
+     0.9770691127112544,
+     0.9823070211081527,
+     0.9796586893045532,
+     0.9795343755490054
+    ]
+   },
+   "fit on NLB train, tested on NLB val": {
+    "mean": 0.9596609960765594,
+    "lowest": 0.9536574713041002,
+    "highest": 0.9679034095237384,
+    "per seed": [
+     0.9536574713041002,
+     0.9598218856361352,
+     0.9612543922558544,
+     0.955667821662969,
+     0.9679034095237384
+    ]
+   }
+  },
+  "with a dead time": {
+   "cross-fitted, all data": {
+    "mean": 0.7704907895557913,
+    "lowest": 0.7634953036636365,
+    "highest": 0.7826833794498816,
+    "per seed": [
+     0.7654566415370139,
+     0.7826833794498816,
+     0.7720207809769315,
+     0.7634953036636365,
+     0.7687978421514929
+    ]
+   },
+   "fit on NLB train, tested on NLB val": {
+    "mean": 0.687766879276045,
+    "lowest": 0.6585545435316227,
+    "highest": 0.7122401441762765,
+    "per seed": [
+     0.7061968637887592,
+     0.7122401441762765,
+     0.6904358436907615,
+     0.6714070011928044,
+     0.6585545435316227
+    ]
+   }
+  }
+ },
+ "seconds": 1038.127292709
+}

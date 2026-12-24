@@ -1,7 +1,8 @@
 import numpy as np
+import pytest
 
-from neuromirror.encoding import (EncodingModel, bits_per_spike, kinematic_features, poisson_loglik,
-                                  poisson_regression, pooled)
+from neuromirror.encoding import (EncodingModel, bits_per_spike, dead_time_from_intervals, kinematic_features,
+                                  poisson_loglik, poisson_regression, pooled)
 
 
 def smooth_velocity(n, rng, persistence=0.95):
@@ -137,3 +138,48 @@ def test_simulated_counts_are_whole_numbers_even_when_fit_on_float_counts():
     fitted = EncodingModel().fit([counts], [v])
     assert fitted.simulate(v, rng).dtype.kind == "i"
     assert fitted.live(rng).step(v[0]).dtype.kind == "i"
+
+
+def flat_model(rate, units, dead_bins):
+    model = EncodingModel(dead_bins=dead_bins)
+    model.mean, model.scale = np.zeros(2), np.ones(2)
+    model.weights = np.vstack([np.zeros((2, units)), np.full(units, np.log(rate))])
+    model.gains, model.persistence = np.zeros((units, 0)), np.zeros(0)
+    model.ceiling = np.full(units, np.iinfo(np.int64).max)
+    return model
+
+
+def test_a_dead_time_keeps_the_mean_rate_and_makes_counts_as_regular_as_theory_says():
+    rate, dead = 0.4, 0.38
+    counts = flat_model(rate, 20, dead).simulate(np.zeros((20000, 2)), np.random.default_rng(20))
+    assert counts.mean() == pytest.approx(rate, rel=0.02)
+    windows = pooled(counts, 50)
+    assert (windows.var(axis=0) / windows.mean(axis=0)).mean() == pytest.approx((1 - rate * dead) ** 2, rel=0.05)
+    assert counts.max() == 3
+    poisson = flat_model(rate, 20, 0.0).simulate(np.zeros((20000, 2)), np.random.default_rng(21))
+    assert (counts >= 2).mean() < 0.6 * (poisson >= 2).mean()
+
+
+def test_a_long_dead_time_caps_spikes_per_bin():
+    counts = flat_model(1.0, 10, 0.6).simulate(np.zeros((5000, 2)), np.random.default_rng(22))
+    assert counts.max() == 2 and counts.mean() == pytest.approx(1.0, rel=0.03)
+
+
+def test_the_live_encoder_with_a_dead_time_is_the_batch_simulation_step_for_step():
+    rng = np.random.default_rng(23)
+    v, truth = synthetic(rng, n=3000)
+    truth.dead_bins = 0.38
+    batch = truth.simulate(v, np.random.default_rng(24), shared=False)
+    live = truth.live(np.random.default_rng(24), shared=False)
+    np.testing.assert_array_equal(np.array([live.step(row) for row in v]), batch)
+    shared = truth.live(np.random.default_rng(25))
+    assert np.array([shared.step(row) for row in v]).max() <= 3
+
+
+def test_the_dead_time_estimate_recovers_a_hard_edge_and_a_ramp():
+    rng = np.random.default_rng(26)
+    edge = 0.0075 + rng.uniform(0, 0.05, 400000)
+    assert dead_time_from_intervals(edge) == pytest.approx(0.0075, abs=1e-4)
+    t = rng.uniform(0, 0.05, 800000)
+    ramp = t[rng.uniform(size=len(t)) < np.clip((t - 0.006) / 0.003, 0, 1)]
+    assert dead_time_from_intervals(ramp, plateau=(0.010, 0.014)) == pytest.approx(0.0075, abs=1.5e-4)

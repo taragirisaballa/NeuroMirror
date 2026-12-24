@@ -2,6 +2,8 @@ import numpy as np
 from scipy.special import gammaln
 from sklearn.decomposition import FactorAnalysis
 
+MAX_LOAD = 0.95
+
 FEATURE_SETS = {
     "velocity": ("vx", "vy"),
     "velocity + speed": ("vx", "vy", "speed"),
@@ -46,9 +48,45 @@ def pooled(x, width):
     return x[: n * width].reshape(n, width, *x.shape[1:]).sum(axis=1)
 
 
+def dead_time_from_intervals(intervals, plateau=(0.009, 0.012), width=0.00025):
+    edges = np.arange(0.0, plateau[1] + width / 2, width)
+    density, _ = np.histogram(intervals, edges)
+    centers = edges[:-1] + width / 2
+    level = density[(centers >= plateau[0]) & (centers < plateau[1])].mean()
+    short = centers < plateau[0]
+    return float(np.sum(1 - density[short] / level) * width)
+
+
+class DeadTime:
+    def __init__(self, dead, units, rng):
+        self.dead = dead
+        self.ready = np.zeros(units)
+        self.left = rng.exponential(size=units)
+
+    def step(self, rates, rng):
+        rates = np.minimum(rates, MAX_LOAD / self.dead)
+        hazard = rates / (1 - rates * self.dead)
+        start = np.maximum(self.ready, 0.0)
+        counts = np.zeros(len(rates), dtype=np.int64)
+        trying = np.ones(len(rates), dtype=bool)
+        while trying.any():
+            with np.errstate(divide="ignore"):
+                wait = np.where(hazard > 0, self.left / np.where(hazard > 0, hazard, 1.0), np.inf)
+            fire = trying & (start + wait < 1.0)
+            idle = trying & ~fire
+            self.left[idle] = np.maximum(self.left[idle] - hazard[idle] * np.maximum(1.0 - start[idle], 0.0), 0.0)
+            start[fire] += wait[fire] + self.dead
+            counts[fire] += 1
+            self.left[fire] = rng.exponential(size=int(fire.sum()))
+            trying = fire
+        self.ready = start - 1.0
+        return counts
+
+
 class EncodingModel:
-    def __init__(self, factors=0, alpha=1.0, pool=5, min_rate=0.02):
+    def __init__(self, factors=0, alpha=1.0, pool=5, min_rate=0.02, dead_bins=0.0):
         self.factors, self.alpha, self.pool, self.min_rate = factors, alpha, pool, min_rate
+        self.dead_bins = dead_bins
 
     def fit(self, counts, features):
         X, Y = np.vstack(features), np.vstack(counts)
@@ -105,7 +143,13 @@ class EncodingModel:
         if shared and self.factors:
             g = self.gains
             eta = eta + self.latent(len(features), rng) @ g.T - 0.5 * (g**2).sum(axis=1)
-        return np.minimum(rng.poisson(np.exp(eta)), self.ceiling)
+        if not self.dead_bins:
+            return np.minimum(rng.poisson(np.exp(eta)), self.ceiling)
+        state = DeadTime(self.dead_bins, eta.shape[1], rng)
+        counts = np.zeros(eta.shape, dtype=np.int64)
+        for t, rates in enumerate(np.exp(eta)):
+            counts[t] = state.step(rates, rng)
+        return np.minimum(counts, self.ceiling)
 
     def live(self, rng, shared=True):
         return LiveEncoder(self, rng, shared)
@@ -117,6 +161,7 @@ class LiveEncoder:
         self.shared = shared and model.factors > 0
         self.z = rng.standard_normal(model.factors) if self.shared else None
         self.correction = 0.5 * (model.gains**2).sum(axis=1)
+        self.dead = DeadTime(model.dead_bins, len(model.ceiling), rng) if model.dead_bins else None
 
     def step(self, features):
         m = self.model
@@ -124,4 +169,6 @@ class LiveEncoder:
         if self.shared:
             eta = eta + m.gains @ self.z - self.correction
             self.z = m.persistence * self.z + np.sqrt(1 - m.persistence**2) * self.rng.standard_normal(m.factors)
-        return np.minimum(self.rng.poisson(np.exp(eta)), m.ceiling)
+        if self.dead is None:
+            return np.minimum(self.rng.poisson(np.exp(eta)), m.ceiling)
+        return np.minimum(self.dead.step(np.exp(eta), self.rng), m.ceiling)
