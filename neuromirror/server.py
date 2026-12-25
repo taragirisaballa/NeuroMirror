@@ -80,7 +80,7 @@ def describe(lanes):
             "workspace": {"low": [float(x) for x in low], "high": [float(x) for x in high]},
             "grid": {"n": task.n, "spacing": float(task.spacing), "hold": task.hold_steps * DT,
                      "timeout": task.timeout_steps * DT, "targets": [[float(x), float(y)] for x, y in task.targets]},
-            "units": cal.n_units, "decoders": decoders,
+            "units": cal.n_units, "decoders": decoders, "adapting": session.adapting,
             "faults": [{"id": key, "label": label} for key, label in FAULT_LABELS.items()],
             "lanes": lane_commands(lanes)}
 
@@ -106,12 +106,12 @@ def describe_replay(lanes):
 
 class Live:
     def __init__(self, make_calibration, seed=0, grid=4, decoder="wiener", hardened=False, speed=1.0, paused=False,
-                 realtime=False, clock=time.monotonic, make_recording=None, mode="simulate"):
+                 realtime=False, clock=time.monotonic, make_recording=None, mode="simulate", adapting=False):
         self.make_calibration, self.make_recording = make_calibration, make_recording
         self.clock, self.realtime = clock, realtime
         self.promoted = False
         self.config = {"mode": mode, "seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened,
-                       "driver": "simulated", "source": "recording", "race": None}
+                       "driver": "simulated", "source": "recording", "race": None, "adapting": adapting}
         self.calibrations, self.recording, self.scored = {}, None, set()
         self.lanes = []
         self.paused, self.loading = paused, False
@@ -166,8 +166,9 @@ class Live:
             lanes = [Timeline(ReplaySession(rec, cal, lane["decoder"], lane["hardened"], config["source"]))
                      for lane in [config] + race]
         else:
-            lanes = [Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"]))]
-            lanes += [Timeline(Session(cal, lane["decoder"], lane["hardened"])) for lane in race]
+            lanes = [Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"], config["adapting"]))]
+            lanes += [Timeline(Session(cal, lane["decoder"], lane["hardened"], adapting=config["adapting"]))
+                      for lane in race]
         self.lanes, self.config = lanes, config
         self.pacer.reset(self.clock())
         self.changed.set()
@@ -308,6 +309,10 @@ class Live:
                     if message["driver"] not in DRIVERS:
                         raise RequestError(f"driver must be one of {list(DRIVERS)}")
                     config["driver"] = message["driver"]
+                if "adapting" in message:
+                    if not isinstance(message["adapting"], bool):
+                        raise RequestError("adapting must be true or false")
+                    config["adapting"] = message["adapting"]
                 if "race" in message:
                     race = message["race"]
                     if race is not None:
@@ -322,6 +327,8 @@ class Live:
                                            f"with hardening {lane['hardened']}")
                 if config["driver"] == "human" and config["mode"] == "replay":
                     raise RequestError("a replay has no driver: the recording's hand is fixed")
+                if config["adapting"] and config["mode"] == "replay":
+                    raise RequestError("a replay has no simulated user to adapt: reset with adapting false")
                 if config["race"] and config["driver"] == "human":
                     raise RequestError("a race is between simulated users; reset without race to drive")
                 try:

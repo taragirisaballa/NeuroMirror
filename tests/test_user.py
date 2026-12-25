@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from neuromirror.tasks import TargetTask, grid_targets, hand_control, random_sequence, reach_metrics
 from neuromirror.user import SimulatedUser
@@ -194,3 +195,115 @@ def test_a_square_cannot_be_selected_again_until_the_cursor_leaves_it():
     for _ in range(5):
         task.step(task.targets[0])
     assert [t["selected"] for t in task.trials] == [0, 0]
+
+
+WEAK = np.array([[0.21, 0.03], [0.05, 0.39]])
+FITTED = {"stiffness": 67.0, "damping": 16.9, "reaction": 0.236, "reaction_sd": 0.041, "aim": 0.25, "aim_tau": 0.218,
+          "noise": 0.3, "tremor": 0.5, "max_speed": 0.44}
+
+
+def adapting(seed=0, **kwargs):
+    return SimulatedUser(rng=np.random.default_rng(seed), adapt=15.0, **{**FITTED, **kwargs})
+
+
+def drive(user, gain, bias=(0.0, 0.0), delay=0, seconds=120.0, change=None, seed=0):
+    from neuromirror.tasks import GridTask, grid_sequence
+    task = GridTask(grid_sequence(seed, 4, 3000), n=4, spacing=0.03, dt=user.dt)
+    cursor, past, sent = np.array([0.0, 0.06]), [], []
+    for t in range(int(seconds / user.dt)):
+        if change is not None and t == change[0]:
+            gain = change[1]
+        u = user.step(cursor, task.target, bounds=task.bounds)
+        sent.append(u)
+        past.append(gain @ u + np.asarray(bias))
+        moved = past[-1 - delay] if len(past) > delay else np.zeros(2)
+        cursor = np.clip(cursor + user.dt * moved, *task.bounds)
+        task.step(cursor)
+    return task, np.array(sent)
+
+
+def test_an_adapting_user_learns_a_weak_lopsided_decoder_and_does_better():
+    user = adapting()
+    task, _ = drive(user, WEAK)
+    plain, _ = drive(SimulatedUser(rng=np.random.default_rng(0), **FITTED), WEAK)
+    np.testing.assert_allclose(user.gain, WEAK, atol=0.02)
+    np.testing.assert_allclose(user.bias, 0.0, atol=0.001)
+    assert user.lag == 0
+    assert task.score()["bits per second"] > plain.score()["bits per second"] + 1.0
+
+
+def test_it_learns_a_rotation_a_bias_and_a_delay():
+    turn = np.array([[np.cos(0.6), -np.sin(0.6)], [np.sin(0.6), np.cos(0.6)]])
+    user = adapting()
+    drive(user, turn, bias=(0.01, -0.005), delay=5)
+    np.testing.assert_allclose(user.gain, turn, atol=0.05)
+    np.testing.assert_allclose(user.bias, [0.01, -0.005], atol=0.002)
+    assert user.belief()["lag_s"] == pytest.approx(0.1)
+
+
+def test_with_a_perfect_decoder_its_belief_stays_where_it_started():
+    user = adapting()
+    task, _ = drive(user, np.eye(2))
+    np.testing.assert_allclose(user.gain, np.eye(2), atol=0.01)
+    np.testing.assert_allclose(user.bias, 0.0, atol=0.001)
+    assert user.lag == 0
+
+
+def test_it_follows_a_decoder_that_gets_weaker_mid_session():
+    user = adapting()
+    drive(user, WEAK, seconds=150, change=(3000, WEAK / 2))
+    np.testing.assert_allclose(user.gain, WEAK / 2, atol=0.02)
+
+
+def test_pushes_never_pass_the_effort_cap_and_a_dead_decoder_breaks_nothing():
+    for gain, effort in ((WEAK, 0.24), (np.zeros((2, 2)), 0.44)):
+        user = adapting(effort=effort)
+        _, sent = drive(user, gain, seconds=60)
+        assert np.all(np.isfinite(sent)) and np.all(np.isfinite(user.model))
+        assert np.hypot(*sent.T).max() <= effort + 1e-12
+    assert np.hypot(*sent[-500:].T).min() > 0.43
+
+
+def test_a_wall_stops_learning_only_along_the_blocked_axis():
+    user = adapting(noise=0.0, tremor=0.0)
+    bounds = (np.array([-0.06, 0.0]), np.array([0.06, 0.12]))
+    cursor, target = np.array([-0.06, 0.06]), np.array([-0.1, 0.1])
+    for t in range(4500):
+        u = user.step(cursor, target if t % 200 < 100 else np.array([-0.1, 0.02]), bounds=bounds)
+        cursor = np.clip(cursor + user.dt * np.array([0.0, 0.5 * u[1]]), *bounds)
+    np.testing.assert_allclose(user.model[0], [1.0, 0.0, 0.0])
+    assert user.gain[1, 1] == pytest.approx(0.5, abs=0.02)
+
+
+def test_nonfinite_cursors_never_get_into_what_it_learned():
+    user = adapting()
+    drive(user, WEAK, seconds=20)
+    before = user.model.copy()
+    user.step([np.nan, 0.06], [0.0, 0.06])
+    for _ in range(40):
+        user.step([0.0, 0.06], [0.0, 0.06])
+    assert np.all(np.isfinite(user.model)) and np.all(np.isfinite(user.zz)) and np.all(np.isfinite(user.vz))
+    np.testing.assert_allclose(user.model, before, atol=0.01)
+
+
+def test_reset_keeps_what_it_learned():
+    user = adapting()
+    drive(user, WEAK, seconds=60)
+    learned, lag = user.model.copy(), user.lag
+    user.reset()
+    np.testing.assert_array_equal(user.model, learned)
+    assert user.lag == lag and user.velocity.tolist() == [0.0, 0.0]
+
+
+def test_learning_uses_no_random_numbers_so_both_users_see_the_same_noise():
+    plain = SimulatedUser(rng=np.random.default_rng(4), **FITTED)
+    learner = adapting(seed=4)
+    rng = np.random.default_rng(5)
+    path = 0.06 + np.cumsum(rng.normal(0, 0.002, size=(1500, 2)), axis=0)
+    targets = np.repeat(rng.uniform(0.0, 0.12, size=(15, 2)), 100, axis=0)
+    for cursor, target in zip(path, targets):
+        plain.step(cursor, target)
+        learner.step(cursor, target)
+    assert learner.history and np.any(learner.model != learner.prior)
+    assert plain.rng.bit_generator.state == learner.rng.bit_generator.state
+    assert plain.belief() is None and set(learner.belief()) == {"gain", "bias", "lag_s"}

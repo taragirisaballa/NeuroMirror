@@ -275,3 +275,39 @@ def test_a_scripted_human_selects_targets(calibration):
         session.command({"type": "hand", "move": toward(frame, targets)})
         frame = session.step()
     assert frame["score"]["correct"] > 10 and frame["score"]["correct"] > 2 * frame["score"]["wrong"]
+
+
+def test_an_adapting_session_replays_exactly_from_its_log_its_timeline_and_a_rewind(calibration):
+    session, frames = drive(calibration, adapting=True)
+    assert frames[0]["belief"] == {"gain": [[1.0, 0.0], [0.0, 1.0]], "bias": [0.0, 0.0], "lag_s": 0.0}
+    assert frames[-1]["belief"]["gain"] != frames[0]["belief"]["gain"]
+    assert all(f["belief"] is None for f in drive(calibration, steps=5, commands={})[1])
+    _, again = drive(calibration, commands=dict(session.commands), adapting=True)
+    assert again == frames
+    assert rebuild(calibration, "wiener", False, session.commands, 250, adapting=True).step() == frames[250]
+    timeline = Timeline(Session(calibration, adapting=True), every=70)
+    live = []
+    for k in range(400):
+        if k in COMMANDS:
+            timeline.command(COMMANDS[k])
+        live.append(timeline.step())
+    assert live == frames and timeline.frames(0, 400) == frames
+    timeline.rewind(100)
+    assert [timeline.step() for _ in range(50)] == frames[100:150]
+
+
+def test_the_belief_belongs_to_the_simulated_user_and_survives_a_human_turn(calibration):
+    session = Session(calibration, adapting=True)
+    targets = session.task.targets
+    frames = [session.step() for _ in range(300)]
+    learned = frames[-1]["belief"]
+    session.command({"type": "driver", "name": "human"})
+    frame = session.step()
+    assert frame["belief"] is None
+    for _ in range(100):
+        session.command({"type": "hand", "move": toward(frame, targets)})
+        frame = session.step()
+    session.command({"type": "driver", "name": "simulated"})
+    assert session.step()["belief"] == learned
+    with pytest.raises(ValueError, match="adapting"):
+        Session(calibration, adapting="yes")

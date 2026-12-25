@@ -410,3 +410,27 @@ def test_simulate_mode_refuses_a_source_and_a_server_without_a_recording_refuses
     ws.send_json({"type": "reset", "mode": "replay"})
     error = ws.receive_json()
     assert error["type"] == "error" and "no recording" in error["message"]
+
+
+def test_reset_can_make_the_simulated_user_adapt_in_one_lane_or_a_race(server):
+    _, ws, (session, _) = server
+    assert session["adapting"] is False
+    ws.send_json({"type": "reset", "adapting": True})
+    session, _ = ws.receive_json(), ws.receive_json()
+    assert session["adapting"] is True
+    sent = step(ws, 60)
+    engine = Session(make_calibration(0, 4), adapting=True)
+    assert [plain(f) for f in sent] == [engine.step() for _ in range(60)]
+    assert sent[-1]["belief"]["gain"] != [[1.0, 0.0], [0.0, 1.0]]
+    session, _ = start_race(ws)
+    assert session["adapting"] is True
+    assert all(f["belief"] is not None for pair in race_step(ws, 3) for f in pair)
+
+
+def test_adapting_must_be_true_or_false_and_a_replay_refuses_it(server, replay):
+    _, ws, _ = server
+    ws.send_json({"type": "reset", "adapting": "yes"})
+    assert "adapting must be true or false" in ws.receive_json()["message"]
+    replay_ws, _ = replay
+    replay_ws.send_json({"type": "reset", "adapting": True})
+    assert "no simulated user to adapt" in replay_ws.receive_json()["message"]

@@ -50,17 +50,16 @@ def offline(chain, fault, held, seed):
     return float(r2(held["intended"], predicted))
 
 
-def closed(chain, fault, encoder, seed):
+def closed(chain, fault, encoder, seed, **user):
     rng = np.random.default_rng(300 + seed)
-    loop = ClosedLoop(SimulatedUser(dt=DT, rng=rng, **user_params()), encoder.live(rng),
+    loop = ClosedLoop(SimulatedUser(dt=DT, rng=rng, **{**user_params(), **user}), encoder.live(rng),
                       GridTask(sequence(300 + seed, N), n=N, spacing=0.12 / N, dt=DT), START,
                       decoder=chain.live(), fault=fault, fault_rng=np.random.default_rng([seed, 9]))
     loop.run(STEPS)
     return summary(loop.task)
 
 
-def main():
-    encoder = encoder_model()
+def run(encoder, **user):
     rows = {}
     for seed in SEEDS:
         cal, held = calibrated(encoder, seed, N)
@@ -68,7 +67,7 @@ def main():
         order = ranked_units(chains["plain"].model, cal["counts"])
         for fault in faults(order, cal["counts"].shape[1], seed):
             for name, chain in chains.items():
-                score = closed(chain, fault, encoder, seed)
+                score = closed(chain, fault, encoder, seed, **user)
                 rows.setdefault(fault.name, {}).setdefault(name, []).append(
                     {"offline R2": offline(chain, fault, held, seed), **score})
             print(seed, fault.name, {n: round(r[-1]["bits per second"], 2) for n, r in rows[fault.name].items()},
@@ -88,6 +87,11 @@ def main():
         print(f"{fault:24s} {p['offline R2']:14.3f} {h['offline R2']:9.3f} {p['bits per second']:13.2f} "
               f"{h['bits per second']:9.2f}   plain by seed {[round(x, 2) for x in p['bits per second by seed']]}"
               f"  hardened {[round(x, 2) for x in h['bits per second by seed']]}")
+    return results
+
+
+def main():
+    results = run(encoder_model())
     Path("results").mkdir(exist_ok=True)
     Path("results/loop_faults.json").write_text(json.dumps(results, indent=1))
 

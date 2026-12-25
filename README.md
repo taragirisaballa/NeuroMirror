@@ -1071,6 +1071,7 @@ The server runs one session in real time and talks to the browser over a WebSock
  "units": 130,
  "decoders": [{"id": "wiener", "label": "Wiener filter, 200 ms", "hardening": true,
                "offline_r2": {"plain": 0.372, "hardened": 0.370}}, "..."],
+ "adapting": false,
  "faults": [{"id": "top-units", "label": "top 10 units die"}, "..."],
  "lanes": [{"commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}]}
 ```
@@ -1104,6 +1105,7 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 | `counts` | spikes per unit in this 20 ms bin, after faults |
 | `lost` | this bin never reached the decoder (packet loss) |
 | `faults`, `decoder`, `hardened` | what's active, faults in the order they were switched on |
+| `belief` | what an adapting simulated user thinks the decoder does: `gain` (2x2, cursor velocity per intended velocity), `bias` (m/s) and `lag_s`; null if the user doesn't adapt or a human drives |
 | `commands` | commands that took effect at the start of this step, usually none |
 | `score` | `correct`, `wrong`, `timed_out`, `bits_per_second` for the whole session and `recent_bits_per_second` for the last 60 s |
 | `timing` | ms this step spent in each stage: `user`, `encoder`, `faults`, `decoder`, `task`, and `late`, how far behind schedule the step started |
@@ -1127,12 +1129,12 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 | `{"type": "speed", "value": 2}` | 0.25x to 8x real time |
 | `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
 | `{"type": "rewind", "step": 2000}` | go back to step 2000 (every lane) and pause; whatever happens next is a new history |
-| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate` or `replay`; `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
+| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate` or `replay`; `adapting` makes the simulated user learn how the decoder behaves (every lane; a replay refuses it); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
 
 The first six are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
 
 ```bash
-neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --paused, --replay, --port
+neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --adapting, --paused, --replay, --port
 ```
 
 ### Checks

@@ -19,6 +19,7 @@ DT = 0.02
 START = (0.0, 0.06)
 WORKSPACE = 0.12
 MAX_SPEED = 0.44
+ADAPT_S = 15.0
 CALIBRATION_S = 300
 HELD_OUT_S = 120
 REFIT_S = 300
@@ -127,7 +128,7 @@ class HumanUser:
     def move(self, delta):
         self.moved = self.moved + np.asarray(delta, dtype=float)
 
-    def step(self, cursor, target):
+    def step(self, cursor, target, bounds=None):
         velocity = self.moved / self.dt
         self.moved = np.zeros(2)
         speed = np.hypot(*velocity)
@@ -166,14 +167,17 @@ def check(command):
 
 
 class Session:
-    def __init__(self, calibration, decoder="wiener", hardened=False, driver="simulated"):
+    def __init__(self, calibration, decoder="wiener", hardened=False, driver="simulated", adapting=False):
         if decoder not in DECODERS or (hardened and decoder == "kalman refit"):
             raise ValueError(f"no decoder {decoder!r} with hardening {hardened}")
         if driver not in DRIVERS:
             raise ValueError(f"driver must be one of {list(DRIVERS)}")
+        if not isinstance(adapting, bool):
+            raise ValueError("adapting must be true or false")
         cal = self.calibration = calibration
         rng = np.random.default_rng(300 + cal.seed)
-        self.simulated = SimulatedUser(dt=DT, rng=rng, **cal.params)
+        self.adapting = adapting
+        self.simulated = SimulatedUser(dt=DT, rng=rng, adapt=ADAPT_S if adapting else 0.0, **cal.params)
         self.human = HumanUser()
         self.driver = driver
         self.task = GridTask(grid_sequence(300 + cal.seed, cal.grid, TARGETS), n=cal.grid,
@@ -304,6 +308,7 @@ class Session:
                 "ended": ended, "outcome": outcome,
                 "counts": [int(c) for c in record["counts"]], "lost": bool(record["lost"]),
                 "faults": list(self.faults.active), "decoder": self.decoder, "hardened": self.hardened,
+                "belief": self.simulated.belief() if self.driver == "simulated" else None,
                 "commands": [dict(c) for c in commands], "score": self.score()}
 
 
@@ -317,8 +322,8 @@ def advance(session, until, commands):
     return frames
 
 
-def rebuild(calibration, decoder, hardened, commands, until):
-    session = Session(calibration, decoder, hardened)
+def rebuild(calibration, decoder, hardened, commands, until, adapting=False):
+    session = Session(calibration, decoder, hardened, adapting=adapting)
     advance(session, until, commands)
     return session
 

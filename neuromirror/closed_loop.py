@@ -32,7 +32,7 @@ class ClosedLoop:
         task, user = self.task, self.user
         t0 = time.perf_counter()
         target = task.target.copy()
-        intended = user.step(self.cursor, target)
+        intended = user.step(self.cursor, target, bounds=getattr(task, "bounds", None))
         features = kinematic_features(intended[None, :], user.last_estimate[None, :], NAMES)[0]
         t1 = time.perf_counter()
         raw = self.encoder.step(features)

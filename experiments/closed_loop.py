@@ -77,21 +77,20 @@ def fit(make, cal, held):
     return model, float(r2(held["intended"], model.predict(held["counts"])))
 
 
-def main():
-    encoder = encoder_model()
+def run(encoder, **user):
     results = {"calibration s": CALIBRATION_S, "session s": SESSION_S, "seeds": list(SEEDS),
-               "user": user_params(), "workspace m": 0.12, "hold s": 0.44}
+               "user": {**user_params(), **user}, "workspace m": 0.12, "hold s": 0.44}
 
     grids = {}
     for n in GRIDS:
         rows = {}
         for seed in SEEDS:
             cal, held = calibrated(encoder, seed, n)
-            hand, _ = session(encoder, 300 + seed, SESSION_S, n)
+            hand, _ = session(encoder, 300 + seed, SESSION_S, n, **user)
             rows.setdefault("hand control", []).append(summary(hand))
             for name in ("Wiener, 200 ms history", "Kalman filter"):
                 model, offline = fit(VARIANTS[name], cal, held)
-                rows.setdefault(name, []).append({"offline R2": offline, **closed(encoder, seed, n, model)})
+                rows.setdefault(name, []).append({"offline R2": offline, **closed(encoder, seed, n, model, **user)})
         grids[f"{n}x{n}"] = {name: mean(r) for name, r in rows.items()}
         print(f"{n}x{n}", {k: round(v["bits per second"], 2) for k, v in grids[f"{n}x{n}"].items()}, flush=True)
     results["grids"] = grids
@@ -102,7 +101,7 @@ def main():
         cal, held = calibrated(encoder, seed, n)
         for name, make in VARIANTS.items():
             model, offline = fit(make, cal, held)
-            variants.setdefault(name, []).append({"offline R2": offline, **closed(encoder, seed, n, model)})
+            variants.setdefault(name, []).append({"offline R2": offline, **closed(encoder, seed, n, model, **user)})
     variants = {name: mean(r) for name, r in variants.items()}
     for name, v in variants.items():
         print(f"{name:30s} offline {v['offline R2']:.3f}  closed-loop R2 {v['closed-loop R2']:.3f}  "
@@ -124,11 +123,15 @@ def main():
         for seed in SEEDS:
             cal, held = calibrated(encoder, seed, n)
             model, offline = fit(VARIANTS["Wiener, 200 ms history"], cal, held)
-            rows.append({"offline R2": offline, **closed(encoder, seed, n, model, delay=delay)})
+            rows.append({"offline R2": offline, **closed(encoder, seed, n, model, **{**user, "delay": delay})})
         delays[f"{delay * 1000:.0f} ms"] = mean(rows)
         print("visual delay", delay, [round(x, 2) for x in delays[f"{delay * 1000:.0f} ms"]["bits per second by seed"]], flush=True)
     results["visual delay, Wiener 200 ms, 4x4"] = delays
+    return results
 
+
+def main():
+    results = run(encoder_model())
     Path("results").mkdir(exist_ok=True)
     Path("results/closed_loop.json").write_text(json.dumps(results, indent=1))
 
