@@ -902,32 +902,32 @@ The question for this step is the one Cunningham et al. (2011) asked with their 
 
 ### Results
 
-Mean of 3 seeds, 5 min each. Same 12 cm workspace, cut into more or fewer squares:
+Mean of 3 seeds, 5 min each, with the encoder's dead time on (steps 31-32). Same 12 cm workspace, cut into more or fewer squares:
 
 | Grid | Hand control | Wiener (200 ms) | Kalman |
 |---|---|---|---|
-| 8x8, 15 mm squares (MC_RTT's) | 5.34 bits/s | 0.11 | 0.00 |
-| 6x6, 20 mm | 4.84 | 0.65 | 0.00 |
-| 4x4, 30 mm | 3.97 | 1.75 | 0.41 |
+| 8x8, 15 mm squares (MC_RTT's) | 5.33 bits/s | 0.19 | 0.00 |
+| 6x6, 20 mm | 4.86 | 0.96 | 0.00 |
+| 4x4, 30 mm | 3.99 | 1.64 | 0.54 |
 
-Hand control gets the most out of many small targets; decoders need big ones. On MC_RTT's own grid neither decoder gets anywhere: the decoded cursor jitters at 4-7 cm/s while the user is trying to hold still, which drifts it out of a 15 mm square in a 440 ms hold.
+Hand control gets the most out of many small targets; decoders need big ones. On MC_RTT's own grid neither decoder gets anywhere: the decoded cursor jitters at 3.5-5 cm/s while the user is trying to hold still, which drifts it out of a 15 mm square in a 440 ms hold.
 
 Seven decoders on the 4x4 grid, same calibration data:
 
 | Decoder | Offline R² | Bits/s | By seed |
 |---|---|---|---|
-| Wiener, 200 ms history | 0.360 | 1.75 | 1.86, 1.47, 1.91 |
-| Wiener, 400 ms history | 0.355 | 0.95 | 0.63, 1.19, 1.04 |
-| Wiener, 100 ms history | 0.330 | 1.42 | 1.61, 1.39, 1.24 |
-| Wiener, 200 ms, heavy ridge | 0.300 | 0.00 | 0, 0, 0 |
-| Wiener, 60 ms history | 0.285 | 0.80 | 0.64, 1.07, 0.69 |
-| Wiener, 20 ms history | 0.157 | 0.00 | 0, 0, 0 |
-| Kalman | 0.148 | 0.41 | 0.20, 0.86, 0.18 |
+| Wiener, 200 ms history | 0.374 | 1.64 | 1.50, 1.73, 1.68 |
+| Wiener, 400 ms history | 0.372 | 1.13 | 0.83, 1.15, 1.42 |
+| Wiener, 100 ms history | 0.344 | 1.48 | 1.35, 1.64, 1.46 |
+| Wiener, 200 ms, heavy ridge | 0.300 | 0.10 | 0, 0.29, 0 |
+| Wiener, 60 ms history | 0.295 | 0.92 | 0.66, 0.79, 1.32 |
+| Kalman | 0.196 | 0.54 | 0.44, 0.57, 0.60 |
+| Wiener, 20 ms history | 0.158 | 0.00 | 0, 0, 0 |
 
 - **Offline R² gets the rough order right** (rank correlation 0.86, and the best offline decoder is also the best in closed loop), **but misses the big differences.**
-- **Heavy ridge** is better offline than the 60 ms Wiener and selects nothing at all when driving. Heavy regularization shrinks the output, so the cursor crawls. R² barely notices; a user feels it right away.
-- **Kalman** is worse offline than the 20 ms Wiener but actually selects targets, because its smoothing keeps the cursor steady enough to hold.
-- **400 ms vs 200 ms history**: same offline R², about half the bits. The longer history adds lag, and lag is what closed loop punishes.
+- **Heavy ridge** is a hair better offline than the 60 ms Wiener (0.300 vs 0.295) and gets a tenth of its bits; it selects anything on only one seed of three. Heavy regularization shrinks the output, so the cursor crawls. R² barely notices; a user feels it right away.
+- **Kalman** is far worse offline than heavy ridge (0.196 vs 0.300) and gets five times the bits, because its smoothing keeps the cursor steady enough to hold.
+- **400 ms vs 200 ms history**: same offline R², about two thirds of the bits. The longer history adds lag, and lag is what closed loop punishes.
 - All three hold in every seed.
 
 So in simulation too, offline accuracy misses gain, lag and jitter at rest, and those decide how usable a decoder is. Which is the case for testing decoders in a loop at all.
@@ -936,7 +936,7 @@ So in simulation too, offline accuracy misses gain, lag and jitter at rest, and 
 
 | User's visual delay | 60 ms | 120 ms (used above) | 180 ms | 240 ms |
 |---|---|---|---|---|
-| Bits/s, Wiener 200 ms, 4x4 | 2.88 | 1.75 | 0.43 | 0.03 |
+| Bits/s, Wiener 200 ms, 4x4 | 3.00 | 1.64 | 0.47 | 0.00 |
 
 That's the one parameter I took from the literature instead of the data, because hand control can't tell you the delay (step 22). The user's spring and damping were fit to hand control, where the delay doesn't matter; with a noisy cursor and a longer delay it overcorrects. My guess (not tested yet): a real person slows down when the cursor is hard to control, and this user doesn't adapt. Until it does, the absolute bits/s here lean on that 120 ms, and comparisons between decoders at the same delay are the trustworthy part.
 
@@ -951,7 +951,7 @@ python experiments/closed_loop.py
 
 ## ReFIT (step 24)
 
-Step 23's decoders were slow (0.3-0.4 of the speed the user meant) and jittery, and the Kalman filter lagged. ReFIT (Gilja et al. 2012) is the standard fix, and it's a clever one: run the decoder in closed loop once, then assume that at every moment the user was trying to go *toward the target*. Take each decoded velocity, keep its speed, turn it to point at the target (zero while the cursor is on the target), and retrain the decoder on the closed-loop spikes against those corrected intentions. It learns from what the user meant instead of what the cursor did.
+Step 23's decoders were slow (0.35-0.43 of the speed the user meant) and jittery, and the Kalman filter lagged. ReFIT (Gilja et al. 2012) is the standard fix, and it's a clever one: run the decoder in closed loop once, then assume that at every moment the user was trying to go *toward the target*. Take each decoded velocity, keep its speed, turn it to point at the target (zero while the cursor is on the target), and retrain the decoder on the closed-loop spikes against those corrected intentions. It learns from what the user meant instead of what the cursor did.
 
 One thing the paper's headline doesn't separate: retraining on closed-loop data at all might be what helps, correction or not. So there's a control, the same closed-loop data retrained without the correction.
 
@@ -963,17 +963,17 @@ Bits per second on the 4x4 grid:
 
 | | Original | Retrained, no correction | ReFIT | ReFIT, skipping the reaction time |
 |---|---|---|---|---|
-| Kalman | 0.41 (0.20, 0.86, 0.18) | 0.63 (0.44, 0.85, 0.60) | **1.26** (1.20, 1.46, 1.13) | 1.31 |
-| Wiener, 200 ms | **1.75** (1.86, 1.47, 1.91) | 1.65 | 0.16 (0.08, 0.20, 0.20) | 0.92 (0.47, 1.08, 1.21) |
+| Kalman | 0.54 (0.44, 0.57, 0.60) | 0.79 (0.61, 0.92, 0.83) | **1.48** (1.16, 1.89, 1.39) | 1.63 (1.17, 1.88, 1.85) |
+| Wiener, 200 ms | **1.64** (1.50, 1.73, 1.68) | 1.62 | 0.51 (0.39, 0.35, 0.78) | 0.75 (0.56, 0.91, 0.78) |
 
-- **ReFIT makes the Kalman filter 3x better**, 0.41 to 1.26, which is the direction Gilja et al. found in monkeys. Its offline R² doubles too (0.148 to 0.285).
-- **Retraining on closed-loop data helps a bit on its own** (0.63), **and the correction does most of it**: ReFIT beats plain retraining on every seed.
-- That last point flipped when the cursor got a screen edge (step 25). Before, cursors could wander off screen, plain retraining reached 0.85 and ReFIT 1.21, and I wrote that most of the gain was just retraining. A conclusion that turns over on a detail like that wasn't solid, so treat the split between the two as fragile.
-- **ReFIT makes the Wiener filter 10x worse**, 1.75 to 0.16. The paper only did Kalman, so nothing promised otherwise, but I wanted to know why:
-  - after each new target the user sits still for about 240 ms while it reacts, and ReFIT labels those bins "moving toward the new target". Dropping the first 300 ms after every target change from the retraining takes it from 0.16 to 0.92, up on every seed. For Kalman the skip makes no consistent difference.
-  - the rest of the gap: ReFIT keeps the *decoded* speed, so its labels are as slow as the decoder was (0.38 of the user's real speed for Wiener). Retraining on slow labels can't fix slowness.
-- **None of it rescues the small grids.** On 8x8 nothing gets past 0.3 bits/s; on 6x6 nothing gets past 1.
-- Even after ReFIT, the Kalman filter (1.26) doesn't catch the plain Wiener filter (1.75) here.
+- **ReFIT makes the Kalman filter almost 3x better**, 0.54 to 1.48, which is the direction Gilja et al. found in monkeys. Its offline R² nearly doubles too (0.196 to 0.343).
+- **Retraining on closed-loop data helps a bit on its own** (0.79), **and the correction does most of it**: ReFIT beats plain retraining on every seed.
+- That last point flipped when the cursor got a screen edge (step 25). Before, cursors could wander off screen, plain retraining reached 0.85 and ReFIT 1.21, and I wrote that most of the gain was just retraining. A conclusion that turns over on a detail like that wasn't solid, so treat the split between the two as fragile. (It did hold when the encoder got its dead time in step 32.)
+- **ReFIT makes the Wiener filter 3x worse**, 1.64 to 0.51. The paper only did Kalman, so nothing promised otherwise, but I wanted to know why:
+  - after each new target the user sits still for about 240 ms while it reacts, and ReFIT labels those bins "moving toward the new target". Dropping the first 300 ms after every target change from the retraining takes it from 0.51 to 0.75 (up on two seeds, the same on the third). For Kalman the skip helps a little (1.48 to 1.63), mostly on one seed.
+  - the rest of the gap: ReFIT keeps the *decoded* speed, so its labels are as slow as the decoder was (0.41 of the user's real speed for Wiener). Retraining on slow labels can't fix slowness.
+- **None of it rescues the small grids.** On 8x8 nothing gets past 0.2 bits/s; on 6x6 nothing gets past 1.2.
+- Even after ReFIT, the Kalman filter (1.48) doesn't catch the plain Wiener filter (1.64) here; skipping the reaction time gets it level (1.63).
 
 Not done: the original ReFIT-KF also treats the cursor's position as known instead of estimating it. These Kalman filters only track velocity, so that half of ReFIT isn't in here.
 
@@ -1002,22 +1002,22 @@ Same faults as step 18, now applied bin by bin between the "implant" and the dec
 
 | Fault | Offline R², plain | hardened | Bits/s, plain | hardened |
 |---|---|---|---|---|
-| none | 0.361 | 0.360 | 1.75 | 1.46 |
-| top 10 units die | 0.196 | 0.274 | **0.00** (0, 0, 0) | 0.34 (0.46, 0.46, 0.12) |
-| 20% of units die | 0.293 | 0.328 | 0.58 (0, 0.70, 1.03) | **1.07** (0.74, 1.43, 1.03) |
-| 30% missed spikes | 0.292 | 0.299 | 0.76 | 0.74 |
-| 5 Hz false spikes | -0.674 | 0.084 | **0.07** | **0.05** |
-| 10 merged pairs | 0.296 | 0.331 | 1.32 | 1.26 |
-| rate drift, sd 0.5 | 0.345 | 0.349 | 1.45 | 0.85 |
-| 10% packet loss | 0.329 | 0.339 | 1.49 | 1.13 |
-| 100 ms added delay | 0.106 | 0.106 | 0.68 | 0.79 |
+| none | 0.374 | 0.373 | 1.64 | 1.54 |
+| top 10 units die | 0.254 | 0.288 | **0.00** (0, 0, 0) | 0.74 (0.53, 1.11, 0.59) |
+| 20% of units die | 0.288 | 0.339 | 0.62 (0.48, 0.98, 0.40) | **1.30** (0.99, 1.41, 1.50) |
+| 30% missed spikes | 0.281 | 0.296 | 0.85 | 0.60 |
+| 5 Hz false spikes | -0.443 | 0.109 | **0.31** (0.20, 0, 0.74) | **0.00** |
+| 10 merged pairs | 0.312 | 0.350 | 0.95 | 1.30 |
+| rate drift, sd 0.5 | 0.351 | 0.355 | 1.69 | 1.35 |
+| 10% packet loss | 0.336 | 0.345 | 1.46 | 1.42 |
+| 100 ms added delay | 0.113 | 0.110 | 0.64 (0.20, 1.03, 0.69) | 1.25 (1.30, 1.17, 1.28) |
 
-- **What costs the most**: false spikes (control is gone), losing the 10 most-used units (the plain decoder selects nothing at all), 20% of units dying, 30% missed spikes, and 100 ms of extra delay (each -57% to -67%).
+- **What costs the most**: false spikes (-81%, control is mostly gone), losing the 10 most-used units (the plain decoder selects nothing at all), 20% of units dying (-62%), 100 ms of extra delay (-61%) and 30% missed spikes (-48%).
 - **Offline damage misleads in both directions.**
-  - drift and packet loss barely dent offline R² (-4%, -9%) but cost 15-17% of the bits
-  - for false spikes, hardening looks like a rescue offline (-0.67 to 0.08) and in the loop neither version can do anything
-  - merged pairs and 20% dead units look the same offline (0.296 vs 0.293), and merged pairs cost a third as much in the loop
-- **Hardening isn't free.** The silence guard is a clear win when units die: 20% dead goes from 0.58 to 1.07 and it's never worse on a seed, and with the top 10 gone it's the only version that selects anything. But it costs 17% when nothing is wrong, and it's *worse* than plain under drift (0.85 vs 1.45) and packet loss. Step 18 found the opposite offline: normalization rescued drift. My guess (not tested yet): the user already corrects slow drift on its own, the way it corrected a biased decoder in step 22, so normalization only adds its own noise.
+  - rate drift dents offline R² (-6%) and costs nothing in the loop (1.69 vs 1.64)
+  - for false spikes, hardening looks like a rescue offline (-0.44 to 0.11), and in the loop it's the plain decoder that still selects a few targets (0.31 vs 0)
+- **Hardening isn't free.** The silence guard is a clear win when units die: 20% dead goes from 0.62 to 1.30 and it's better on every seed, and with the top 10 gone it's the only version that selects anything. It costs 6% when nothing is wrong, and it's worse than plain under drift (1.35 vs 1.69) and missed spikes (0.60 vs 0.85). Step 18 found the opposite offline: normalization rescued drift. My guess (not tested yet): the user already corrects slow drift on its own, the way it corrected a biased decoder in step 22, so normalization only adds its own noise. Drift costing the plain decoder nothing at all fits that.
+- Under the 100 ms delay hardened came out well ahead (1.25 vs 0.64). But plain swings from 0.20 to 1.03 across seeds, and nothing in hardening touches timing, so I don't trust that gap yet.
 
 Faults change one at a time here and stay on the whole session; a fault that hits mid-session, and the user adapting to it, aren't in this yet.
 
@@ -1037,7 +1037,7 @@ Steps 23-25 ran fixed 5-minute sessions from start to finish. A live app needs a
 
 ### Checks
 
-- **The live engine and the published experiments are the same code.** With the same seeds, a live session reproduces every per-seed bitrate from steps 23, 24 and 25 exactly (24 of 24: Wiener, Kalman, ReFIT, and five faults, 3 seeds). One of those is a test that runs whenever the MC_RTT file is around.
+- **The live engine and the published experiments are the same code.** With the same seeds, a live session reproduces the per-seed bitrates from steps 23, 24 and 25 exactly: 33 of 33 for Wiener, Kalman, ReFIT, and the top-units, missed-spike, false-spike and delay faults, plain and hardened, 3 seeds. The other four faults (random dead units, merged pairs, drift, packet loss) are built from a seed that includes the step they're switched on at, so they can start any time, and the live drift ramps over 60 s; those aren't meant to match the experiment's draws. One of the matching checks is a test that runs whenever the MC_RTT file is around.
 - A session rebuilt from its command log matches the original on every step, and so does one rebuilt from a snapshot. Looking back doesn't touch the live session, and rewinding then doing something else gives a history that replays exactly too. The snapshot tests fail if snapshots stop being real copies (checked by breaking them on purpose).
 - A Wiener filter switched in mid-session decodes exactly as if it had been running all along.
 
@@ -1045,13 +1045,13 @@ Steps 23-25 ran fixed 5-minute sessions from start to finish. A live app needs a
 
 | | |
 |---|---|
-| Startup: neuron model, calibration, all 5 decoders | 6.5 s |
-| One 20 ms step | 0.06-0.3 ms, about 1% of the time budget |
-| 30 minutes of history | 61 snapshots, about 40 MB |
-| Jump anywhere in 30 minutes | under 0.11 s |
+| Startup: neuron model, calibration, all 5 decoders | 7.2 s |
+| One 20 ms step | median 0.08 ms (Wiener) to 0.18 ms (Kalman), worst 0.5 ms, about 1% of the time budget |
+| 30 minutes of history | 61 snapshots, about 22 MB |
+| Jump anywhere in 30 minutes | at most 0.13 s |
 
 Two things this turned up:
-- the first snapshots were 16 MB each, because each one copied the fitted Wiener filter's 1301x1301 Gram matrix. Fitted decoders never change after calibration, so snapshots now share them (0.28 MB each)
+- the first snapshots were 16 MB each, because each one copied the fitted Wiener filter's 1301x1301 Gram matrix. Fitted decoders never change after calibration, so snapshots now share them (about 0.36 MB each)
 - fitting decoders only when first asked for froze one step for up to 2.1 s (ReFIT runs its own 5-minute session to get training data). Everything is fit at startup now
 
 And one finding for later: the hardened Wiener filter re-solves its weights without the units it thinks are silent. Under packet loss, a few dozen bins in a 5-minute session take 10-25 ms to decode, more than the 20 ms bin. On a real implant those would be missed deadlines, so it belongs in the latency breakdown.
@@ -1070,7 +1070,7 @@ The server runs one session in real time and talks to the browser over a WebSock
  "grid": {"n": 4, "spacing": 0.03, "hold": 0.44, "timeout": 10.0, "targets": [[-0.045, 0.015], "..."]},
  "units": 130,
  "decoders": [{"id": "wiener", "label": "Wiener filter, 200 ms", "hardening": true,
-               "offline_r2": {"plain": 0.359, "hardened": 0.359}}, "..."],
+               "offline_r2": {"plain": 0.372, "hardened": 0.370}}, "..."],
  "faults": [{"id": "top-units", "label": "top 10 units die"}, "..."],
  "lanes": [{"commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}]}
 ```
@@ -1143,11 +1143,11 @@ Then the real thing, the server on MC_RTT with a separate WebSocket client:
 
 | | |
 |---|---|
-| Startup | 7.6 s |
-| 32 s of frames at 1x | every step in order, interval p99 22 ms, worst 36 ms |
-| Work per step | median 0.7 ms, worst 1.1 ms |
+| Startup | 8.4 s |
+| 32 s of frames at 1x | every step in order, interval p99 21 ms, worst 42 ms |
+| Work per step | median 0.9 ms, worst 1.5 ms |
 | Frame size | about 1.3 KB, so 64 KB/s |
-| History of 500 / 3000 frames | 0.13 s / 0.30 s, live frames keep coming meanwhile (worst gap 44 ms) |
+| History of 500 / 3000 frames | 0.12 s / 0.33 s, live frames keep coming meanwhile (worst gap 62 ms) |
 | History vs what was streamed live | identical, 500 of 500 |
 | Rewind | forks the history: a fault switched on after the rewind point is gone |
 
@@ -1158,7 +1158,7 @@ Problems found on the way:
 - the pacer counted steps with a plain `int()`, and (15.00 - 14.98) / 0.02 is 0.99999..., so it was occasionally one step short
 - if a new calibration failed, other browsers were never told loading had stopped
 
-Still open: the hardened Wiener filter's re-solves (step 26) show up live. With the top 10 units dead and 10% packet loss, 24 steps in 30 s took longer than 20 ms to decode and the stream fell up to 40 ms behind. The results don't change, since simulated time doesn't depend on the wall clock; the screen just hiccups.
+Still open: the hardened Wiener filter's re-solves (step 26) show up live. With the top 10 units dead and 10% packet loss, 25 steps in 30 s took longer than 20 ms to decode (worst 55 ms) and the stream fell up to 37 ms behind. The results don't change, since simulated time doesn't depend on the wall clock; the screen just hiccups.
 
 ## Drive mode (step 28)
 
@@ -1176,14 +1176,14 @@ The point of the whole simulator: you steer the cursor yourself, through simulat
 - Two moves in one step add up, the intention is exactly distance / 20 ms, the cap holds, and no move means no push
 - hand moves while the simulated user drives change nothing and aren't logged
 - a scripted hand that takes over at step 30 and hands back at step 330 replays exactly: from the log, from snapshots, and after a rewind (and after a rewind, leaving out a move gives a different step, as it should)
-- over the real server, a scripted hand that just steers straight at each target from the frames it receives drove 60 s at 1x, answering all 3000 frames, with steps at most 1.3 ms late (p99):
+- over the real server, a scripted hand that just steers straight at each target from the frames it receives (8x the distance per second, capped at 0.3 m/s) drove 60 s at 1x, answering frames as they came (2,991 and 2,999 of 3,000; when two frames land together it only answers the newer one), with steps at most 2.2 ms late (p99):
 
 | 60 s on the 4x4 grid | Wiener | Kalman |
 |---|---|---|
-| scripted hand, over the WebSocket | 2.47 bits/s (49 right, 11 wrong) | 1.82 (39, 11) |
-| simulated user, same session | 1.56 (36, 12) | 0.00 (16, 17) |
+| scripted hand, over the WebSocket | 3.13 bits/s (55 right, 7 wrong) | 2.08 (40, 8) |
+| simulated user, same session | 2.21 (42, 8) | 1.24 (26, 7) |
 
-The scripted hand has no 120 ms visual delay and no noise, so it's not a stand-in for a person; it just shows the whole path works. Its much bigger edge with the Kalman filter is a guess for now: Kalman's lag might hurt a user who also sees late much more than one who doesn't. Step 23's delay sweep only tried the Wiener filter.
+The scripted hand has no 120 ms visual delay and no noise, so it's not a stand-in for a person; it just shows the whole path works. Its score also moves from run to run, because which frames it manages to answer depends on timing. The simulated user's half runs inside the server and comes out the same every time.
 
 ## Race mode (step 29)
 
@@ -1200,10 +1200,10 @@ Only simulated users race. One person can only watch one cursor, so a human driv
 
 | | First 90 s | The 180 s after the top 10 units die |
 |---|---|---|
-| plain Wiener | 1.61 bits/s (55 right, 18 wrong) | 0.00 (51 right, 93 wrong) |
-| hardened Wiener | 1.65 (57, 19) | 0.33 (81, 66) |
+| plain Wiener | 1.91 bits/s (59 right, 15 wrong) | 0.00 (58 right, 110 wrong) |
+| hardened Wiener | 1.56 (57, 21) | 0.22 (83, 73) |
 
-Step 25 had this fault on from the start and found 0 and 0.34, so the same thing happens when it hits mid-session. Two lanes at 4x kept time exactly (67.5 s for 270 s of simulation, steps at most 0.6 ms late at p99).
+Step 25 had this fault on from the start and found 0 and 0.53 for this seed, so the same thing happens when it hits mid-session, a little worse for the hardened decoder. The kill is sent over the WebSocket, so it lands on step 4502 or 4503 depending on timing, and that alone moves the hardened decoder's score after it (0.33 vs 0.26 without the dead time). This run it landed on 4503. Two lanes at 4x kept time exactly (67.5 s for 270 s of simulation, steps at most 0.6 ms late at p99).
 
 ## Replay mode (step 30)
 
@@ -1249,7 +1249,7 @@ Offline R2 on the held-out third:
 | | Wiener | Kalman |
 |---|---|---|
 | fit on the recording | 0.51 (hardened 0.51) | 0.12 (hardened 0.13) |
-| fit on the simulator | 0.26 (0.26) | 0.36 (0.36) |
+| fit on the simulator | 0.23 (0.22) | 0.32 (0.32) |
 
 The Kalman filter fit on the recording is weak even on its own training data (0.13), so it's the model, not overfitting; step 17 saw the same thing on Area2. Oddly, the Kalman filter calibrated on the simulated user does better on the real spikes than the one fit on the real ones. I don't know why yet.
 
@@ -1267,7 +1267,7 @@ Both lanes got identical spikes on every step, 10,819 steps took 27.0 s (exactly
 Step 21 checked the encoder one statistic at a time: mean rates, Fano factor, noise correlations. Each one looked close. This step asks the harder version: give a classifier everything at once. Can it tell a second of real MC_RTT spikes from a second the encoder made for the exact same hand movements? If it can't, the simulated neurons are as good as real ones as far as any decoder could tell. If it can, whatever it uses is what the encoder is missing.
 
 How it's set up:
-- **Every fake is held out.** The session is cut into 5 contiguous blocks (about 130 s each). Each block's fakes come from an encoder fit on the other 4, with the same recipe as the shipped one (160 ms lag, velocity + speed + position, 8 shared factors). So no fake was made by a model that saw the real spikes it's being compared to.
+- **Every fake is held out.** The session is cut into 5 contiguous blocks (about 130 s each). Each block's fakes come from an encoder fit on the other 4, with the same recipe as the simulator's (160 ms lag, velocity + speed + position, 8 shared factors). So no fake was made by a model that saw the real spikes it's being compared to.
 - **Same movements on both sides.** Each real 1 s window has a fake twin made from the same kinematics, so the classifier can't win by noticing different behavior. 644 windows of each.
 - **Features**, per unit (130): spikes in the window, Fano factor across its 20 ms bins, most spikes in one bin, lag-1 autocorrelation. For the population: total spikes, population Fano factor, mean pairwise correlation, and how the population rate's power splits across 1-4, 4-8, 8-13 and 13-25 Hz. A second, stricter version also gets the model's prediction for the window and two features per unit built from it: how far the count is from the prediction, and how closely the bins follow it.
 - **Classifier**: gradient boosting, default settings, trained on 4 blocks and scored on the 5th (ROC AUC, 0.5 is chance). 5 seeds for the fakes.
@@ -1277,14 +1277,14 @@ How it's set up:
 
 | Encoder | Spikes only | Given the movement |
 |---|---|---|
-| as shipped | 0.993 | 0.993 |
+| no dead time | 0.993 | 0.993 |
 | no shared factors | 0.995 | 0.996 |
 | no cap on spikes per bin | 0.993 | 0.994 |
 | velocity tuning only | 0.994 | 0.994 |
 | **with a 7.65 ms dead time** | **0.788** (0.76-0.80 over seeds) | **0.814** (0.80-0.83) |
 | fake vs fake (should be 0.5) | 0.491 (0.45-0.53) | 0.493 (0.47-0.51) |
 
-The shipped encoder is caught almost every time. And none of its parts (shared factors, the cap, position tuning) make any difference to that, because one thing gives it away before any of them matter.
+The encoder without a dead time is caught almost every time. And none of its parts (shared factors, the cap, position tuning) make any difference to that, because one thing gives it away before any of them matter.
 
 **It's how regular the spikes are inside a 20 ms bin.** The Fano factor across bins alone scores 0.985. Real units are steadier than Poisson: for the faster units, a real window has a Fano factor around 0.8 and the fake about 1.0, and the 15+ Hz units have a third fewer bins with 2+ spikes at the same mean rate (3.8% vs 5.7%). Going down to the spike times (they're stored to the microsecond):
 
@@ -1306,7 +1306,7 @@ As a check that 7.65 ms isn't arbitrary, sweeping τ (2 seeds each, spikes only)
 
 The fakes are hardest to catch between 6 and 8 ms, right where the gaps put it, and too long a dead time gets caught again.
 
-**The shipped encoder itself**, fit on NLB's train chunks and tested on its val chunks (0.6 s windows, since val comes in 600 ms pieces, 269 windows): 0.96 as shipped, 0.69 with the dead time. Cross-fitted 0.6 s windows on all the data give 0.98 and 0.77, so cross-fitting isn't what makes the fakes easy to catch.
+**The encoder itself**, fit on NLB's train chunks and tested on its val chunks (0.6 s windows, since val comes in 600 ms pieces, 269 windows): 0.96 without the dead time, 0.69 with it. Cross-fitted 0.6 s windows on all the data give 0.98 and 0.77, so cross-fitting isn't what makes the fakes easy to catch.
 
 ### What still gives it away
 
@@ -1320,15 +1320,40 @@ So the remaining gap looks like fast shared variability: real units move togethe
 
 Two things I checked weren't the reason. The units drift a bit over the session (a block's real rates are 5-10% off what the other blocks predict, median per unit), but spike counts alone only score 0.61-0.64. And the dead time doesn't change mean rates: fake/real mean count per block is 0.93-1.05 with or without it, the same drift.
 
-### Not switched on yet
-
-The dead time is in the encoder as an option (`dead_bins`), off by default, so the simulator and every result in steps 21-30 are exactly what they were (checked: the encoder's output is byte-identical with it off). Turning it on in the simulator would change every closed-loop number from step 22 on, so those would all need rerunning.
 
 Tests: the window features against hand-built spike trains (Fano, autocorrelation, a 10 Hz rhythm landing in the 8-13 Hz band, synchrony), the classifier scoring chance on identical data and near the best possible AUC on a known difference, a held-out block never being trained on, and the dead time against theory (mean rate kept, long-run Fano factor (1 - λd)², at most 1 + 1/d spikes per bin, live identical to batch, the gap estimate recovering a hard edge and a ramp). Taking out the rate correction or forgetting the dead time at bin edges makes those tests fail.
 
 ```bash
-python experiments/real_or_fake.py    # about 17 minutes
+python experiments/real_or_fake.py    # about 15 minutes
 ```
+
+## The dead time, switched on (step 32)
+
+The encoder in the simulator now has the dead time. `fit_encoder` estimates it from the spike gaps in NLB's train chunks, the same data the rest of the encoder is fit on (7.64 ms). Every closed-loop number in steps 23-30 above is rerun with it. Step 22 doesn't use the encoder and came out byte-identical. Step 21 stays as it was, since it's the encoder before any of this.
+
+A few headline numbers, before and after:
+
+| 4x4 grid, bits/s | No dead time | Dead time |
+|---|---|---|
+| Wiener 200 ms | 1.75 | 1.64 |
+| Kalman | 0.41 | 0.54 |
+| ReFIT Kalman | 1.26 | 1.48 |
+| Wiener after ReFIT | 0.16 | 0.51 |
+| hardened Wiener, nothing wrong | 1.46 | 1.54 |
+| hardened Wiener, top 10 units dead | 0.34 | 0.74 |
+| plain Wiener, rate drift | 1.45 | 1.69 |
+
+What changed:
+- rate drift no longer costs the plain decoder anything, and packet loss now costs about what its offline R² says
+- hardening costs 6% when nothing is wrong (was 17%)
+- ReFIT still hurts the Wiener filter, but 3x instead of 10x
+- the simulated user in the Drive check scores higher: 1.69 to 2.21 bits/s with the Wiener filter, 0.98 to 1.24 with Kalman (the same check run on the old and new code). The 0.00 the README used to show for Kalman came from an earlier version of that check that I couldn't rebuild exactly, so don't compare against it
+
+What held: offline R² still gets the rough order right (rank correlation 0.86 both times) and still misses the big differences; ReFIT helps the Kalman filter and hurts the Wiener filter; the correction does most of ReFIT's work; nothing rescues the small grids; losing the top 10 units still stops the plain decoder; the visual delay sweep looks the same. Offline R² went up for the two main decoders (Wiener 0.361 to 0.374, Kalman 0.161 to 0.196 on 4x4). My guess is that spikes with a dead time are more regular, so there's less noise to decode through; the jitter while holding still didn't change (3.4 to 3.5 cm/s for Wiener on 8x8).
+
+The dead time costs about 20 µs per step (31 vs 10 µs for the encoder) and about 1 s of startup (fitting the encoder now takes 2.0 s, was 0.9 s, since it reads every spike time to measure the gaps). The live engine still reproduces the experiments exactly (step 26), and the server still keeps time (steps 27-30).
+
+While rewriting, I found step 23's offline R² column was out of date: every row was a little off from the results file it came from (Kalman 0.148 where the file said 0.161, the 20 ms Wiener 0.157 for 0.159, and so on), probably left over from before the screen edge. The bits/s were right. It also meant the old line "Kalman is worse offline than the 20 ms Wiener" was really a tie (0.161 vs 0.159). Every number in steps 23-25 now comes straight from the results files, and steps 26-30 from fresh runs of the same checks.
 
 ## Getting started
 

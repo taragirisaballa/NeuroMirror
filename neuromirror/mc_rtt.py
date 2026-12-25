@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 
-from neuromirror.encoding import FEATURE_SETS, EncodingModel, kinematic_features
+from neuromirror.encoding import FEATURE_SETS, EncodingModel, dead_time_from_intervals, kinematic_features
 from neuromirror.session import open_session
 from neuromirror.spikes import bin_counts
 
@@ -51,7 +51,28 @@ def fit_model(counts, features, train, factors=0):
     return EncodingModel(factors=factors, pool=POOL).fit([counts[r] for r in train], [features[r] for r in train])
 
 
+def intervals(ticks, units, n_units, per_bin, keep, resolution):
+    out = []
+    for u in range(n_units):
+        t = np.sort(ticks[units == u])
+        b = t // per_bin
+        inside = (b < len(keep)) & keep[np.minimum(b, len(keep) - 1)]
+        out.append(np.diff(t)[inside[1:] & inside[:-1]] * resolution)
+    return np.concatenate(out)
+
+
+def dead_time(path, keep):
+    with open_session(path) as session:
+        ticks, units = session.spikes.merged()
+        resolution = float(session.spikes.resolution)
+        n_units = len(session.spikes.units)
+    per_bin = int(round(WIDTH_MS / 1000 / resolution))
+    return dead_time_from_intervals(intervals(ticks, units, n_units, per_bin, keep, resolution))
+
+
 def fit_encoder(path=PATH, lag=LAG_BINS, factors=FACTORS):
     counts, velocity, position, split = load(path)
     features, valid = design(velocity, position, FEATURE_SETS["velocity + speed + position"], lag)
-    return fit_model(counts, features, runs(split, valid, "train"), factors)
+    model = fit_model(counts, features, runs(split, valid, "train"), factors)
+    model.dead_bins = dead_time(path, split == "train") / (WIDTH_MS / 1000)
+    return model

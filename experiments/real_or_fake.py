@@ -7,6 +7,7 @@ import numpy as np
 
 from neuromirror import mc_rtt
 from neuromirror.encoding import FEATURE_SETS, dead_time_from_intervals
+from neuromirror.mc_rtt import intervals
 from neuromirror.real_or_fake import CONTEXT_TYPES, detect, importance, window_features, windows
 from neuromirror.session import open_session
 
@@ -19,23 +20,13 @@ SWEEP_MS = (0, 2, 4, 6, 8, 10, 12)
 SWEEP_SEEDS = 2
 FULL = "velocity + speed + position"
 VARIANTS = {
-    "as shipped": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": True, "dead": False},
+    "no dead time": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": True, "dead": False},
     "no shared factors": {"features": FULL, "factors": 0, "cap": True, "dead": False},
     "no cap on spikes per bin": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": False, "dead": False},
     "velocity tuning only": {"features": "velocity", "factors": mc_rtt.FACTORS, "cap": True, "dead": False},
     "with a dead time": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": True, "dead": True},
 }
-EXPLAINED = ("as shipped", "with a dead time")
-
-
-def intervals(ticks, units, n_units, per_bin, keep, resolution):
-    out = []
-    for u in range(n_units):
-        t = np.sort(ticks[units == u])
-        b = t // per_bin
-        inside = (b < len(keep)) & keep[np.minimum(b, len(keep) - 1)]
-        out.append(np.diff(t)[inside[1:] & inside[:-1]] * resolution)
-    return np.concatenate(out)
+EXPLAINED = ("no dead time", "with a dead time")
 
 
 def interval_facts(ticks, units, n_units, resolution, duration):
@@ -133,7 +124,7 @@ def main():
     results["variants"] = {}
     kept = {}
     for name, variant in VARIANTS.items():
-        seeds = range(2 * SEEDS) if name == "as shipped" else range(SEEDS)
+        seeds = range(2 * SEEDS) if name == "no dead time" else range(SEEDS)
         fakes, expected, drift, ratio = {s: [] for s in seeds}, [], [], []
         for k in range(BLOCKS):
             model = fit(counts, designs, train[k], variant, taus[k])
@@ -158,7 +149,7 @@ def main():
                "given the movement": summary([detect(X_real, X_fake[s], groups)["auc"] for s in range(SEEDS)]),
                "real rate vs predicted, median |log ratio| per block": drift,
                "mean count fake / real per block, seed 0": ratio}
-        if name == "as shipped":
+        if name == "no dead time":
             row["fake vs fake, spikes only"] = summary(
                 [detect(X_fake[s][:, spikes_only], X_fake[s + SEEDS][:, spikes_only], groups)["auc"]
                  for s in range(SEEDS)])

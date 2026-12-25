@@ -34,7 +34,7 @@
  ],
  "windows per class": 644,
  "variants": {
-  "as shipped": {
+  "no dead time": {
    "spikes only": {
     "mean": 0.9932347868451791,
     "lowest": 0.992332192308577,
@@ -260,7 +260,7 @@
   }
  },
  "what gives it away": {
-  "as shipped": {
+  "no dead time": {
    "spikes only": {
     "auc": 0.9944219985007379,
     "feature types": {
@@ -842,7 +842,7 @@
   "windows per class, cross-fitted": 1076,
   "windows per class, val": 269,
   "dead time ms, from NLB train": 7.641712294673969,
-  "as shipped": {
+  "no dead time": {
    "cross-fitted, all data": {
     "mean": 0.9801727738932987,
     "lowest": 0.9770691127112544,
@@ -895,5 +895,5 @@
    }
   }
  },
- "seconds": 1038.127292709
+ "seconds": 759.2551094169994
 }

@@ -183,3 +183,18 @@ def test_the_dead_time_estimate_recovers_a_hard_edge_and_a_ramp():
     t = rng.uniform(0, 0.05, 800000)
     ramp = t[rng.uniform(size=len(t)) < np.clip((t - 0.006) / 0.003, 0, 1)]
     assert dead_time_from_intervals(ramp, plateau=(0.010, 0.014)) == pytest.approx(0.0075, abs=1.5e-4)
+
+
+def test_intervals_keep_only_gaps_with_both_spikes_in_kept_bins():
+    from neuromirror.mc_rtt import intervals
+    ticks = np.array([31, 3, 5, 38, 12, 0, 25, 45])
+    units = np.array([0, 1, 0, 1, 0, 0, 0, 1])
+    keep = np.array([True, False, True, True])
+    assert intervals(ticks, units, 2, 10, keep, 0.5).tolist() == [2.5, 3.0, 17.5]
+
+
+def test_the_simulator_encoder_has_the_measured_dead_time():
+    from neuromirror import mc_rtt
+    if not mc_rtt.PATH.exists():
+        pytest.skip("needs the MC_RTT recording")
+    assert mc_rtt.fit_encoder().dead_bins * mc_rtt.WIDTH_MS == pytest.approx(7.642, abs=0.001)
