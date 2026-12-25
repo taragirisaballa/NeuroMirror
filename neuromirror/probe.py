@@ -1,0 +1,201 @@
+import json
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+
+DT = 0.02
+CENTER = np.array([0.0, 0.06])
+HALF_SCREEN = 0.06
+HALF_WIDTH = 0.01
+EDGE = 0.015
+HOLD_S = 0.44
+TIMEOUT_S = 5.0
+REACH_M = (0.03, 0.05)
+ONSET_SPEED = 0.05
+EARLIEST_ONSET_S = 0.1
+TARGET_JUMP_DEG = 45.0
+CURSOR_JUMP_M = 0.015
+CURSOR_JUMP_AT = 1 / 3
+JUMP_SHARE = 0.25
+FORMAT = "neuromirror probe session 1"
+EVENTS = (None, "target jump", "cursor jump")
+
+BLOCKS = (
+    ("warm-up", 20, {}),
+    ("baseline", 60, {"jumps": True}),
+    ("gain", 40, {"gain": 0.6}),
+    ("gain washout", 20, {}),
+    ("rotation", 50, {"rotation": 30.0}),
+    ("rotation washout", 20, {}),
+    ("lag", 30, {"lag": 0.1}),
+    ("lag washout", 15, {}),
+)
+
+
+def rotation(degrees):
+    a = np.radians(degrees)
+    return np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+
+
+def inside_screen(point, margin=EDGE):
+    return bool(np.all(np.abs(point - CENTER) <= HALF_SCREEN - margin))
+
+
+def next_target(here, rng):
+    while True:
+        distance = rng.uniform(*REACH_M)
+        angle = rng.uniform(0, 2 * np.pi)
+        target = here + distance * np.array([np.cos(angle), np.sin(angle)])
+        if inside_screen(target):
+            return target
+
+
+def schedule(seed=0, scale=1.0):
+    rng = np.random.default_rng(seed)
+    here = CENTER.copy()
+    trials = []
+    for block, count, settings in BLOCKS:
+        n = max(1, int(round(count * scale)))
+        events = [0] * n
+        if settings.get("jumps"):
+            k = int(round(n * JUMP_SHARE))
+            events = [int(e) for e in rng.permutation([1] * k + [2] * k + [0] * (n - 2 * k))]
+        for i in range(n):
+            target = next_target(here, rng)
+            side = float(rng.choice([-1.0, 1.0]))
+            trial = {"block": block, "gain": settings.get("gain", 1.0), "rotation": settings.get("rotation", 0.0),
+                     "lag": settings.get("lag", 0.0), "start": here.tolist(), "target": target.tolist(),
+                     "event": EVENTS[events[i]], "side": side, "jumped target": None}
+            if trial["event"] == "target jump":
+                for s in (side, -side):
+                    moved = here + rotation(s * TARGET_JUMP_DEG) @ (target - here)
+                    if inside_screen(moved):
+                        trial["side"], trial["jumped target"] = s, moved.tolist()
+                        break
+                else:
+                    trial["event"] = None
+            trials.append(trial)
+            here = np.array(trial["jumped target"] or trial["target"])
+    return trials
+
+
+class ProbeGame:
+    def __init__(self, trials, dt=DT):
+        self.trials, self.dt = list(trials), dt
+        self.bounds = (CENTER - HALF_SCREEN, CENTER + HALF_SCREEN)
+        self.hold_steps, self.timeout_steps = int(round(HOLD_S / dt)), int(round(TIMEOUT_S / dt))
+        self.earliest = int(round(EARLIEST_ONSET_S / dt))
+        self.lags = [int(round(t["lag"] / dt)) for t in self.trials]
+        self.commands = deque(maxlen=max(self.lags, default=0) + 1)
+        self.cursor = np.array(self.trials[0]["start"], dtype=float) if self.trials else CENTER.copy()
+        self.index = self.steps = 0
+        self.outcomes = []
+        self.log = {"cursor": [], "target": [], "command": [], "applied": [], "trial": [], "event": []}
+        if self.trials:
+            self.begin()
+
+    @property
+    def done(self):
+        return self.index >= len(self.trials)
+
+    def begin(self):
+        trial = self.trials[self.index]
+        self.target = np.array(trial["target"], dtype=float)
+        self.reach_start = self.cursor.copy()
+        self.trial_steps = self.held = 0
+        self.jump_step = None
+
+    def finish(self, acquired):
+        self.outcomes.append({"first": self.steps - self.trial_steps, "last": self.steps, "acquired": acquired,
+                              "jump step": self.jump_step})
+        self.index += 1
+        if not self.done:
+            self.begin()
+
+    def step(self, command):
+        if self.done:
+            raise RuntimeError("the probe game is over")
+        trial = self.trials[self.index]
+        command = np.asarray(command, dtype=float)
+        if command.shape != (2,) or not np.all(np.isfinite(command)):
+            command = np.zeros(2)
+        self.log["cursor"].append(self.cursor.copy())
+        self.log["target"].append(self.target.copy())
+        self.log["command"].append(command.copy())
+        self.log["trial"].append(self.index)
+        self.commands.append(command)
+        lag = self.lags[self.index]
+        source = self.commands[-1 - lag] if len(self.commands) > lag else np.zeros(2)
+        applied = trial["gain"] * rotation(trial["rotation"]) @ source
+        self.log["applied"].append(applied)
+        self.cursor = np.clip(self.cursor + self.dt * applied, *self.bounds)
+        event = 0
+        if self.jump_step is None and trial["event"] == "target jump":
+            if self.trial_steps >= self.earliest and np.hypot(*command) > ONSET_SPEED:
+                self.target = np.array(trial["jumped target"], dtype=float)
+                self.jump_step, event = self.steps, 1
+        elif self.jump_step is None and trial["event"] == "cursor jump":
+            reach = np.array(trial["target"]) - self.reach_start
+            distance = np.hypot(*reach)
+            if distance > 0:
+                along = reach / distance
+                if (self.cursor - self.reach_start) @ along >= CURSOR_JUMP_AT * distance:
+                    side = trial["side"] * np.array([-along[1], along[0]])
+                    self.cursor = np.clip(self.cursor + CURSOR_JUMP_M * side, *self.bounds)
+                    self.jump_step, event = self.steps, 2
+        self.log["event"].append(event)
+        self.steps += 1
+        self.trial_steps += 1
+        self.held = self.held + 1 if np.all(np.abs(self.cursor - self.target) < HALF_WIDTH) else 0
+        if self.held >= self.hold_steps:
+            self.finish(True)
+        elif self.trial_steps >= self.timeout_steps:
+            self.finish(False)
+
+    def session(self, device=None):
+        steps = {k: np.asarray(v).tolist() for k, v in self.log.items()}
+        return {"format": FORMAT, "dt": self.dt, "device": device or {}, "trials": self.trials,
+                "outcomes": self.outcomes, "steps": steps}
+
+
+def play(user, trials, max_steps=None, device=None):
+    game = ProbeGame(trials, dt=user.dt)
+    limit = max_steps if max_steps is not None else len(trials) * game.timeout_steps
+    while not game.done and game.steps < limit:
+        game.step(user.step(game.cursor, game.target, bounds=game.bounds))
+    return game.session(device)
+
+
+def arrays(session):
+    out = {k: np.array(v) for k, v in session["steps"].items()}
+    for k in ("cursor", "target", "command", "applied"):
+        out[k] = out[k].reshape(-1, 2)
+    return out
+
+
+def check(session, tolerance=1e-9):
+    if session.get("format") != FORMAT:
+        raise ValueError(f"not a probe session: format {session.get('format')!r}")
+    logged = arrays(session)
+    game = ProbeGame(session["trials"], dt=session["dt"])
+    for command in logged["command"]:
+        game.step(command)
+    again = arrays(game.session())
+    for key in ("cursor", "target", "applied", "trial", "event"):
+        if len(again[key]) != len(logged[key]) or not np.allclose(again[key], logged[key], atol=tolerance, rtol=0):
+            raise ValueError(f"the session's {key} log does not match its commands")
+    if game.outcomes != session["outcomes"]:
+        raise ValueError("the session's trial outcomes do not match its commands")
+    return True
+
+
+def save(session, path):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(session))
+
+
+def load(path):
+    session = json.loads(Path(path).read_text())
+    check(session)
+    return session

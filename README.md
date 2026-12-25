@@ -1605,6 +1605,31 @@ Tests: the learner recovers a weak lopsided decoder and gets better scores with 
 python experiments/adapting_user.py    # about 40 minutes
 ```
 
+## A digital twin, part 1: the probe game (step 35)
+
+The plan: fit the simulated user to a real person instead of the monkey, so any decoder can be tested against "simulated you" thousands of times. The catch is that plain mouse play hides most of what a twin needs. Step 22 already ran into it: with a perfect cursor you can't see the visual delay at all. So the probe game changes how the hand moves the cursor, in controlled ways, and every change is there to show one or two of the user's settings.
+
+`neuromirror/probe.py` has the game. It runs at the simulator's 20 ms steps, so a person and a simulated user play exactly the same code. Reaches are 3-5 cm in a random direction across the 12 cm screen, a target is a 2 cm square, and it counts once the cursor has stayed on it for 440 ms (same hold as the simulator; 5 s and it moves on).
+
+| Block | Trials | What changes | What it shows |
+|---|---|---|---|
+| warm-up | 20 | nothing | (practice, not used) |
+| baseline | 60 | a quarter of the reaches get a cursor jump, and about a quarter a target jump (one that would leave the screen is dropped) | stiffness, damping, aim, noise, speed; tremor from the holds |
+| | | target jump: the target turns 45 degrees around the reach start the moment you start moving | reaction time |
+| | | cursor jump: a third of the way there, the cursor shifts 1.5 cm sideways | visual delay, from how fast you correct |
+| gain | 40 | the cursor moves at 0.6x your hand | how hard you push, how fast you learn |
+| gain washout | 20 | back to normal | the after-effect |
+| rotation | 50 | the cursor turns 30 degrees | learning over trials, cross-talk |
+| rotation washout | 20 | back to normal | the after-effect |
+| lag | 30 | the cursor runs 100 ms behind your hand | whether you learn a lag (decoders add one) |
+| lag washout | 15 | back to normal | |
+
+The jumps are mixed into ordinary reaches so you can't see them coming, and a target jump can't come in the first 100 ms of a trial. The whole game takes the simulated user about 4-6 minutes.
+
+The session file is the game's own log: every step's cursor, target, hand command, the cursor velocity it caused, the trial and any jump, plus the trial plan and outcomes. `probe.check` replays the commands through a fresh game and refuses the file if anything doesn't match, so a session can't be edited or come from a different version of the game without it showing.
+
+First thing it showed, in a test run: with the cursor running 100 ms behind, the plain simulated user timed out on 24 of 30 trials, and the adapting one from step 34 got all 30. A lag is exactly what the adapting user was built to learn, so the lag block should tell the two apart.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1726,6 +1751,7 @@ neuromirror/
   playback.py       replaying the real recording through the same session machinery
   real_or_fake.py   window features and the classifier test for telling real spikes from simulated ones
   server.py         the live server: paces a session in real time and talks to the browser over a WebSocket
+  probe.py          the probe game for fitting a twin: reaches with jumps, gain, rotation and lag changes, session files
 experiments/        runnable analyses
 tests/
 ```
