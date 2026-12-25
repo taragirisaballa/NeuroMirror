@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from closed_loop import (DT, SEEDS, SESSION_S, START, calibrated, encoder_model, sequence, summary,  # noqa: E402
-                         user_params)
+from closed_loop import (DT, SEEDS, SESSION_S, START, calibrated, cursor_speed, encoder_model, sequence,  # noqa: E402
+                         summary, user_params)
 
 from neuromirror.closed_loop import ClosedLoop  # noqa: E402
 from neuromirror.kinematics import Chain, RunningNormalizer, SilenceGuard, WienerFilter, r2  # noqa: E402
@@ -55,8 +55,8 @@ def closed(chain, fault, encoder, seed, **user):
     loop = ClosedLoop(SimulatedUser(dt=DT, rng=rng, **{**user_params(), **user}), encoder.live(rng),
                       GridTask(sequence(300 + seed, N), n=N, spacing=0.12 / N, dt=DT), START,
                       decoder=chain.live(), fault=fault, fault_rng=np.random.default_rng([seed, 9]))
-    loop.run(STEPS)
-    return summary(loop.task)
+    log = loop.run(STEPS)
+    return {**summary(loop.task), "cursor speed m/s": cursor_speed(log)}
 
 
 def run(encoder, **user):
@@ -80,7 +80,7 @@ def run(encoder, **user):
                 "offline R2": float(np.mean([r["offline R2"] for r in rs])),
                 "bits per second": float(np.mean([r["bits per second"] for r in rs])),
                 "bits per second by seed": [float(r["bits per second"]) for r in rs],
-                **{k: float(np.mean([r[k] for r in rs])) for k in ("correct", "wrong", "timed out")}}
+                **{k: float(np.mean([r[k] for r in rs])) for k in ("correct", "wrong", "timed out", "cursor speed m/s")}}
     print(f"{'fault':24s} {'offline plain':>14s} {'hardened':>9s} {'bits/s plain':>13s} {'hardened':>9s}")
     for fault, by in results["faults"].items():
         p, h = by["plain"], by["hardened"]

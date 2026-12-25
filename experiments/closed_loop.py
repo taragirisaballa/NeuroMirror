@@ -57,10 +57,16 @@ def summary(task):
 
 def closed(encoder, seed, n, model, **user):
     task, log = session(encoder, 300 + seed, SESSION_S, n, decoder=model.live(), **user)
-    return {**summary(task), "closed-loop R2": float(r2(log["intended"], log["decoded"]))}
+    return {**summary(task), "closed-loop R2": float(r2(log["intended"], log["decoded"])),
+            "cursor speed m/s": cursor_speed(log)}
 
 
-def mean(rows, keys=("offline R2", "bits per second", "correct", "wrong", "timed out", "closed-loop R2")):
+def cursor_speed(log):
+    return float(np.hypot(*np.diff(log["cursor"], axis=0).T).mean() / DT)
+
+
+def mean(rows, keys=("offline R2", "bits per second", "correct", "wrong", "timed out", "closed-loop R2",
+                     "cursor speed m/s")):
     out = {k: float(np.mean([r[k] for r in rows])) for k in keys if k in rows[0]}
     out["bits per second by seed"] = [float(r["bits per second"]) for r in rows]
     return out

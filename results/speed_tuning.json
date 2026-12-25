@@ -1,0 +1,1018 @@
+{
+ "step 21 lag ms": 160,
+ "lag and scale, bits per spike": {
+  "80 ms, 0.0": {
+   "lag ms": 80,
+   "scale m/s": 0.0,
+   "train bits per spike": 0.08147201923831188,
+   "val bits per spike": 0.0729335420786748
+  },
+  "80 ms, 0.0002": {
+   "lag ms": 80,
+   "scale m/s": 0.0002,
+   "train bits per spike": 0.1224861354513994,
+   "val bits per spike": 0.10711137478401016
+  },
+  "80 ms, 0.0005": {
+   "lag ms": 80,
+   "scale m/s": 0.0005,
+   "train bits per spike": 0.12254566897427957,
+   "val bits per spike": 0.10728026964856001
+  },
+  "80 ms, 0.001": {
+   "lag ms": 80,
+   "scale m/s": 0.001,
+   "train bits per spike": 0.12221364409326504,
+   "val bits per spike": 0.10710405492206154
+  },
+  "80 ms, 0.002": {
+   "lag ms": 80,
+   "scale m/s": 0.002,
+   "train bits per spike": 0.12126078173299291,
+   "val bits per spike": 0.1064158473262736
+  },
+  "80 ms, 0.005": {
+   "lag ms": 80,
+   "scale m/s": 0.005,
+   "train bits per spike": 0.11854501696980983,
+   "val bits per spike": 0.10429063237691055
+  },
+  "80 ms, 0.01": {
+   "lag ms": 80,
+   "scale m/s": 0.01,
+   "train bits per spike": 0.11513047627585522,
+   "val bits per spike": 0.10153287714684289
+  },
+  "80 ms, 0.02": {
+   "lag ms": 80,
+   "scale m/s": 0.02,
+   "train bits per spike": 0.11056228108346985,
+   "val bits per spike": 0.09777802161430484
+  },
+  "100 ms, 0.0": {
+   "lag ms": 100,
+   "scale m/s": 0.0,
+   "train bits per spike": 0.08806190170411257,
+   "val bits per spike": 0.07921605744772128
+  },
+  "100 ms, 0.0002": {
+   "lag ms": 100,
+   "scale m/s": 0.0002,
+   "train bits per spike": 0.12904004481356335,
+   "val bits per spike": 0.11386137843526675
+  },
+  "100 ms, 0.0005": {
+   "lag ms": 100,
+   "scale m/s": 0.0005,
+   "train bits per spike": 0.1292653528345139,
+   "val bits per spike": 0.11412787441678054
+  },
+  "100 ms, 0.001": {
+   "lag ms": 100,
+   "scale m/s": 0.001,
+   "train bits per spike": 0.12911376017497053,
+   "val bits per spike": 0.11405494576764696
+  },
+  "100 ms, 0.002": {
+   "lag ms": 100,
+   "scale m/s": 0.002,
+   "train bits per spike": 0.12838714579015767,
+   "val bits per spike": 0.1134964420940053
+  },
+  "100 ms, 0.005": {
+   "lag ms": 100,
+   "scale m/s": 0.005,
+   "train bits per spike": 0.12600340421818593,
+   "val bits per spike": 0.1115680544654535
+  },
+  "100 ms, 0.01": {
+   "lag ms": 100,
+   "scale m/s": 0.01,
+   "train bits per spike": 0.12280930947564045,
+   "val bits per spike": 0.10894558942064655
+  },
+  "100 ms, 0.02": {
+   "lag ms": 100,
+   "scale m/s": 0.02,
+   "train bits per spike": 0.1183755231247278,
+   "val bits per spike": 0.10526893085425329
+  },
+  "120 ms, 0.0": {
+   "lag ms": 120,
+   "scale m/s": 0.0,
+   "train bits per spike": 0.09361378295618517,
+   "val bits per spike": 0.08441881354472183
+  },
+  "120 ms, 0.0002": {
+   "lag ms": 120,
+   "scale m/s": 0.0002,
+   "train bits per spike": 0.1315799161295754,
+   "val bits per spike": 0.11705864820172181
+  },
+  "120 ms, 0.0005": {
+   "lag ms": 120,
+   "scale m/s": 0.0005,
+   "train bits per spike": 0.1319441231419172,
+   "val bits per spike": 0.11743170033234006
+  },
+  "120 ms, 0.001": {
+   "lag ms": 120,
+   "scale m/s": 0.001,
+   "train bits per spike": 0.1319770601524187,
+   "val bits per spike": 0.11750335633774699
+  },
+  "120 ms, 0.002": {
+   "lag ms": 120,
+   "scale m/s": 0.002,
+   "train bits per spike": 0.13152968154816214,
+   "val bits per spike": 0.117163119222256
+  },
+  "120 ms, 0.005": {
+   "lag ms": 120,
+   "scale m/s": 0.005,
+   "train bits per spike": 0.12968006519977401,
+   "val bits per spike": 0.1156437819740533
+  },
+  "120 ms, 0.01": {
+   "lag ms": 120,
+   "scale m/s": 0.01,
+   "train bits per spike": 0.12699131242258743,
+   "val bits per spike": 0.11339593033459372
+  },
+  "120 ms, 0.02": {
+   "lag ms": 120,
+   "scale m/s": 0.02,
+   "train bits per spike": 0.12308487978215074,
+   "val bits per spike": 0.11009546044732507
+  },
+  "140 ms, 0.0": {
+   "lag ms": 140,
+   "scale m/s": 0.0,
+   "train bits per spike": 0.09772577848221334,
+   "val bits per spike": 0.08798771294058359
+  },
+  "140 ms, 0.0002": {
+   "lag ms": 140,
+   "scale m/s": 0.0002,
+   "train bits per spike": 0.13014421716341865,
+   "val bits per spike": 0.11639106712672642
+  },
+  "140 ms, 0.0005": {
+   "lag ms": 140,
+   "scale m/s": 0.0005,
+   "train bits per spike": 0.1306823417388178,
+   "val bits per spike": 0.11693944888472538
+  },
+  "140 ms, 0.001": {
+   "lag ms": 140,
+   "scale m/s": 0.001,
+   "train bits per spike": 0.13094308580644712,
+   "val bits per spike": 0.11722183292399242
+  },
+  "140 ms, 0.002": {
+   "lag ms": 140,
+   "scale m/s": 0.002,
+   "train bits per spike": 0.13084360467442016,
+   "val bits per spike": 0.11718727997699396
+  },
+  "140 ms, 0.005": {
+   "lag ms": 140,
+   "scale m/s": 0.005,
+   "train bits per spike": 0.12968246856420187,
+   "val bits per spike": 0.11624422616937884
+  },
+  "140 ms, 0.01": {
+   "lag ms": 140,
+   "scale m/s": 0.01,
+   "train bits per spike": 0.12768485235143018,
+   "val bits per spike": 0.11454848335587564
+  },
+  "140 ms, 0.02": {
+   "lag ms": 140,
+   "scale m/s": 0.02,
+   "train bits per spike": 0.12456362088101604,
+   "val bits per spike": 0.11185089041913163
+  },
+  "160 ms, 0.0": {
+   "lag ms": 160,
+   "scale m/s": 0.0,
+   "train bits per spike": 0.10000701431155574,
+   "val bits per spike": 0.08948987332353596
+  },
+  "160 ms, 0.0002": {
+   "lag ms": 160,
+   "scale m/s": 0.0002,
+   "train bits per spike": 0.12594115579851703,
+   "val bits per spike": 0.11304165844198764
+  },
+  "160 ms, 0.0005": {
+   "lag ms": 160,
+   "scale m/s": 0.0005,
+   "train bits per spike": 0.1266090771447643,
+   "val bits per spike": 0.11367863649170201
+  },
+  "160 ms, 0.001": {
+   "lag ms": 160,
+   "scale m/s": 0.001,
+   "train bits per spike": 0.12704983276696552,
+   "val bits per spike": 0.11410143120400346
+  },
+  "160 ms, 0.002": {
+   "lag ms": 160,
+   "scale m/s": 0.002,
+   "train bits per spike": 0.12724264265055554,
+   "val bits per spike": 0.11430348749295823
+  },
+  "160 ms, 0.005": {
+   "lag ms": 160,
+   "scale m/s": 0.005,
+   "train bits per spike": 0.12670647540072646,
+   "val bits per spike": 0.11386025929030241
+  },
+  "160 ms, 0.01": {
+   "lag ms": 160,
+   "scale m/s": 0.01,
+   "train bits per spike": 0.12538797364405388,
+   "val bits per spike": 0.11268816950354062
+  },
+  "160 ms, 0.02": {
+   "lag ms": 160,
+   "scale m/s": 0.02,
+   "train bits per spike": 0.12309803364656263,
+   "val bits per spike": 0.1106132534832227
+  },
+  "180 ms, 0.0": {
+   "lag ms": 180,
+   "scale m/s": 0.0,
+   "train bits per spike": 0.10011298744749689,
+   "val bits per spike": 0.08885143464545409
+  },
+  "180 ms, 0.0002": {
+   "lag ms": 180,
+   "scale m/s": 0.0002,
+   "train bits per spike": 0.1198731153483431,
+   "val bits per spike": 0.10770892464869387
+  },
+  "180 ms, 0.0005": {
+   "lag ms": 180,
+   "scale m/s": 0.0005,
+   "train bits per spike": 0.12060541967163901,
+   "val bits per spike": 0.10837672308322371
+  },
+  "180 ms, 0.001": {
+   "lag ms": 180,
+   "scale m/s": 0.001,
+   "train bits per spike": 0.12115277470618695,
+   "val bits per spike": 0.10886534012540879
+  },
+  "180 ms, 0.002": {
+   "lag ms": 180,
+   "scale m/s": 0.002,
+   "train bits per spike": 0.12154203972574742,
+   "val bits per spike": 0.10919695932386392
+  },
+  "180 ms, 0.005": {
+   "lag ms": 180,
+   "scale m/s": 0.005,
+   "train bits per spike": 0.12147617216052768,
+   "val bits per spike": 0.1090849641773802
+  },
+  "180 ms, 0.01": {
+   "lag ms": 180,
+   "scale m/s": 0.01,
+   "train bits per spike": 0.12071312092105214,
+   "val bits per spike": 0.10832483726383872
+  },
+  "180 ms, 0.02": {
+   "lag ms": 180,
+   "scale m/s": 0.02,
+   "train bits per spike": 0.11914881887483503,
+   "val bits per spike": 0.10680135122231628
+  }
+ },
+ "chosen on train": {
+  "lag ms": 120,
+  "scale m/s": 0.001,
+  "train bits per spike": 0.1319770601524187,
+  "val bits per spike": 0.11750335633774699
+ },
+ "shapes at 120 ms": {
+  "none": {
+   "val bits per spike": 0.08441881354472183,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 1.1178601099979355
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.0954869180654623,
+     "model / real": 0.852347028175141
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.3541668627477041,
+     "model / real": 0.8525580646145441
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.756029543075282,
+     "model / real": 1.080659442747952
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.2979196077657478,
+     "model / real": 1.3414609595539737
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.708423487678025,
+     "model / real": 1.721707732415955
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 3.230202730297197,
+     "model / real": 1.5670651041526498
+    }
+   }
+  },
+  "log 0.001": {
+   "val bits per spike": 0.11750335633774699,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 0.9795170813683607
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.44133242914155,
+     "model / real": 0.9826479864270061
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.7829858335973139,
+     "model / real": 0.9836129370994385
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.9812392238762655,
+     "model / real": 1.068362183100474
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.1462995804610463,
+     "model / real": 1.0978881627695072
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.180007441959615,
+     "model / real": 1.2142983073733313
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 2.2438165491199618,
+     "model / real": 0.9538260110479201
+    }
+   }
+  },
+  "power 0.05": {
+   "val bits per spike": 0.11445483481376285,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 0.9814460193549667
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.4428398302432346,
+     "model / real": 0.9856128050335842
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.7677621232364538,
+     "model / real": 0.9771349964427984
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.9607079556905036,
+     "model / real": 1.0593730110716841
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.1248851930137147,
+     "model / real": 1.0890746172525685
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.181799611083863,
+     "model / real": 1.2176898261826594
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 2.266153052917279,
+     "model / real": 0.9652180992634303
+    }
+   }
+  },
+  "power 0.1": {
+   "val bits per spike": 0.11556185320415284,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 0.9839602962198264
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.4246893581884044,
+     "model / real": 0.9757072936767337
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.7664511932439049,
+     "model / real": 0.9789117530768545
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.9816627476419866,
+     "model / real": 1.073437827355828
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.1669091495627173,
+     "model / real": 1.1134584769932865
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.2310713098983395,
+     "model / real": 1.2483789173514768
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 2.3222755543243268,
+     "model / real": 0.9916561874590593
+    }
+   }
+  },
+  "power 0.2": {
+   "val bits per spike": 0.11584066960221145,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 0.9928918758570181
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.3816214583063449,
+     "model / real": 0.9548009083651356
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.748097134296434,
+     "model / real": 0.9775339372335555
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 2.0078883910083563,
+     "model / real": 1.0975166097438358
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.2391488516200675,
+     "model / real": 1.161022591215278
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.3234008818686034,
+     "model / real": 1.311841925900129
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 2.4339052427520467,
+     "model / real": 1.0487583322450533
+    }
+   }
+  },
+  "power 0.3": {
+   "val bits per spike": 0.11401333902387643,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 1.0058896754980766
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.3340467836750431,
+     "model / real": 0.9339921094669927
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.7124019418821017,
+     "model / real": 0.9701086745293401
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 2.0137433428174685,
+     "model / real": 1.1151262619431934
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.2940556385301516,
+     "model / real": 1.205063813689005
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.406278830326851,
+     "model / real": 1.3764223008171206
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 2.5444554221927413,
+     "model / real": 1.1107466141194948
+    }
+   }
+  },
+  "power 0.5": {
+   "val bits per spike": 0.10666393726598564,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 1.0383759022566919
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.242469571558471,
+     "model / real": 0.8979706849170531
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.6111148895858711,
+     "model / real": 0.9422050723747482
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.9761141478124542,
+     "model / real": 1.1296299644062848
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.3527919198945635,
+     "model / real": 1.2758331109002017
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.5401872794115787,
+     "model / real": 1.4999463907427937
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 2.7585696549346954,
+     "model / real": 1.2431065542311703
+    }
+   }
+  },
+  "tanh 0.03": {
+   "val bits per spike": 0.11349662498590239,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 0.9593050769632162
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.6162823278369225,
+     "model / real": 1.0791846612022524
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.788078576784676,
+     "model / real": 0.9660679371785226
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.7830691297315626,
+     "model / real": 0.9416608171293555
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 1.8044921366534241,
+     "model / real": 0.9039980317119832
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 1.774889323675958,
+     "model / real": 0.9682408901792199
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 1.7830993543823135,
+     "model / real": 0.7423386735771808
+    }
+   }
+  },
+  "tanh 0.05": {
+   "val bits per spike": 0.11442483566593042,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 0.9727459297209339
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.4971296805915961,
+     "model / real": 1.0136327621668229
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.851376282305007,
+     "model / real": 1.0142813587945576
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.8619550906202469,
+     "model / real": 0.997098813951578
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 1.8854041285010392,
+     "model / real": 0.9577664591913807
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 1.8481212775260452,
+     "model / real": 1.0223163086124598
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 1.853033574765852,
+     "model / real": 0.7822624997165035
+    }
+   }
+  },
+  "tanh 0.1": {
+   "val bits per spike": 0.1092407613251802,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 1.015824596483191
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.2945193246416,
+     "model / real": 0.9152696443904783
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.7955711100733776,
+     "model / real": 1.027272493012723
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.9478298129959906,
+     "model / real": 1.089279445551804
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 1.9992574350605201,
+     "model / real": 1.060579411695452
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 1.9531801602215018,
+     "model / real": 1.1282788004824016
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 1.954034554175318,
+     "model / real": 0.8614315316148704
+    }
+   }
+  },
+  "tanh 0.2": {
+   "val bits per spike": 0.09874104406717286,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 1.0641464241589749
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.169337052277166,
+     "model / real": 0.866089747916208
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.588704995377509,
+     "model / real": 0.9521579039747036
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.9517538877232474,
+     "model / real": 1.1433942891177638
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.1785960079730753,
+     "model / real": 1.2106924708514097
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.1873335469558257,
+     "model / real": 1.3236458531074689
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 2.2203409082861527,
+     "model / real": 1.0253941879794508
+    }
+   }
+  },
+  "tanh 0.3": {
+   "val bits per spike": 0.0930743427159261,
+   "firing by speed, val": {
+    "0.00-0.02 m/s": {
+     "bins": 4625,
+     "real vs rest": 1.0,
+     "model vs rest": 1.0,
+     "model / real": 1.0860310303036242
+    },
+    "0.02-0.10 m/s": {
+     "bins": 1978,
+     "real vs rest": 1.4367400674251252,
+     "model vs rest": 1.1333907794302531,
+     "model / real": 0.8567294696021366
+    },
+    "0.10-0.20 m/s": {
+     "bins": 857,
+     "real vs rest": 1.7755613147957356,
+     "model vs rest": 1.4860671753669248,
+     "model / real": 0.9089604803367808
+    },
+    "0.20-0.30 m/s": {
+     "bins": 500,
+     "real vs rest": 1.8164791797776378,
+     "model vs rest": 1.8968531278073255,
+     "model / real": 1.134084761147342
+    },
+    "0.30-0.38 m/s": {
+     "bins": 114,
+     "real vs rest": 1.9148918551886323,
+     "model vs rest": 2.2611953579241435,
+     "model / real": 1.2824370826112375
+    },
+    "0.38-0.44 m/s": {
+     "bins": 14,
+     "real vs rest": 1.7585090203482274,
+     "model vs rest": 2.3745541890963118,
+     "model / real": 1.466492069506349
+    },
+    "0.44-1.00 m/s": {
+     "bins": 2,
+     "real vs rest": 2.3042531990769874,
+     "model vs rest": 2.491734755669636,
+     "model / real": 1.17439405748779
+    }
+   }
+  }
+ },
+ "feature sets, val bits per spike": {
+  "velocity": 0.029740617569984595,
+  "velocity + speed": 0.09629154961026616,
+  "velocity + speed + position": 0.11750335633774699
+ },
+ "factor cross-validation, train": {
+  "1": -133.58169523504372,
+  "2": -133.38337195316248,
+  "4": -133.29523164139772,
+  "8": -133.2775552355896,
+  "16": -133.31148458133066
+ },
+ "decoding": {
+  "Wiener R2 real -> real, val": 0.4020674512446058,
+  "Wiener R2 sim -> real, val, before (raw speed, 160 ms)": 0.3273807749801993,
+  "Wiener R2 sim -> real, val, now (compressed speed, 120 ms)": 0.3434920586115428
+ },
+ "decoded speed by real hand speed, val (decoder fit on real spikes)": {
+  "real hand speed": {
+   "0.00-0.02 m/s": 0.005868669854136787,
+   "0.02-0.10 m/s": 0.0492206102351542,
+   "0.10-0.20 m/s": 0.1457124541100826,
+   "0.20-0.30 m/s": 0.24154153503113007,
+   "0.30-0.38 m/s": 0.32873879545652973,
+   "0.38-0.44 m/s": 0.40067343027618024,
+   "0.44-1.00 m/s": 0.4450459642463223
+  },
+  "decoded from real spikes": {
+   "0.00-0.02 m/s": 0.03467707430206477,
+   "0.02-0.10 m/s": 0.05848322156795401,
+   "0.10-0.20 m/s": 0.08856506584611035,
+   "0.20-0.30 m/s": 0.10917075167738875,
+   "0.30-0.38 m/s": 0.10218200034835262,
+   "0.38-0.44 m/s": 0.12509289125296802,
+   "0.44-1.00 m/s": 0.14878837295420472
+  },
+  "decoded from simulated spikes, before (raw speed, 160 ms)": {
+   "0.00-0.02 m/s": 0.03669039700419685,
+   "0.02-0.10 m/s": 0.044298083591905735,
+   "0.10-0.20 m/s": 0.06562665749090828,
+   "0.20-0.30 m/s": 0.1041452629396349,
+   "0.30-0.38 m/s": 0.1410743383850267,
+   "0.38-0.44 m/s": 0.15552116706804497,
+   "0.44-1.00 m/s": 0.2541745023585472
+  },
+  "decoded from simulated spikes, now (compressed speed, 120 ms)": {
+   "0.00-0.02 m/s": 0.03426589215984648,
+   "0.02-0.10 m/s": 0.05738143388005687,
+   "0.10-0.20 m/s": 0.08640156248100701,
+   "0.20-0.30 m/s": 0.1093136734090998,
+   "0.30-0.38 m/s": 0.11943348401458617,
+   "0.38-0.44 m/s": 0.11200914057389684,
+   "0.44-1.00 m/s": 0.14336805475189437
+  }
+ },
+ "decoder output per intended velocity, by intended speed": {
+  "before (raw speed, 160 ms)": {
+   "0.05 m/s": {
+    "x": 0.22807400485129017,
+    "y": 0.22471687909107999
+   },
+   "0.10 m/s": {
+    "x": 0.11449145447715381,
+    "y": 0.25113486450426836
+   },
+   "0.20 m/s": {
+    "x": 0.2109601019239855,
+    "y": 0.2805503590255773
+   },
+   "0.30 m/s": {
+    "x": 0.28396846342450505,
+    "y": 0.3701520458190574
+   },
+   "0.44 m/s": {
+    "x": 0.416788991084091,
+    "y": 0.5937982349002949
+   }
+  },
+  "now (compressed speed, 120 ms)": {
+   "0.05 m/s": {
+    "x": 0.6599972307006516,
+    "y": 0.5669026151059025
+   },
+   "0.10 m/s": {
+    "x": 0.4332830944146811,
+    "y": 0.40971054237737997
+   },
+   "0.20 m/s": {
+    "x": 0.302056539115853,
+    "y": 0.30428485083700807
+   },
+   "0.30 m/s": {
+    "x": 0.23745911534093242,
+    "y": 0.22682113959360198
+   },
+   "0.44 m/s": {
+    "x": 0.18426594084973,
+    "y": 0.17541920430175925
+   }
+  }
+ },
+ "the simulator's own Wiener (calibrated on the simulated user, seed 0, 4x4)": {
+  "before (raw speed, 160 ms)": {
+   "gain by intended speed": {
+    "0.05 m/s": {
+     "x": 0.12359686503339555,
+     "y": 0.31567223851881815
+    },
+    "0.10 m/s": {
+     "x": 0.14311393879448697,
+     "y": 0.32691806646243077
+    },
+    "0.20 m/s": {
+     "x": 0.27289084186741625,
+     "y": 0.3907159206483258
+    },
+    "0.30 m/s": {
+     "x": 0.3100276029149662,
+     "y": 0.5264776875220337
+    },
+    "0.44 m/s": {
+     "x": 0.4510499586149262,
+     "y": 0.8211987476456349
+    }
+   },
+   "decoded speed while the user holds still, m/s": 0.035934330825683154
+  },
+  "now (compressed speed, 120 ms)": {
+   "gain by intended speed": {
+    "0.05 m/s": {
+     "x": 0.6787476487620766,
+     "y": 0.7270668349083583
+    },
+    "0.10 m/s": {
+     "x": 0.4653511411368782,
+     "y": 0.5127807384746214
+    },
+    "0.20 m/s": {
+     "x": 0.3307955930198562,
+     "y": 0.3605846425491302
+    },
+    "0.30 m/s": {
+     "x": 0.27257515083924844,
+     "y": 0.28858143081887494
+    },
+    "0.44 m/s": {
+     "x": 0.22049726665637326,
+     "y": 0.24200319151697489
+    }
+   },
+   "decoded speed while the user holds still, m/s": 0.028515859238102716
+  }
+ }
+}

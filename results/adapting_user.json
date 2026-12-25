@@ -1,0 +1,4154 @@
+{
+ "adaptation window s": 15.0,
+ "effort caps m/s": {
+  "95th percentile": 0.23872748530911264,
+  "99th percentile": 0.3317044221412158,
+  "99.9th percentile": 0.44
+ },
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "session s": 300,
+ "known decoders": {
+  "perfect": {
+   "true gain": [
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ],
+   "true bias": [
+    0.0,
+    0.0
+   ],
+   "true delay s": 0.0,
+   "smoothing s": 0.0,
+   "learned": {
+    "gain": [
+     [
+      1.0,
+      -6.724985822902011e-17
+     ],
+     [
+      -7.630594361238683e-17,
+      1.0
+     ]
+    ],
+    "bias": [
+     -4.098100786606861e-18,
+     5.854429695152659e-18
+    ],
+    "lag_s": 0.0
+   },
+   "bits per second, plain": 3.9068905956085187,
+   "bits per second, adapting": 3.9068905956085187
+  },
+  "weak and lopsided": {
+   "true gain": [
+    [
+     0.21,
+     0.03
+    ],
+    [
+     0.05,
+     0.39
+    ]
+   ],
+   "true bias": [
+    0.0,
+    0.0
+   ],
+   "true delay s": 0.0,
+   "smoothing s": 0.0,
+   "learned": {
+    "gain": [
+     [
+      0.2121106982355211,
+      0.031860132576042255
+     ],
+     [
+      0.05152056850825273,
+      0.3957367720636726
+     ]
+    ],
+    "bias": [
+     -2.6946290336149175e-05,
+     -4.85857748066172e-05
+    ],
+    "lag_s": 0.0
+   },
+   "bits per second, plain": 0.0,
+   "bits per second, adapting": 2.995282789966531
+  },
+  "weak, biased, 100 ms late": {
+   "true gain": [
+    [
+     0.21,
+     0.03
+    ],
+    [
+     0.05,
+     0.39
+    ]
+   ],
+   "true bias": [
+    0.01,
+    -0.005
+   ],
+   "true delay s": 0.1,
+   "smoothing s": 0.0,
+   "learned": {
+    "gain": [
+     [
+      0.21169406146405645,
+      0.031004414900262282
+     ],
+     [
+      0.050923563756787714,
+      0.3966836205376647
+     ]
+    ],
+    "bias": [
+     0.009892397735275267,
+     -0.004945082131862479
+    ],
+    "lag_s": 0.1
+   },
+   "bits per second, plain": 0.0,
+   "bits per second, adapting": 2.669708573665821
+  },
+  "rotated 34 degrees, 100 ms late": {
+   "true gain": [
+    [
+     0.8253356149096783,
+     -0.5646424733950354
+    ],
+    [
+     0.5646424733950354,
+     0.8253356149096783
+    ]
+   ],
+   "true bias": [
+    0.0,
+    0.0
+   ],
+   "true delay s": 0.1,
+   "smoothing s": 0.0,
+   "learned": {
+    "gain": [
+     [
+      0.8346796414659566,
+      -0.5457302897457528
+     ],
+     [
+      0.5441319364741625,
+      0.8281769402826031
+     ]
+    ],
+    "bias": [
+     9.849603983388377e-06,
+     3.7832392300030344e-05
+    ],
+    "lag_s": 0.1
+   },
+   "bits per second, plain": 0.13022968652028397,
+   "bits per second, adapting": 3.516201536047667
+  },
+  "perfect, smoothed over 100 ms": {
+   "true gain": [
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ],
+   "true bias": [
+    0.0,
+    0.0
+   ],
+   "true delay s": 0.0,
+   "smoothing s": 0.1,
+   "learned": {
+    "gain": [
+     [
+      0.935978781049507,
+      -0.0007372832741328111
+     ],
+     [
+      0.0002421072186710474,
+      0.9338804903598533
+     ]
+    ],
+    "bias": [
+     6.480802858464272e-05,
+     -6.253344182649969e-06
+    ],
+    "lag_s": 0.08
+   },
+   "bits per second, plain": 3.7766609090882346,
+   "bits per second, adapting": 3.581316379307809
+  },
+  "perfect, smoothed over 300 ms": {
+   "true gain": [
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ],
+   "true bias": [
+    0.0,
+    0.0
+   ],
+   "true delay s": 0.0,
+   "smoothing s": 0.3,
+   "learned": {
+    "gain": [
+     [
+      0.6810438957959889,
+      -0.028097862495811938
+     ],
+     [
+      -0.015454438647900028,
+      0.6523338322381445
+     ]
+    ],
+    "bias": [
+     -0.00012028392747495101,
+     0.0020311145069458808
+    ],
+    "lag_s": 0.16
+   },
+   "bits per second, plain": 2.1487898275846855,
+   "bits per second, adapting": 3.255742163007099
+  },
+  "dead": {
+   "true gain": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ]
+   ],
+   "true bias": [
+    0.0,
+    0.0
+   ],
+   "true delay s": 0.0,
+   "smoothing s": 0.0,
+   "learned": {
+    "gain": [
+     [
+      0.0022528487375033193,
+      0.0010643209321467937
+     ],
+     [
+      0.0010643209321467939,
+      0.0032123787925712115
+     ]
+    ],
+    "bias": [
+     -0.0004927135236026352,
+     -0.0005283614690935962
+    ],
+    "lag_s": 0.0
+   },
+   "bits per second, plain": 0.0,
+   "bits per second, adapting": 0.0
+  },
+  "mirrored left-right": {
+   "true gain": [
+    [
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ],
+   "true bias": [
+    0.0,
+    0.0
+   ],
+   "true delay s": 0.0,
+   "smoothing s": 0.0,
+   "learned": {
+    "gain": [
+     [
+      0.9978309631170801,
+      -1.9839976432053682e-05
+     ],
+     [
+      -1.2166775891471374e-16,
+      1.0
+     ]
+    ],
+    "bias": [
+     -0.00013549950172198042,
+     -5.2163894897003006e-17
+    ],
+    "lag_s": 0.0
+   },
+   "bits per second, plain": 0.0,
+   "bits per second, adapting": 0.0
+  }
+ },
+ "what it learns from the real decoders, 4x4": {
+  "Wiener, 200 ms history": [
+   {
+    "belief": {
+     "gain": [
+      [
+       0.26121284488029867,
+       0.01367125031347733
+      ],
+      [
+       0.032615973155419094,
+       0.24229723540849216
+      ]
+     ],
+     "bias": [
+      0.006351770641144167,
+      -0.0011665526829552186
+     ],
+     "lag_s": 0.08
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.5309245235569597,
+      "y": 0.6125234362095543
+     },
+     "at the effort cap": {
+      "x": 0.34002633350380296,
+      "y": 0.3598699584110529
+     }
+    },
+    "bits per second": 2.279019514104969,
+    "time at the effort cap": 0.45093333333333335
+   },
+   {
+    "belief": {
+     "gain": [
+      [
+       0.25607828205829836,
+       0.038680695602876854
+      ],
+      [
+       0.05256860110130754,
+       0.26029864754079346
+      ]
+     ],
+     "bias": [
+      0.001989240349245508,
+      0.0063597016353702475
+     ],
+     "lag_s": 0.08
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.5471837843747305,
+      "y": 0.6657406466151085
+     },
+     "at the effort cap": {
+      "x": 0.34793225122125754,
+      "y": 0.3938454787302487
+     }
+    },
+    "bits per second": 2.305065451409026,
+    "time at the effort cap": 0.44033333333333335
+   },
+   {
+    "belief": {
+     "gain": [
+      [
+       0.2330204574853842,
+       0.030792045739893237
+      ],
+      [
+       0.02737205508756986,
+       0.26021025654662566
+      ]
+     ],
+     "bias": [
+      0.0037611457043585776,
+      -0.0012177336396413721
+     ],
+     "lag_s": 0.08
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.5072184956906481,
+      "y": 0.6634751984318198
+     },
+     "at the effort cap": {
+      "x": 0.32638385381312846,
+      "y": 0.38600575968741585
+     }
+    },
+    "bits per second": 2.5134329498414805,
+    "time at the effort cap": 0.3914
+   }
+  ],
+  "Kalman filter": [
+   {
+    "belief": {
+     "gain": [
+      [
+       0.2817219110494333,
+       0.0673284836175
+      ],
+      [
+       0.03789592426031774,
+       0.30403028739166416
+      ]
+     ],
+     "bias": [
+      0.013191723051779495,
+      -0.005318139299524855
+     ],
+     "lag_s": 0.16
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.6216657690611637,
+      "y": 0.7023828165711067
+     },
+     "at the effort cap": {
+      "x": 0.2919686873973624,
+      "y": 0.32185893450925224
+     }
+    },
+    "bits per second": 2.1227438902806286,
+    "time at the effort cap": 0.35706666666666664
+   },
+   {
+    "belief": {
+     "gain": [
+      [
+       0.30238549868424597,
+       0.05412149765472793
+      ],
+      [
+       0.03312374031078305,
+       0.31353528536357417
+      ]
+     ],
+     "bias": [
+      0.010418498411784124,
+      0.006589423439220826
+     ],
+     "lag_s": 0.14
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.6582581425769419,
+      "y": 0.7730886726195748
+     },
+     "at the effort cap": {
+      "x": 0.30718972881931944,
+      "y": 0.3423851641261025
+     }
+    },
+    "bits per second": 2.005537172412373,
+    "time at the effort cap": 0.3426
+   },
+   {
+    "belief": {
+     "gain": [
+      [
+       0.31706613898303077,
+       0.06331182643415226
+      ],
+      [
+       0.07465638941391195,
+       0.32064352454122336
+      ]
+     ],
+     "bias": [
+      0.016768802829263043,
+      -0.0039633521425375216
+     ],
+     "lag_s": 0.16
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.6142807998349163,
+      "y": 0.7577048102400123
+     },
+     "at the effort cap": {
+      "x": 0.2905523603189629,
+      "y": 0.3535255740968301
+     }
+    },
+    "bits per second": 2.174835764888742,
+    "time at the effort cap": 0.3734
+   }
+  ],
+  "Wiener, 200 ms, heavy ridge": [
+   {
+    "belief": {
+     "gain": [
+      [
+       0.16128211910661902,
+       0.035955978385958105
+      ],
+      [
+       0.043093933397960346,
+       0.1802524951328578
+      ]
+     ],
+     "bias": [
+      0.008977998111647451,
+      0.005599333226419216
+     ],
+     "lag_s": 0.1
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.3366911667662937,
+      "y": 0.37415614530214264
+     },
+     "at the effort cap": {
+      "x": 0.20288841253196466,
+      "y": 0.21142015827294683
+     }
+    },
+    "bits per second": 0.5078957774291074,
+    "time at the effort cap": 0.7395333333333334
+   },
+   {
+    "belief": {
+     "gain": [
+      [
+       0.1722806692158908,
+       0.03175450053362105
+      ],
+      [
+       0.041983000827198434,
+       0.18008563664828095
+      ]
+     ],
+     "bias": [
+      0.005644495448576468,
+      0.009332243055326097
+     ],
+     "lag_s": 0.08
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.33892983582149433,
+      "y": 0.4033824480056431
+     },
+     "at the effort cap": {
+      "x": 0.20090942240348855,
+      "y": 0.22661278822876055
+     }
+    },
+    "bits per second": 0.625102495297363,
+    "time at the effort cap": 0.6827333333333333
+   },
+   {
+    "belief": {
+     "gain": [
+      [
+       0.159087450632723,
+       0.030129400741803352
+      ],
+      [
+       0.03599163557323014,
+       0.16837371966200504
+      ]
+     ],
+     "bias": [
+      0.00010224735146886889,
+      0.004037379812936034
+     ],
+     "lag_s": 0.08
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.32371692150855824,
+      "y": 0.3979006430858969
+     },
+     "at the effort cap": {
+      "x": 0.19599465402337932,
+      "y": 0.22476117292734324
+     }
+    },
+    "bits per second": 0.39068905956085187,
+    "time at the effort cap": 0.7282
+   }
+  ],
+  "Wiener, 20 ms history": [
+   {
+    "belief": {
+     "gain": [
+      [
+       0.10698258014145735,
+       0.03827415975958218
+      ],
+      [
+       0.03881409250425293,
+       0.11094294936931898
+      ]
+     ],
+     "bias": [
+      0.010555272125850126,
+      0.00034251595569123855
+     ],
+     "lag_s": 0.02
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.23633952431740554,
+      "y": 0.25656630198153146
+     },
+     "at the effort cap": {
+      "x": 0.1450276086821427,
+      "y": 0.14996307181074545
+     }
+    },
+    "bits per second": 0.0,
+    "time at the effort cap": 0.8828
+   },
+   {
+    "belief": {
+     "gain": [
+      [
+       0.11679912626567847,
+       0.031818898686749135
+      ],
+      [
+       0.03004392017593059,
+       0.1186444461690406
+      ]
+     ],
+     "bias": [
+      0.013589025674909945,
+      0.007648769381333912
+     ],
+     "lag_s": 0.02
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.2446040501429536,
+      "y": 0.2796468791865186
+     },
+     "at the effort cap": {
+      "x": 0.14947523327744863,
+      "y": 0.1600153868424614
+     }
+    },
+    "bits per second": 0.0,
+    "time at the effort cap": 0.8333333333333334
+   },
+   {
+    "belief": {
+     "gain": [
+      [
+       0.11268713949038436,
+       0.030934568833512404
+      ],
+      [
+       0.026621781184035135,
+       0.1143574510915149
+      ]
+     ],
+     "bias": [
+      0.010027944954432972,
+      0.0036399298712437972
+     ],
+     "lag_s": 0.02
+    },
+    "open-loop step response": {
+     "at 0.1 m/s": {
+      "x": 0.23519673093997584,
+      "y": 0.2723876185486982
+     },
+     "at the effort cap": {
+      "x": 0.1445603929768062,
+      "y": 0.1582821919980167
+     }
+    },
+    "bits per second": 0.0,
+    "time at the effort cap": 0.9140666666666667
+   }
+  ]
+ },
+ "closed loop (step 23)": {
+  "calibration s": 300,
+  "session s": 300,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "user": {
+   "stiffness": 67.09124003326275,
+   "damping": 16.86392352932756,
+   "reaction": 0.23618950008370046,
+   "reaction_sd": 0.040695234835222006,
+   "aim": 0.24673071237568892,
+   "aim_tau": 0.2183630680168195,
+   "noise": 0.20867336318897714,
+   "tremor": 0.2649732450407992,
+   "max_speed": 0.44,
+   "adapt": 15.0
+  },
+  "workspace m": 0.12,
+  "hold s": 0.44,
+  "grids": {
+   "8x8": {
+    "hand control": {
+     "bits per second": 5.319779131914927,
+     "correct": 267.0,
+     "wrong": 0.0,
+     "timed out": 0.0,
+     "bits per second by seed": [
+      5.29985486550326,
+      5.29985486550326,
+      5.359627664738259
+     ]
+    },
+    "Wiener, 200 ms history": {
+     "offline R2": 0.35341690009200954,
+     "bits per second": 1.9592195304805287,
+     "correct": 113.33333333333333,
+     "wrong": 15.0,
+     "timed out": 0.3333333333333333,
+     "closed-loop R2": 0.3048086759469341,
+     "cursor speed m/s": 0.08390821429736539,
+     "bits per second by seed": [
+      2.1119722396366374,
+      1.633789845756644,
+      2.131896506048304
+     ]
+    },
+    "Kalman filter": {
+     "offline R2": 0.09873103546881253,
+     "bits per second": 0.1992426641166639,
+     "correct": 75.66666666666667,
+     "wrong": 65.66666666666667,
+     "timed out": 0.0,
+     "closed-loop R2": 0.15375264181353973,
+     "cursor speed m/s": 0.07589659385312843,
+     "bits per second by seed": [
+      0.358636795409995,
+      0.09962133205833194,
+      0.13946986488166474
+     ]
+    }
+   },
+   "6x6": {
+    "hand control": {
+     "bits per second": 4.855721256041234,
+     "correct": 284.0,
+     "wrong": 0.0,
+     "timed out": 0.0,
+     "bits per second by seed": [
+      4.872818866097718,
+      4.855721256041235,
+      4.838623645984752
+     ]
+    },
+    "Wiener, 200 ms history": {
+     "offline R2": 0.3784422885984711,
+     "bits per second": 2.473454254837906,
+     "correct": 163.66666666666666,
+     "wrong": 19.0,
+     "timed out": 0.0,
+     "closed-loop R2": 0.33279480846622117,
+     "cursor speed m/s": 0.09041442883741184,
+     "bits per second by seed": [
+      2.633031948698416,
+      2.2226893073428187,
+      2.564641508472483
+     ]
+    },
+    "Kalman filter": {
+     "offline R2": 0.1298098126400938,
+     "bits per second": 1.3336135844056913,
+     "correct": 120.33333333333333,
+     "wrong": 42.333333333333336,
+     "timed out": 0.3333333333333333,
+     "closed-loop R2": 0.16977593476626165,
+     "cursor speed m/s": 0.07786275913164173,
+     "bits per second by seed": [
+      1.3507111944621746,
+      1.5045896849705236,
+      1.1455398737843758
+     ]
+    }
+   },
+   "4x4": {
+    "hand control": {
+     "bits per second": 3.9893693970713655,
+     "correct": 306.3333333333333,
+     "wrong": 0.0,
+     "timed out": 0.0,
+     "bits per second by seed": [
+      4.011074344824746,
+      3.9850284075206894,
+      3.9720054388686608
+     ]
+    },
+    "Wiener, 200 ms history": {
+     "offline R2": 0.3993145806129736,
+     "bits per second": 2.3658393051184916,
+     "correct": 212.33333333333334,
+     "wrong": 30.666666666666668,
+     "timed out": 0.0,
+     "closed-loop R2": 0.3598937156845601,
+     "cursor speed m/s": 0.09645413084814926,
+     "bits per second by seed": [
+      2.279019514104969,
+      2.305065451409026,
+      2.5134329498414805
+     ]
+    },
+    "Kalman filter": {
+     "offline R2": 0.13279005002304578,
+     "bits per second": 2.101038942527248,
+     "correct": 190.0,
+     "wrong": 28.666666666666668,
+     "timed out": 0.0,
+     "closed-loop R2": 0.1987218804152471,
+     "cursor speed m/s": 0.08524735487624091,
+     "bits per second by seed": [
+      2.1227438902806286,
+      2.005537172412373,
+      2.174835764888742
+     ]
+    }
+   }
+  },
+  "offline vs closed loop, 4x4": {
+   "decoders": {
+    "Wiener, 20 ms history": {
+     "offline R2": 0.20187829895941714,
+     "bits per second": 0.0,
+     "correct": 94.33333333333333,
+     "wrong": 153.66666666666666,
+     "timed out": 2.3333333333333335,
+     "closed-loop R2": 0.11557215373968817,
+     "cursor speed m/s": 0.05695832863844164,
+     "bits per second by seed": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Wiener, 60 ms history": {
+     "offline R2": 0.3440571043153257,
+     "bits per second": 1.5627562382434075,
+     "correct": 192.66666666666666,
+     "wrong": 72.66666666666667,
+     "timed out": 0.0,
+     "closed-loop R2": 0.3078067935091288,
+     "cursor speed m/s": 0.08645296086965909,
+     "bits per second by seed": [
+      1.5888021755474642,
+      1.8232156112839755,
+      1.2762509278987828
+     ]
+    },
+    "Wiener, 100 ms history": {
+     "offline R2": 0.3831833143377568,
+     "bits per second": 2.30072446185835,
+     "correct": 212.33333333333334,
+     "wrong": 35.666666666666664,
+     "timed out": 0.0,
+     "closed-loop R2": 0.347485767699469,
+     "cursor speed m/s": 0.09363462378004468,
+     "bits per second by seed": [
+      2.265996545452941,
+      2.370180294669168,
+      2.265996545452941
+     ]
+    },
+    "Wiener, 200 ms history": {
+     "offline R2": 0.3993145806129736,
+     "bits per second": 2.3658393051184916,
+     "correct": 212.33333333333334,
+     "wrong": 30.666666666666668,
+     "timed out": 0.0,
+     "closed-loop R2": 0.3598937156845601,
+     "cursor speed m/s": 0.09645413084814926,
+     "bits per second by seed": [
+      2.279019514104969,
+      2.305065451409026,
+      2.5134329498414805
+     ]
+    },
+    "Wiener, 400 ms history": {
+     "offline R2": 0.3886966810583095,
+     "bits per second": 2.2182456603955036,
+     "correct": 202.0,
+     "wrong": 31.666666666666668,
+     "timed out": 0.0,
+     "closed-loop R2": 0.33305194313423453,
+     "cursor speed m/s": 0.10022743364846393,
+     "bits per second by seed": [
+      2.1227438902806286,
+      2.0706520156725152,
+      2.4613410752333666
+     ]
+    },
+    "Wiener, 200 ms, heavy ridge": {
+     "offline R2": 0.3483155875390685,
+     "bits per second": 0.5078957774291074,
+     "correct": 152.0,
+     "wrong": 113.0,
+     "timed out": 0.3333333333333333,
+     "closed-loop R2": 0.24229597056516436,
+     "cursor speed m/s": 0.06548876097357974,
+     "bits per second by seed": [
+      0.5078957774291074,
+      0.625102495297363,
+      0.39068905956085187
+     ]
+    },
+    "Kalman filter": {
+     "offline R2": 0.13279005002304578,
+     "bits per second": 2.101038942527248,
+     "correct": 190.0,
+     "wrong": 28.666666666666668,
+     "timed out": 0.0,
+     "closed-loop R2": 0.1987218804152471,
+     "cursor speed m/s": 0.08524735487624091,
+     "bits per second by seed": [
+      2.1227438902806286,
+      2.005537172412373,
+      2.174835764888742
+     ]
+    }
+   },
+   "rank correlation, offline R2 vs bits per second": 0.7142857142857144,
+   "best offline": "Wiener, 200 ms history",
+   "best closed loop": "Wiener, 200 ms history"
+  },
+  "visual delay, Wiener 200 ms, 4x4": {
+   "60 ms": {
+    "offline R2": 0.3993145806129736,
+    "bits per second": 2.6393216468110885,
+    "correct": 229.0,
+    "wrong": 26.333333333333332,
+    "timed out": 0.0,
+    "closed-loop R2": 0.3184611413207445,
+    "cursor speed m/s": 0.090272707789998,
+    "bits per second by seed": [
+     2.6045937304056794,
+     2.656685605013793,
+     2.656685605013793
+    ]
+   },
+   "120 ms": {
+    "offline R2": 0.3993145806129736,
+    "bits per second": 2.3658393051184916,
+    "correct": 212.33333333333334,
+    "wrong": 30.666666666666668,
+    "timed out": 0.0,
+    "closed-loop R2": 0.3598937156845601,
+    "cursor speed m/s": 0.09645413084814926,
+    "bits per second by seed": [
+     2.279019514104969,
+     2.305065451409026,
+     2.5134329498414805
+    ]
+   },
+   "180 ms": {
+    "offline R2": 0.3993145806129736,
+    "bits per second": 2.196540712642123,
+    "correct": 203.0,
+    "wrong": 34.333333333333336,
+    "timed out": 0.0,
+    "closed-loop R2": 0.38281143613712265,
+    "cursor speed m/s": 0.09631674702594371,
+    "bits per second by seed": [
+     2.1878587335407707,
+     2.265996545452941,
+     2.135766858932657
+    ]
+   },
+   "240 ms": {
+    "offline R2": 0.3993145806129736,
+    "bits per second": 2.035924099267106,
+    "correct": 188.33333333333334,
+    "wrong": 32.0,
+    "timed out": 0.0,
+    "closed-loop R2": 0.38504246951962307,
+    "cursor speed m/s": 0.09382417061698255,
+    "bits per second by seed": [
+     2.0315831097164296,
+     2.0576290470204865,
+     2.0185601410644014
+    ]
+   }
+  }
+ },
+ "ReFIT (step 24)": {
+  "session s": 300,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "skip s": 0.3,
+  "grids": {
+   "8x8": {
+    "Kalman filter": {
+     "offline R2": 0.09873103546881253,
+     "bits per second": 0.1992426641166639,
+     "correct": 75.66666666666667,
+     "wrong": 65.66666666666667,
+     "timed out": 0.0,
+     "closed-loop R2": 0.15375264181353973,
+     "cursor speed m/s": 0.07589659385312843,
+     "bits per second by seed": [
+      0.358636795409995,
+      0.09962133205833194,
+      0.13946986488166474
+     ]
+    },
+    "Kalman filter, retrained": {
+     "offline R2": 0.20843766123735005,
+     "bits per second": 0.8700262999760989,
+     "correct": 106.33333333333333,
+     "wrong": 62.666666666666664,
+     "timed out": 0.0,
+     "closed-loop R2": 0.1885563997077783,
+     "cursor speed m/s": 0.0640926624279826,
+     "bits per second by seed": [
+      1.075910386229985,
+      1.0161375869949858,
+      0.5180309267033262
+     ]
+    },
+    "Kalman filter, ReFIT": {
+     "offline R2": 0.27456653698795336,
+     "bits per second": 2.3311391701649677,
+     "correct": 147.33333333333334,
+     "wrong": 30.333333333333332,
+     "timed out": 0.0,
+     "closed-loop R2": 0.22378860344601473,
+     "cursor speed m/s": 0.061241162034482065,
+     "bits per second by seed": [
+      2.530381834281631,
+      2.131896506048304,
+      2.3311391701649677
+     ]
+    },
+    "Kalman filter, ReFIT skipping reaction": {
+     "offline R2": 0.26243903721616824,
+     "bits per second": 2.291290637341635,
+     "correct": 146.0,
+     "wrong": 31.0,
+     "timed out": 0.0,
+     "closed-loop R2": 0.2179730060484303,
+     "cursor speed m/s": 0.061121509983047856,
+     "bits per second by seed": [
+      2.6300031663399634,
+      2.2713663709299685,
+      1.9725023747549726
+     ]
+    },
+    "Wiener, 200 ms history": {
+     "offline R2": 0.35341690009200954,
+     "bits per second": 1.9592195304805287,
+     "correct": 113.33333333333333,
+     "wrong": 15.0,
+     "timed out": 0.3333333333333333,
+     "closed-loop R2": 0.3048086759469341,
+     "cursor speed m/s": 0.08390821429736539,
+     "bits per second by seed": [
+      2.1119722396366374,
+      1.633789845756644,
+      2.131896506048304
+     ]
+    },
+    "Wiener, 200 ms history, retrained": {
+     "offline R2": 0.3558195028758003,
+     "bits per second": 2.038916596127194,
+     "correct": 115.0,
+     "wrong": 12.666666666666666,
+     "timed out": 0.3333333333333333,
+     "closed-loop R2": 0.30426421027850664,
+     "cursor speed m/s": 0.08389794560741153,
+     "bits per second by seed": [
+      2.131896506048304,
+      1.5740170465216448,
+      2.410836235811633
+     ]
+    },
+    "Wiener, 200 ms history, ReFIT": {
+     "offline R2": 0.20131968833663816,
+     "bits per second": 0.18595981984221965,
+     "correct": 94.33333333333333,
+     "wrong": 104.66666666666667,
+     "timed out": 0.0,
+     "closed-loop R2": 0.14776738564070094,
+     "cursor speed m/s": 0.04867240236806656,
+     "bits per second by seed": [
+      0.557879459526659,
+      0.0,
+      0.0
+     ]
+    },
+    "Wiener, 200 ms history, ReFIT skipping reaction": {
+     "offline R2": 0.18413615287832089,
+     "bits per second": 0.33207110686110647,
+     "correct": 96.0,
+     "wrong": 97.66666666666667,
+     "timed out": 0.0,
+     "closed-loop R2": 0.15325916546985827,
+     "cursor speed m/s": 0.05024034026363423,
+     "bits per second by seed": [
+      0.5379551931149925,
+      0.0,
+      0.45825812746832695
+     ]
+    }
+   },
+   "6x6": {
+    "Kalman filter": {
+     "offline R2": 0.1298098126400938,
+     "bits per second": 1.3336135844056913,
+     "correct": 120.33333333333333,
+     "wrong": 42.333333333333336,
+     "timed out": 0.3333333333333333,
+     "closed-loop R2": 0.16977593476626165,
+     "cursor speed m/s": 0.07786275913164173,
+     "bits per second by seed": [
+      1.3507111944621746,
+      1.5045896849705236,
+      1.1455398737843758
+     ]
+    },
+    "Kalman filter, retrained": {
+     "offline R2": 0.18177646231472896,
+     "bits per second": 1.5330857017313289,
+     "correct": 133.0,
+     "wrong": 43.333333333333336,
+     "timed out": 0.3333333333333333,
+     "closed-loop R2": 0.18564513728582402,
+     "cursor speed m/s": 0.06515429630754453,
+     "bits per second by seed": [
+      1.5387849050834899,
+      1.8807371062131544,
+      1.1797350938973423
+     ]
+    },
+    "Kalman filter, ReFIT": {
+     "offline R2": 0.28257507608212723,
+     "bits per second": 2.1656972738212077,
+     "correct": 159.33333333333334,
+     "wrong": 32.666666666666664,
+     "timed out": 0.0,
+     "closed-loop R2": 0.22257962359114206,
+     "cursor speed m/s": 0.06360529907927974,
+     "bits per second by seed": [
+      1.9149323263261206,
+      2.49625106824655,
+      2.0859084268909527
+     ]
+    },
+    "Kalman filter, ReFIT skipping reaction": {
+     "offline R2": 0.2710725485638212,
+     "bits per second": 2.171396477173369,
+     "correct": 157.66666666666666,
+     "wrong": 30.666666666666668,
+     "timed out": 0.0,
+     "closed-loop R2": 0.223331190694149,
+     "cursor speed m/s": 0.06373978346449362,
+     "bits per second by seed": [
+      2.0859084268909527,
+      2.1201036470039196,
+      2.308177357625235
+     ]
+    },
+    "Wiener, 200 ms history": {
+     "offline R2": 0.3784422885984711,
+     "bits per second": 2.473454254837906,
+     "correct": 163.66666666666666,
+     "wrong": 19.0,
+     "timed out": 0.0,
+     "closed-loop R2": 0.33279480846622117,
+     "cursor speed m/s": 0.09041442883741184,
+     "bits per second by seed": [
+      2.633031948698416,
+      2.2226893073428187,
+      2.564641508472483
+     ]
+    },
+    "Wiener, 200 ms history, retrained": {
+     "offline R2": 0.3803453801558894,
+     "bits per second": 2.6330319486984157,
+     "correct": 167.33333333333334,
+     "wrong": 13.333333333333334,
+     "timed out": 0.0,
+     "closed-loop R2": 0.33189819254418773,
+     "cursor speed m/s": 0.0890547585403838,
+     "bits per second by seed": [
+      2.7698128291502817,
+      2.4620558481335837,
+      2.667227168811382
+     ]
+    },
+    "Wiener, 200 ms history, ReFIT": {
+     "offline R2": 0.26086204074342906,
+     "bits per second": 0.11398406704322149,
+     "correct": 119.66666666666667,
+     "wrong": 116.33333333333333,
+     "timed out": 0.0,
+     "closed-loop R2": 0.19992480693402506,
+     "cursor speed m/s": 0.05547170237214404,
+     "bits per second by seed": [
+      0.0,
+      0.34195220112966446,
+      0.0
+     ]
+    },
+    "Wiener, 200 ms history, ReFIT skipping reaction": {
+     "offline R2": 0.24300571693170783,
+     "bits per second": 0.5357251151031409,
+     "correct": 127.33333333333333,
+     "wrong": 96.0,
+     "timed out": 0.0,
+     "closed-loop R2": 0.20636414894919541,
+     "cursor speed m/s": 0.05805206010402253,
+     "bits per second by seed": [
+      0.2735617609037315,
+      0.6839044022593289,
+      0.6497091821463624
+     ]
+    }
+   },
+   "4x4": {
+    "Kalman filter": {
+     "offline R2": 0.13279005002304578,
+     "bits per second": 2.101038942527248,
+     "correct": 190.0,
+     "wrong": 28.666666666666668,
+     "timed out": 0.0,
+     "closed-loop R2": 0.1987218804152471,
+     "cursor speed m/s": 0.08524735487624091,
+     "bits per second by seed": [
+      2.1227438902806286,
+      2.005537172412373,
+      2.174835764888742
+     ]
+    },
+    "Kalman filter, retrained": {
+     "offline R2": 0.19616891277234752,
+     "bits per second": 1.345706760709601,
+     "correct": 166.33333333333334,
+     "wrong": 63.0,
+     "timed out": 0.0,
+     "closed-loop R2": 0.1950535813571029,
+     "cursor speed m/s": 0.07426394262308866,
+     "bits per second by seed": [
+      1.0678834294663284,
+      1.6408940501555778,
+      1.3283428025068964
+     ]
+    },
+    "Kalman filter, ReFIT": {
+     "offline R2": 0.28950305514900293,
+     "bits per second": 2.135766858932657,
+     "correct": 200.0,
+     "wrong": 36.0,
+     "timed out": 0.0,
+     "closed-loop R2": 0.24881672815437206,
+     "cursor speed m/s": 0.07166824504030234,
+     "bits per second by seed": [
+      2.0836749843245435,
+      1.9534452978042594,
+      2.370180294669168
+     ]
+    },
+    "Kalman filter, ReFIT skipping reaction": {
+     "offline R2": 0.27962933823883107,
+     "bits per second": 1.6886449352130153,
+     "correct": 187.66666666666666,
+     "wrong": 58.0,
+     "timed out": 0.0,
+     "closed-loop R2": 0.23738889953815243,
+     "cursor speed m/s": 0.07143535381699663,
+     "bits per second by seed": [
+      1.5367103009393508,
+      1.6669399874596347,
+      1.8622845172400604
+     ]
+    },
+    "Wiener, 200 ms history": {
+     "offline R2": 0.3993145806129736,
+     "bits per second": 2.3658393051184916,
+     "correct": 212.33333333333334,
+     "wrong": 30.666666666666668,
+     "timed out": 0.0,
+     "closed-loop R2": 0.3598937156845601,
+     "cursor speed m/s": 0.09645413084814926,
+     "bits per second by seed": [
+      2.279019514104969,
+      2.305065451409026,
+      2.5134329498414805
+     ]
+    },
+    "Wiener, 200 ms history, retrained": {
+     "offline R2": 0.4012325091317339,
+     "bits per second": 2.2703375350036175,
+     "correct": 211.0,
+     "wrong": 36.666666666666664,
+     "timed out": 0.0,
+     "closed-loop R2": 0.35342680309917185,
+     "cursor speed m/s": 0.0956981467173288,
+     "bits per second by seed": [
+      2.279019514104969,
+      2.1618127962367137,
+      2.370180294669168
+     ]
+    },
+    "Wiener, 200 ms history, ReFIT": {
+     "offline R2": 0.2584574106947571,
+     "bits per second": 0.0,
+     "correct": 109.0,
+     "wrong": 161.0,
+     "timed out": 1.3333333333333333,
+     "closed-loop R2": 0.1883244881622909,
+     "cursor speed m/s": 0.05635271366816156,
+     "bits per second by seed": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Wiener, 200 ms history, ReFIT skipping reaction": {
+     "offline R2": 0.2739020606837468,
+     "bits per second": 0.06945583281081812,
+     "correct": 127.33333333333333,
+     "wrong": 151.66666666666666,
+     "timed out": 0.3333333333333333,
+     "closed-loop R2": 0.22169258548792733,
+     "cursor speed m/s": 0.06317265202677629,
+     "bits per second by seed": [
+      0.0,
+      0.20836749843245433,
+      0.0
+     ]
+    }
+   }
+  }
+ },
+ "faults (step 25)": {
+  "grid": "4x4",
+  "session s": 300,
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "faults": {
+   "clean": {
+    "plain": {
+     "offline R2": 0.3993145806129736,
+     "bits per second": 2.3658393051184916,
+     "bits per second by seed": [
+      2.279019514104969,
+      2.305065451409026,
+      2.5134329498414805
+     ],
+     "correct": 212.33333333333334,
+     "wrong": 30.666666666666668,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.09645413084814926
+    },
+    "hardened": {
+     "offline R2": 0.39842506493231095,
+     "bits per second": 2.1140619111792764,
+     "bits per second by seed": [
+      2.005537172412373,
+      2.1227438902806286,
+      2.213904670844827
+     ],
+     "correct": 206.33333333333334,
+     "wrong": 44.0,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.08444546133587338
+    }
+   },
+   "top 10 units die": {
+    "plain": {
+     "offline R2": 0.19595903868485928,
+     "bits per second": 0.0,
+     "bits per second by seed": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "correct": 49.666666666666664,
+     "wrong": 155.33333333333334,
+     "timed out": 0.6666666666666666,
+     "cursor speed m/s": 0.04547922845136071
+    },
+    "hardened": {
+     "offline R2": 0.30042232210297154,
+     "bits per second": 0.429757965516937,
+     "bits per second by seed": [
+      0.5339417147331642,
+      0.2213904670844827,
+      0.5339417147331642
+     ],
+     "correct": 149.66666666666666,
+     "wrong": 116.66666666666667,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.07361447199999234
+    }
+   },
+   "20% of units die": {
+    "plain": {
+     "offline R2": 0.2660435065363797,
+     "bits per second": 1.1894311368852601,
+     "bits per second by seed": [
+      0.0,
+      1.8101926426319472,
+      1.7581007680238334
+     ],
+     "correct": 135.66666666666666,
+     "wrong": 91.0,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.07021350221865871
+    },
+    "hardened": {
+     "offline R2": 0.3595777992616225,
+     "bits per second": 1.3240018129562203,
+     "bits per second by seed": [
+      0.625102495297363,
+      1.8622845172400604,
+      1.4846184263312372
+     ],
+     "correct": 179.66666666666666,
+     "wrong": 78.0,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.0796479674056969
+    }
+   },
+   "30% missed spikes": {
+    "plain": {
+     "offline R2": 0.3190573619732493,
+     "bits per second": 1.0027685862061864,
+     "bits per second by seed": [
+      0.7032403072095333,
+      1.4455495203751518,
+      0.8595159310338741
+     ],
+     "correct": 166.33333333333334,
+     "wrong": 89.33333333333333,
+     "timed out": 0.3333333333333333,
+     "cursor speed m/s": 0.07780329843031869
+    },
+    "hardened": {
+     "offline R2": 0.32807867451022393,
+     "bits per second": 0.7379682236149424,
+     "bits per second by seed": [
+      0.5730106206892494,
+      0.8595159310338741,
+      0.7813781191217037
+     ],
+     "correct": 159.0,
+     "wrong": 102.33333333333333,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.07383903101775886
+    }
+   },
+   "5 Hz false spikes": {
+    "plain": {
+     "offline R2": -0.330221233906943,
+     "bits per second": 0.7206042654122379,
+     "bits per second by seed": [
+      0.0,
+      1.0939293667703853,
+      1.0678834294663284
+     ],
+     "correct": 125.66666666666667,
+     "wrong": 77.0,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.11083602575446909
+    },
+    "hardened": {
+     "offline R2": 0.17237397188612502,
+     "bits per second": 0.22573145663515884,
+     "bits per second by seed": [
+      0.0,
+      0.6771943699054765,
+      0.0
+     ],
+     "correct": 128.33333333333334,
+     "wrong": 130.0,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.07237136533015016
+    }
+   },
+   "10 merged pairs": {
+    "plain": {
+     "offline R2": 0.31977530260276543,
+     "bits per second": 1.480277436780561,
+     "bits per second by seed": [
+      0.5078957774291074,
+      2.135766858932657,
+      1.7971696739799183
+     ],
+     "correct": 178.33333333333334,
+     "wrong": 64.66666666666667,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.09046867513618591
+    },
+    "hardened": {
+     "offline R2": 0.3804674535451718,
+     "bits per second": 1.7581007680238336,
+     "bits per second by seed": [
+      1.2632279592467544,
+      1.9143763918481742,
+      2.0966979529765717
+     ],
+     "correct": 193.33333333333334,
+     "wrong": 58.333333333333336,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.08162302253840488
+    }
+   },
+   "rate drift, sd 0.5": {
+    "plain": {
+     "offline R2": 0.3783322340153887,
+     "bits per second": 2.1574718066860377,
+     "bits per second by seed": [
+      2.044606078368458,
+      2.2529735768009127,
+      2.174835764888742
+     ],
+     "correct": 200.0,
+     "wrong": 34.333333333333336,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.10159477464185108
+    },
+    "hardened": {
+     "offline R2": 0.38034409329218094,
+     "bits per second": 1.740736809821129,
+     "bits per second by seed": [
+      1.7581007680238334,
+      1.6539170188076062,
+      1.8101926426319472
+     ],
+     "correct": 193.66666666666666,
+     "wrong": 60.0,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.08295938680916182
+    }
+   },
+   "10% packet loss": {
+    "plain": {
+     "offline R2": 0.36629140801196175,
+     "bits per second": 2.001196182861697,
+     "bits per second by seed": [
+      1.78414670532789,
+      2.1227438902806286,
+      2.0966979529765717
+     ],
+     "correct": 199.0,
+     "wrong": 45.333333333333336,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.09139098225871846
+    },
+    "hardened": {
+     "offline R2": 0.38029647374266556,
+     "bits per second": 1.78414670532789,
+     "bits per second by seed": [
+      1.7320548307197767,
+      1.7971696739799183,
+      1.8232156112839755
+     ],
+     "correct": 197.33333333333334,
+     "wrong": 60.333333333333336,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.08356697951636956
+    }
+   },
+   "100 ms added delay": {
+    "plain": {
+     "offline R2": 0.13723055675168236,
+     "bits per second": 1.910035402297498,
+     "bits per second by seed": [
+      1.836238579936004,
+      1.940422329152231,
+      1.9534452978042594
+     ],
+     "correct": 180.66666666666666,
+     "wrong": 34.0,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.09314276998246347
+    },
+    "hardened": {
+     "offline R2": 0.13568701988467227,
+     "bits per second": 1.1633851995812032,
+     "bits per second by seed": [
+      0.9116078056419877,
+      1.1590442100305272,
+      1.4195035830710951
+     ],
+     "correct": 159.66666666666666,
+     "wrong": 70.33333333333333,
+     "timed out": 0.0,
+     "cursor speed m/s": 0.08500150609401463
+    }
+   }
+  }
+ },
+ "window and effort": {
+  "Wiener, 200 ms history, 4x4": {
+   "plain": {
+    "bits per second": 1.7667827471251858,
+    "bits per second by seed": [
+     1.3022968652028397,
+     1.78414670532789,
+     2.213904670844827
+    ]
+   },
+   "window 5 s, effort 95th percentile": {
+    "bits per second": 1.7233728516184244,
+    "bits per second by seed": [
+     1.6018251441994928,
+     1.940422329152231,
+     1.6278710815035495
+    ]
+   },
+   "window 5 s, effort 99th percentile": {
+    "bits per second": 2.0576290470204865,
+    "bits per second by seed": [
+     1.8622845172400604,
+     2.0706520156725152,
+     2.239950608148884
+    ]
+   },
+   "window 5 s, effort 99.9th percentile": {
+    "bits per second": 2.4873870125374236,
+    "bits per second by seed": [
+     2.3962262319732246,
+     2.4873870125374236,
+     2.578547793101622
+    ]
+   },
+   "window 15 s, effort 95th percentile": {
+    "bits per second": 1.5584152486927312,
+    "bits per second by seed": [
+     1.354388739810953,
+     1.7971696739799183,
+     1.5236873322873223
+    ]
+   },
+   "window 15 s, effort 99th percentile": {
+    "bits per second": 2.1487898275846855,
+    "bits per second by seed": [
+     2.0315831097164296,
+     2.174835764888742,
+     2.239950608148884
+    ]
+   },
+   "window 15 s, effort 99.9th percentile": {
+    "bits per second": 2.3658393051184916,
+    "bits per second by seed": [
+     2.279019514104969,
+     2.305065451409026,
+     2.5134329498414805
+    ]
+   },
+   "window 45 s, effort 95th percentile": {
+    "bits per second": 1.614848112851521,
+    "bits per second by seed": [
+     1.4325265517231236,
+     1.7320548307197767,
+     1.679962956111663
+    ]
+   },
+   "window 45 s, effort 99th percentile": {
+    "bits per second": 2.0836749843245435,
+    "bits per second by seed": [
+     2.174835764888742,
+     1.9534452978042594,
+     2.1227438902806286
+    ]
+   },
+   "window 45 s, effort 99.9th percentile": {
+    "bits per second": 2.1921997230914467,
+    "bits per second by seed": [
+     2.0836749843245435,
+     2.1878587335407707,
+     2.305065451409026
+    ]
+   }
+  },
+  "Kalman filter, 4x4": {
+   "plain": {
+    "bits per second": 1.454231499476504,
+    "bits per second by seed": [
+     1.354388739810953,
+     1.549733269591379,
+     1.4585724890271803
+    ]
+   },
+   "window 5 s, effort 95th percentile": {
+    "bits per second": 1.944763318702907,
+    "bits per second by seed": [
+     1.8883304545441175,
+     1.9664682664562876,
+     1.9794912351083163
+    ]
+   },
+   "window 5 s, effort 99th percentile": {
+    "bits per second": 1.9056944127468218,
+    "bits per second by seed": [
+     1.8622845172400604,
+     2.0836749843245435,
+     1.7711237366758616
+    ]
+   },
+   "window 5 s, effort 99.9th percentile": {
+    "bits per second": 2.16615378578739,
+    "bits per second by seed": [
+     2.0315831097164296,
+     2.239950608148884,
+     2.2269276394968553
+    ]
+   },
+   "window 15 s, effort 95th percentile": {
+    "bits per second": 2.1314258693819808,
+    "bits per second by seed": [
+     1.9534452978042594,
+     2.239950608148884,
+     2.200881702192799
+    ]
+   },
+   "window 15 s, effort 99th percentile": {
+    "bits per second": 1.9534452978042591,
+    "bits per second by seed": [
+     1.6929859247636916,
+     2.044606078368458,
+     2.1227438902806286
+    ]
+   },
+   "window 15 s, effort 99.9th percentile": {
+    "bits per second": 2.101038942527248,
+    "bits per second by seed": [
+     2.1227438902806286,
+     2.005537172412373,
+     2.174835764888742
+    ]
+   },
+   "window 45 s, effort 95th percentile": {
+    "bits per second": 1.719031862067748,
+    "bits per second by seed": [
+     1.7190318620677483,
+     1.78414670532789,
+     1.6539170188076062
+    ]
+   },
+   "window 45 s, effort 99th percentile": {
+    "bits per second": 1.7450777993718052,
+    "bits per second by seed": [
+     1.7711237366758616,
+     1.5106643636352939,
+     1.9534452978042594
+    ]
+   },
+   "window 45 s, effort 99.9th percentile": {
+    "bits per second": 1.6799629561116631,
+    "bits per second by seed": [
+     1.8101926426319472,
+     1.614848112851521,
+     1.614848112851521
+    ]
+   }
+  },
+  "Wiener, 200 ms, heavy ridge, 4x4": {
+   "plain": {
+    "bits per second": 0.0,
+    "bits per second by seed": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "window 5 s, effort 95th percentile": {
+    "bits per second": 0.0,
+    "bits per second by seed": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "window 5 s, effort 99th percentile": {
+    "bits per second": 0.15627562382434074,
+    "bits per second by seed": [
+     0.0,
+     0.4688268714730222,
+     0.0
+    ]
+   },
+   "window 5 s, effort 99.9th percentile": {
+    "bits per second": 0.4731678610236984,
+    "bits per second by seed": [
+     0.2213904670844827,
+     0.8334699937298173,
+     0.36464312225679507
+    ]
+   },
+   "window 15 s, effort 95th percentile": {
+    "bits per second": 0.0,
+    "bits per second by seed": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "window 15 s, effort 99th percentile": {
+    "bits per second": 0.047750885057437444,
+    "bits per second by seed": [
+     0.0,
+     0.14325265517231234,
+     0.0
+    ]
+   },
+   "window 15 s, effort 99.9th percentile": {
+    "bits per second": 0.5078957774291074,
+    "bits per second by seed": [
+     0.5078957774291074,
+     0.625102495297363,
+     0.39068905956085187
+    ]
+   },
+   "window 45 s, effort 95th percentile": {
+    "bits per second": 0.0,
+    "bits per second by seed": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "window 45 s, effort 99th percentile": {
+    "bits per second": 0.09984275966555102,
+    "bits per second by seed": [
+     0.0,
+     0.2995282789966531,
+     0.0
+    ]
+   },
+   "window 45 s, effort 99.9th percentile": {
+    "bits per second": 0.3993710386622042,
+    "bits per second by seed": [
+     0.5339417147331642,
+     0.5990565579933061,
+     0.06511484326014198
+    ]
+   }
+  },
+  "Wiener, 200 ms history, 8x8": {
+   "plain": {
+    "bits per second": 2.1252550839110818,
+    "bits per second by seed": [
+     2.0920479732249713,
+     1.93265384193164,
+     2.351063436576634
+    ]
+   },
+   "window 5 s, effort 95th percentile": {
+    "bits per second": 1.9857852190294167,
+    "bits per second by seed": [
+     2.0721237068133047,
+     1.8330325098733078,
+     2.052199440401638
+    ]
+   },
+   "window 5 s, effort 99th percentile": {
+    "bits per second": 2.198310727420525,
+    "bits per second by seed": [
+     2.311214903753301,
+     1.9725023747549726,
+     2.311214903753301
+    ]
+   },
+   "window 5 s, effort 99.9th percentile": {
+    "bits per second": 1.952578108343306,
+    "bits per second by seed": [
+     1.7732597106383086,
+     1.852956776284974,
+     2.231517838106636
+    ]
+   },
+   "window 15 s, effort 95th percentile": {
+    "bits per second": 1.686921222854421,
+    "bits per second by seed": [
+     1.6736383785799767,
+     1.7931839770499751,
+     1.593941312933311
+    ]
+   },
+   "window 15 s, effort 99th percentile": {
+    "bits per second": 2.0322751739899716,
+    "bits per second by seed": [
+     2.012350907578305,
+     1.7134869114033093,
+     2.3709877029883004
+    ]
+   },
+   "window 15 s, effort 99.9th percentile": {
+    "bits per second": 1.9592195304805287,
+    "bits per second by seed": [
+     2.1119722396366374,
+     1.633789845756644,
+     2.131896506048304
+    ]
+   },
+   "window 45 s, effort 95th percentile": {
+    "bits per second": 1.8595981984221963,
+    "bits per second by seed": [
+     2.15182077245997,
+     1.4943199808749792,
+     1.93265384193164
+    ]
+   },
+   "window 45 s, effort 99th percentile": {
+    "bits per second": 1.7201283335405317,
+    "bits per second by seed": [
+     1.8131082434616412,
+     1.43454718163998,
+     1.9127295755199734
+    ]
+   },
+   "window 45 s, effort 99.9th percentile": {
+    "bits per second": 1.6603555343055325,
+    "bits per second by seed": [
+     1.6935626449916432,
+     1.4943199808749792,
+     1.7931839770499751
+    ]
+   }
+  }
+ },
+ "top 10 units die at 150 s": {
+  "plain Wiener, plain user": [
+   {
+    "bits per second, every 30 s": [
+     1.6929859247636914,
+     1.6929859247636914,
+     1.5627562382434073,
+     1.5627562382434073,
+     0.5209187460811359,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     2.734823416925963,
+     2.213904670844827,
+     1.8232156112839752,
+     1.9534452978042594,
+     0.26045937304056793,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.9534452978042594,
+     2.6045937304056794,
+     2.344134357365111,
+     2.213904670844827,
+     1.8232156112839752,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  ],
+  "plain Wiener, plain user, no fault": [
+   {
+    "bits per second, every 30 s": [
+     1.6929859247636914,
+     1.6929859247636914,
+     1.5627562382434073,
+     1.5627562382434073,
+     0.5209187460811359,
+     1.0418374921622717,
+     1.1720671786825556,
+     1.3022968652028397,
+     0.6511484326014199,
+     1.8232156112839752
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     2.734823416925963,
+     2.213904670844827,
+     1.8232156112839752,
+     1.9534452978042594,
+     0.26045937304056793,
+     1.5627562382434073,
+     1.8232156112839752,
+     1.4325265517231236,
+     1.9534452978042594,
+     2.0836749843245435
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.9534452978042594,
+     2.6045937304056794,
+     2.344134357365111,
+     2.213904670844827,
+     1.8232156112839752,
+     2.0836749843245435,
+     2.0836749843245435,
+     2.213904670844827,
+     2.0836749843245435,
+     2.734823416925963
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  ],
+  "plain Wiener, adapting user": [
+   {
+    "bits per second, every 30 s": [
+     1.0418374921622717,
+     1.8232156112839752,
+     1.6929859247636914,
+     2.995282789966531,
+     2.6045937304056794,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.72,
+      0.752
+     ],
+     [
+      0.535,
+      0.589
+     ],
+     [
+      0.341,
+      0.312
+     ],
+     [
+      0.295,
+      0.265
+     ],
+     [
+      0.284,
+      0.242
+     ],
+     [
+      0.284,
+      0.253
+     ],
+     [
+      0.223,
+      0.234
+     ],
+     [
+      0.238,
+      0.245
+     ],
+     [
+      0.222,
+      0.257
+     ],
+     [
+      0.233,
+      0.256
+     ],
+     [
+      0.224,
+      0.256
+     ],
+     [
+      0.236,
+      0.242
+     ],
+     [
+      0.224,
+      0.228
+     ],
+     [
+      0.24,
+      0.236
+     ],
+     [
+      0.233,
+      0.242
+     ],
+     [
+      0.118,
+      0.184
+     ],
+     [
+      0.073,
+      0.178
+     ],
+     [
+      0.068,
+      0.118
+     ],
+     [
+      0.064,
+      0.112
+     ],
+     [
+      0.058,
+      0.112
+     ],
+     [
+      0.069,
+      0.112
+     ],
+     [
+      0.065,
+      0.093
+     ],
+     [
+      0.07,
+      0.091
+     ],
+     [
+      0.077,
+      0.087
+     ],
+     [
+      0.069,
+      0.077
+     ],
+     [
+      0.061,
+      0.076
+     ],
+     [
+      0.067,
+      0.098
+     ],
+     [
+      0.067,
+      0.101
+     ],
+     [
+      0.08,
+      0.098
+     ],
+     [
+      0.07,
+      0.099
+     ]
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.0418374921622717,
+     2.995282789966531,
+     2.0836749843245435,
+     2.344134357365111,
+     3.1255124764868145,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.777,
+      0.925
+     ],
+     [
+      0.73,
+      0.771
+     ],
+     [
+      0.33,
+      0.386
+     ],
+     [
+      0.297,
+      0.28
+     ],
+     [
+      0.322,
+      0.292
+     ],
+     [
+      0.262,
+      0.248
+     ],
+     [
+      0.262,
+      0.236
+     ],
+     [
+      0.237,
+      0.231
+     ],
+     [
+      0.225,
+      0.281
+     ],
+     [
+      0.216,
+      0.295
+     ],
+     [
+      0.23,
+      0.277
+     ],
+     [
+      0.23,
+      0.261
+     ],
+     [
+      0.226,
+      0.292
+     ],
+     [
+      0.233,
+      0.264
+     ],
+     [
+      0.245,
+      0.264
+     ],
+     [
+      0.083,
+      0.219
+     ],
+     [
+      0.063,
+      0.181
+     ],
+     [
+      0.054,
+      0.176
+     ],
+     [
+      0.054,
+      0.162
+     ],
+     [
+      0.057,
+      0.113
+     ],
+     [
+      0.068,
+      0.121
+     ],
+     [
+      0.084,
+      0.127
+     ],
+     [
+      0.084,
+      0.122
+     ],
+     [
+      0.081,
+      0.133
+     ],
+     [
+      0.085,
+      0.147
+     ],
+     [
+      0.078,
+      0.129
+     ],
+     [
+      0.067,
+      0.12
+     ],
+     [
+      0.114,
+      0.098
+     ],
+     [
+      0.099,
+      0.105
+     ],
+     [
+      0.105,
+      0.11
+     ]
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.6929859247636914,
+     2.734823416925963,
+     2.734823416925963,
+     2.865053103446247,
+     2.995282789966531,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.823,
+      0.569
+     ],
+     [
+      0.412,
+      0.452
+     ],
+     [
+      0.324,
+      0.318
+     ],
+     [
+      0.281,
+      0.331
+     ],
+     [
+      0.28,
+      0.321
+     ],
+     [
+      0.232,
+      0.31
+     ],
+     [
+      0.222,
+      0.311
+     ],
+     [
+      0.237,
+      0.282
+     ],
+     [
+      0.264,
+      0.28
+     ],
+     [
+      0.258,
+      0.297
+     ],
+     [
+      0.268,
+      0.277
+     ],
+     [
+      0.261,
+      0.287
+     ],
+     [
+      0.268,
+      0.273
+     ],
+     [
+      0.28,
+      0.307
+     ],
+     [
+      0.29,
+      0.305
+     ],
+     [
+      0.136,
+      0.176
+     ],
+     [
+      0.106,
+      0.153
+     ],
+     [
+      0.088,
+      0.129
+     ],
+     [
+      0.075,
+      0.118
+     ],
+     [
+      0.082,
+      0.138
+     ],
+     [
+      0.094,
+      0.1
+     ],
+     [
+      0.088,
+      0.116
+     ],
+     [
+      0.083,
+      0.127
+     ],
+     [
+      0.091,
+      0.131
+     ],
+     [
+      0.095,
+      0.138
+     ],
+     [
+      0.085,
+      0.136
+     ],
+     [
+      0.079,
+      0.137
+     ],
+     [
+      0.087,
+      0.16
+     ],
+     [
+      0.086,
+      0.154
+     ],
+     [
+      0.094,
+      0.128
+     ]
+    ]
+   }
+  ],
+  "plain Wiener, adapting user, no fault": [
+   {
+    "bits per second, every 30 s": [
+     1.0418374921622717,
+     1.8232156112839752,
+     1.6929859247636914,
+     2.995282789966531,
+     2.6045937304056794,
+     2.0836749843245435,
+     2.6045937304056794,
+     2.734823416925963,
+     2.734823416925963,
+     2.4743640438853953
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.72,
+      0.752
+     ],
+     [
+      0.535,
+      0.589
+     ],
+     [
+      0.341,
+      0.312
+     ],
+     [
+      0.295,
+      0.265
+     ],
+     [
+      0.284,
+      0.242
+     ],
+     [
+      0.284,
+      0.253
+     ],
+     [
+      0.223,
+      0.234
+     ],
+     [
+      0.238,
+      0.245
+     ],
+     [
+      0.222,
+      0.257
+     ],
+     [
+      0.233,
+      0.256
+     ],
+     [
+      0.224,
+      0.256
+     ],
+     [
+      0.236,
+      0.242
+     ],
+     [
+      0.224,
+      0.228
+     ],
+     [
+      0.24,
+      0.236
+     ],
+     [
+      0.233,
+      0.242
+     ],
+     [
+      0.242,
+      0.221
+     ],
+     [
+      0.241,
+      0.246
+     ],
+     [
+      0.229,
+      0.239
+     ],
+     [
+      0.232,
+      0.238
+     ],
+     [
+      0.227,
+      0.252
+     ],
+     [
+      0.248,
+      0.275
+     ],
+     [
+      0.271,
+      0.22
+     ],
+     [
+      0.27,
+      0.237
+     ],
+     [
+      0.238,
+      0.234
+     ],
+     [
+      0.241,
+      0.261
+     ],
+     [
+      0.224,
+      0.258
+     ],
+     [
+      0.229,
+      0.279
+     ],
+     [
+      0.238,
+      0.274
+     ],
+     [
+      0.242,
+      0.268
+     ],
+     [
+      0.261,
+      0.242
+     ]
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.0418374921622717,
+     2.995282789966531,
+     2.0836749843245435,
+     2.344134357365111,
+     3.1255124764868145,
+     1.9534452978042594,
+     2.4743640438853953,
+     2.0836749843245435,
+     2.213904670844827,
+     2.734823416925963
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.777,
+      0.925
+     ],
+     [
+      0.73,
+      0.771
+     ],
+     [
+      0.33,
+      0.386
+     ],
+     [
+      0.297,
+      0.28
+     ],
+     [
+      0.322,
+      0.292
+     ],
+     [
+      0.262,
+      0.248
+     ],
+     [
+      0.262,
+      0.236
+     ],
+     [
+      0.237,
+      0.231
+     ],
+     [
+      0.225,
+      0.281
+     ],
+     [
+      0.216,
+      0.295
+     ],
+     [
+      0.23,
+      0.277
+     ],
+     [
+      0.23,
+      0.261
+     ],
+     [
+      0.226,
+      0.292
+     ],
+     [
+      0.233,
+      0.264
+     ],
+     [
+      0.245,
+      0.264
+     ],
+     [
+      0.254,
+      0.264
+     ],
+     [
+      0.248,
+      0.285
+     ],
+     [
+      0.264,
+      0.304
+     ],
+     [
+      0.272,
+      0.268
+     ],
+     [
+      0.261,
+      0.274
+     ],
+     [
+      0.253,
+      0.27
+     ],
+     [
+      0.265,
+      0.276
+     ],
+     [
+      0.219,
+      0.26
+     ],
+     [
+      0.231,
+      0.247
+     ],
+     [
+      0.242,
+      0.246
+     ],
+     [
+      0.25,
+      0.26
+     ],
+     [
+      0.261,
+      0.259
+     ],
+     [
+      0.269,
+      0.26
+     ],
+     [
+      0.247,
+      0.265
+     ],
+     [
+      0.256,
+      0.26
+     ]
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.6929859247636914,
+     2.734823416925963,
+     2.734823416925963,
+     2.865053103446247,
+     2.995282789966531,
+     2.6045937304056794,
+     2.6045937304056794,
+     2.213904670844827,
+     2.0836749843245435,
+     2.6045937304056794
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.823,
+      0.569
+     ],
+     [
+      0.412,
+      0.452
+     ],
+     [
+      0.324,
+      0.318
+     ],
+     [
+      0.281,
+      0.331
+     ],
+     [
+      0.28,
+      0.321
+     ],
+     [
+      0.232,
+      0.31
+     ],
+     [
+      0.222,
+      0.311
+     ],
+     [
+      0.237,
+      0.282
+     ],
+     [
+      0.264,
+      0.28
+     ],
+     [
+      0.258,
+      0.297
+     ],
+     [
+      0.268,
+      0.277
+     ],
+     [
+      0.261,
+      0.287
+     ],
+     [
+      0.268,
+      0.273
+     ],
+     [
+      0.28,
+      0.307
+     ],
+     [
+      0.29,
+      0.305
+     ],
+     [
+      0.246,
+      0.291
+     ],
+     [
+      0.284,
+      0.307
+     ],
+     [
+      0.274,
+      0.33
+     ],
+     [
+      0.281,
+      0.304
+     ],
+     [
+      0.247,
+      0.297
+     ],
+     [
+      0.258,
+      0.262
+     ],
+     [
+      0.245,
+      0.243
+     ],
+     [
+      0.259,
+      0.26
+     ],
+     [
+      0.288,
+      0.262
+     ],
+     [
+      0.26,
+      0.267
+     ],
+     [
+      0.263,
+      0.229
+     ],
+     [
+      0.26,
+      0.25
+     ],
+     [
+      0.257,
+      0.264
+     ],
+     [
+      0.25,
+      0.275
+     ],
+     [
+      0.233,
+      0.26
+     ]
+    ]
+   }
+  ],
+  "hardened Wiener, plain user": [
+   {
+    "bits per second, every 30 s": [
+     1.0418374921622717,
+     1.6929859247636914,
+     0.6511484326014199,
+     2.0836749843245435,
+     0.9116078056419876,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.26045937304056793
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     2.4743640438853953,
+     1.6929859247636914,
+     2.0836749843245435,
+     1.0418374921622717,
+     1.0418374921622717,
+     0.3906890595608518,
+     0.13022968652028397,
+     0.3906890595608518,
+     0.0,
+     0.26045937304056793
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     2.0836749843245435,
+     1.3022968652028397,
+     2.0836749843245435,
+     2.6045937304056794,
+     0.7813781191217036,
+     0.0,
+     0.0,
+     0.0,
+     0.9116078056419876,
+     0.0
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  ],
+  "hardened Wiener, plain user, no fault": [
+   {
+    "bits per second, every 30 s": [
+     1.0418374921622717,
+     1.6929859247636914,
+     0.6511484326014199,
+     2.0836749843245435,
+     0.9116078056419876,
+     2.213904670844827,
+     2.213904670844827,
+     1.3022968652028397,
+     1.8232156112839752,
+     1.5627562382434073
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     2.4743640438853953,
+     1.6929859247636914,
+     2.0836749843245435,
+     1.0418374921622717,
+     1.0418374921622717,
+     1.0418374921622717,
+     1.1720671786825556,
+     0.26045937304056793,
+     1.0418374921622717,
+     2.4743640438853953
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     2.0836749843245435,
+     1.3022968652028397,
+     2.0836749843245435,
+     2.6045937304056794,
+     0.7813781191217036,
+     1.3022968652028397,
+     2.865053103446247,
+     0.6511484326014199,
+     0.13022968652028397,
+     2.4743640438853953
+    ],
+    "gain diagonal every 10 s": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  ],
+  "hardened Wiener, adapting user": [
+   {
+    "bits per second, every 30 s": [
+     1.3022968652028397,
+     2.0836749843245435,
+     2.213904670844827,
+     2.6045937304056794,
+     2.4743640438853953,
+     0.0,
+     0.9116078056419876,
+     0.5209187460811359,
+     0.0,
+     0.3906890595608518
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.648,
+      0.638
+     ],
+     [
+      0.445,
+      0.484
+     ],
+     [
+      0.337,
+      0.316
+     ],
+     [
+      0.305,
+      0.264
+     ],
+     [
+      0.224,
+      0.24
+     ],
+     [
+      0.229,
+      0.214
+     ],
+     [
+      0.21,
+      0.208
+     ],
+     [
+      0.205,
+      0.218
+     ],
+     [
+      0.207,
+      0.2
+     ],
+     [
+      0.218,
+      0.216
+     ],
+     [
+      0.192,
+      0.235
+     ],
+     [
+      0.189,
+      0.229
+     ],
+     [
+      0.2,
+      0.204
+     ],
+     [
+      0.199,
+      0.19
+     ],
+     [
+      0.177,
+      0.197
+     ],
+     [
+      0.148,
+      0.142
+     ],
+     [
+      0.155,
+      0.184
+     ],
+     [
+      0.164,
+      0.179
+     ],
+     [
+      0.161,
+      0.166
+     ],
+     [
+      0.148,
+      0.172
+     ],
+     [
+      0.142,
+      0.154
+     ],
+     [
+      0.153,
+      0.129
+     ],
+     [
+      0.146,
+      0.146
+     ],
+     [
+      0.167,
+      0.159
+     ],
+     [
+      0.169,
+      0.163
+     ],
+     [
+      0.154,
+      0.146
+     ],
+     [
+      0.123,
+      0.144
+     ],
+     [
+      0.136,
+      0.141
+     ],
+     [
+      0.118,
+      0.146
+     ],
+     [
+      0.131,
+      0.151
+     ]
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.1720671786825556,
+     2.0836749843245435,
+     1.8232156112839752,
+     2.4743640438853953,
+     2.6045937304056794,
+     0.26045937304056793,
+     1.1720671786825556,
+     0.0,
+     0.7813781191217036,
+     0.6511484326014199
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.739,
+      0.874
+     ],
+     [
+      0.426,
+      0.38
+     ],
+     [
+      0.288,
+      0.364
+     ],
+     [
+      0.285,
+      0.27
+     ],
+     [
+      0.251,
+      0.234
+     ],
+     [
+      0.248,
+      0.236
+     ],
+     [
+      0.256,
+      0.238
+     ],
+     [
+      0.237,
+      0.248
+     ],
+     [
+      0.229,
+      0.244
+     ],
+     [
+      0.236,
+      0.216
+     ],
+     [
+      0.228,
+      0.244
+     ],
+     [
+      0.216,
+      0.258
+     ],
+     [
+      0.225,
+      0.238
+     ],
+     [
+      0.226,
+      0.242
+     ],
+     [
+      0.22,
+      0.252
+     ],
+     [
+      0.2,
+      0.165
+     ],
+     [
+      0.179,
+      0.166
+     ],
+     [
+      0.171,
+      0.155
+     ],
+     [
+      0.194,
+      0.151
+     ],
+     [
+      0.155,
+      0.149
+     ],
+     [
+      0.157,
+      0.163
+     ],
+     [
+      0.149,
+      0.163
+     ],
+     [
+      0.142,
+      0.171
+     ],
+     [
+      0.148,
+      0.17
+     ],
+     [
+      0.155,
+      0.156
+     ],
+     [
+      0.154,
+      0.152
+     ],
+     [
+      0.151,
+      0.153
+     ],
+     [
+      0.159,
+      0.167
+     ],
+     [
+      0.163,
+      0.178
+     ],
+     [
+      0.16,
+      0.171
+     ]
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.8232156112839752,
+     2.865053103446247,
+     2.865053103446247,
+     2.865053103446247,
+     2.4743640438853953,
+     0.7813781191217036,
+     0.5209187460811359,
+     0.0,
+     0.13022968652028397,
+     0.26045937304056793
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.765,
+      0.756
+     ],
+     [
+      0.415,
+      0.506
+     ],
+     [
+      0.308,
+      0.345
+     ],
+     [
+      0.303,
+      0.304
+     ],
+     [
+      0.245,
+      0.295
+     ],
+     [
+      0.224,
+      0.265
+     ],
+     [
+      0.239,
+      0.29
+     ],
+     [
+      0.227,
+      0.279
+     ],
+     [
+      0.231,
+      0.258
+     ],
+     [
+      0.204,
+      0.25
+     ],
+     [
+      0.226,
+      0.253
+     ],
+     [
+      0.195,
+      0.254
+     ],
+     [
+      0.211,
+      0.248
+     ],
+     [
+      0.205,
+      0.227
+     ],
+     [
+      0.199,
+      0.219
+     ],
+     [
+      0.169,
+      0.181
+     ],
+     [
+      0.169,
+      0.189
+     ],
+     [
+      0.169,
+      0.158
+     ],
+     [
+      0.164,
+      0.161
+     ],
+     [
+      0.174,
+      0.17
+     ],
+     [
+      0.178,
+      0.185
+     ],
+     [
+      0.146,
+      0.186
+     ],
+     [
+      0.155,
+      0.159
+     ],
+     [
+      0.159,
+      0.198
+     ],
+     [
+      0.165,
+      0.175
+     ],
+     [
+      0.15,
+      0.167
+     ],
+     [
+      0.159,
+      0.163
+     ],
+     [
+      0.162,
+      0.167
+     ],
+     [
+      0.153,
+      0.172
+     ],
+     [
+      0.139,
+      0.159
+     ]
+    ]
+   }
+  ],
+  "hardened Wiener, adapting user, no fault": [
+   {
+    "bits per second, every 30 s": [
+     1.3022968652028397,
+     2.0836749843245435,
+     2.213904670844827,
+     2.6045937304056794,
+     2.4743640438853953,
+     1.1720671786825556,
+     2.734823416925963,
+     1.9534452978042594,
+     2.865053103446247,
+     0.6511484326014199
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.648,
+      0.638
+     ],
+     [
+      0.445,
+      0.484
+     ],
+     [
+      0.337,
+      0.316
+     ],
+     [
+      0.305,
+      0.264
+     ],
+     [
+      0.224,
+      0.24
+     ],
+     [
+      0.229,
+      0.214
+     ],
+     [
+      0.21,
+      0.208
+     ],
+     [
+      0.205,
+      0.218
+     ],
+     [
+      0.207,
+      0.2
+     ],
+     [
+      0.218,
+      0.216
+     ],
+     [
+      0.192,
+      0.235
+     ],
+     [
+      0.189,
+      0.229
+     ],
+     [
+      0.2,
+      0.204
+     ],
+     [
+      0.199,
+      0.19
+     ],
+     [
+      0.177,
+      0.197
+     ],
+     [
+      0.181,
+      0.184
+     ],
+     [
+      0.184,
+      0.202
+     ],
+     [
+      0.193,
+      0.217
+     ],
+     [
+      0.19,
+      0.23
+     ],
+     [
+      0.18,
+      0.244
+     ],
+     [
+      0.192,
+      0.239
+     ],
+     [
+      0.21,
+      0.205
+     ],
+     [
+      0.211,
+      0.204
+     ],
+     [
+      0.208,
+      0.218
+     ],
+     [
+      0.197,
+      0.204
+     ],
+     [
+      0.189,
+      0.211
+     ],
+     [
+      0.19,
+      0.218
+     ],
+     [
+      0.201,
+      0.213
+     ],
+     [
+      0.196,
+      0.198
+     ],
+     [
+      0.19,
+      0.182
+     ]
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.1720671786825556,
+     2.0836749843245435,
+     1.8232156112839752,
+     2.4743640438853953,
+     2.6045937304056794,
+     2.0836749843245435,
+     1.9534452978042594,
+     2.734823416925963,
+     1.9534452978042594,
+     2.344134357365111
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.739,
+      0.874
+     ],
+     [
+      0.426,
+      0.38
+     ],
+     [
+      0.288,
+      0.364
+     ],
+     [
+      0.285,
+      0.27
+     ],
+     [
+      0.251,
+      0.234
+     ],
+     [
+      0.248,
+      0.236
+     ],
+     [
+      0.256,
+      0.238
+     ],
+     [
+      0.237,
+      0.248
+     ],
+     [
+      0.229,
+      0.244
+     ],
+     [
+      0.236,
+      0.216
+     ],
+     [
+      0.228,
+      0.244
+     ],
+     [
+      0.216,
+      0.258
+     ],
+     [
+      0.225,
+      0.238
+     ],
+     [
+      0.226,
+      0.242
+     ],
+     [
+      0.22,
+      0.252
+     ],
+     [
+      0.199,
+      0.255
+     ],
+     [
+      0.205,
+      0.247
+     ],
+     [
+      0.207,
+      0.226
+     ],
+     [
+      0.187,
+      0.234
+     ],
+     [
+      0.204,
+      0.227
+     ],
+     [
+      0.191,
+      0.205
+     ],
+     [
+      0.203,
+      0.216
+     ],
+     [
+      0.206,
+      0.227
+     ],
+     [
+      0.221,
+      0.24
+     ],
+     [
+      0.215,
+      0.233
+     ],
+     [
+      0.217,
+      0.235
+     ],
+     [
+      0.198,
+      0.224
+     ],
+     [
+      0.196,
+      0.2
+     ],
+     [
+      0.211,
+      0.207
+     ],
+     [
+      0.202,
+      0.21
+     ]
+    ]
+   },
+   {
+    "bits per second, every 30 s": [
+     1.8232156112839752,
+     2.865053103446247,
+     2.865053103446247,
+     2.865053103446247,
+     2.4743640438853953,
+     1.9534452978042594,
+     2.6045937304056794,
+     1.4325265517231236,
+     1.9534452978042594,
+     1.3022968652028397
+    ],
+    "gain diagonal every 10 s": [
+     [
+      0.765,
+      0.756
+     ],
+     [
+      0.415,
+      0.506
+     ],
+     [
+      0.308,
+      0.345
+     ],
+     [
+      0.303,
+      0.304
+     ],
+     [
+      0.245,
+      0.295
+     ],
+     [
+      0.224,
+      0.265
+     ],
+     [
+      0.239,
+      0.29
+     ],
+     [
+      0.227,
+      0.279
+     ],
+     [
+      0.231,
+      0.258
+     ],
+     [
+      0.204,
+      0.25
+     ],
+     [
+      0.226,
+      0.253
+     ],
+     [
+      0.195,
+      0.254
+     ],
+     [
+      0.211,
+      0.248
+     ],
+     [
+      0.205,
+      0.227
+     ],
+     [
+      0.199,
+      0.219
+     ],
+     [
+      0.206,
+      0.236
+     ],
+     [
+      0.196,
+      0.232
+     ],
+     [
+      0.194,
+      0.235
+     ],
+     [
+      0.203,
+      0.239
+     ],
+     [
+      0.204,
+      0.221
+     ],
+     [
+      0.19,
+      0.221
+     ],
+     [
+      0.177,
+      0.231
+     ],
+     [
+      0.183,
+      0.23
+     ],
+     [
+      0.179,
+      0.213
+     ],
+     [
+      0.184,
+      0.201
+     ],
+     [
+      0.199,
+      0.222
+     ],
+     [
+      0.208,
+      0.244
+     ],
+     [
+      0.209,
+      0.194
+     ],
+     [
+      0.204,
+      0.187
+     ],
+     [
+      0.198,
+      0.204
+     ]
+    ]
+   }
+  ]
+ },
+ "seconds": 1185.2449531250022
+}

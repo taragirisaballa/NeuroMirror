@@ -19,14 +19,19 @@ DT = mc_rtt.WIDTH_MS / 1000
 SWEEP_MS = (0, 2, 4, 6, 8, 10, 12)
 SWEEP_SEEDS = 2
 FULL = "velocity + speed + position"
+STEP21_LAG = 8
 VARIANTS = {
-    "no dead time": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": True, "dead": False},
-    "no shared factors": {"features": FULL, "factors": 0, "cap": True, "dead": False},
-    "no cap on spikes per bin": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": False, "dead": False},
-    "velocity tuning only": {"features": "velocity", "factors": mc_rtt.FACTORS, "cap": True, "dead": False},
-    "with a dead time": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": True, "dead": True},
+    "no dead time": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": True, "dead": False, "lag": STEP21_LAG},
+    "no shared factors": {"features": FULL, "factors": 0, "cap": True, "dead": False, "lag": STEP21_LAG},
+    "no cap on spikes per bin": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": False, "dead": False,
+                                 "lag": STEP21_LAG},
+    "velocity tuning only": {"features": "velocity", "factors": mc_rtt.FACTORS, "cap": True, "dead": False,
+                             "lag": STEP21_LAG},
+    "with a dead time": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": True, "dead": True, "lag": STEP21_LAG},
+    "dead time and compressed speed": {"features": FULL, "factors": mc_rtt.FACTORS, "cap": True, "dead": True,
+                                       "lag": mc_rtt.LAG_BINS, "compress": True},
 }
-EXPLAINED = ("no dead time", "with a dead time")
+EXPLAINED = ("no dead time", "with a dead time", "dead time and compressed speed")
 
 
 def interval_facts(ticks, units, n_units, resolution, duration):
@@ -50,12 +55,18 @@ def interval_facts(ticks, units, n_units, resolution, duration):
 
 
 def fit(counts, designs, train, variant, tau):
-    model = mc_rtt.fit_model(counts, designs[variant["features"]], train, variant["factors"])
+    compress = mc_rtt.SPEED_SCALE if variant.get("compress") else 0.0
+    model = mc_rtt.fit_model(counts, designs[key(variant)], train, variant["factors"],
+                             FEATURE_SETS[variant["features"]], compress)
     if not variant["cap"]:
         model.ceiling = np.full_like(model.ceiling, np.iinfo(np.int64).max)
     if variant["dead"]:
         model.dead_bins = tau / DT
     return model
+
+
+def key(variant):
+    return variant["features"], variant["lag"]
 
 
 def simulate(model, features, held, shape, seed, k):
@@ -100,9 +111,10 @@ def main():
         resolution = float(session.spikes.resolution)
     n, n_units = counts.shape
     per_bin = int(round(DT / resolution))
-    designs = {name: mc_rtt.design(velocity, position, FEATURE_SETS[name], mc_rtt.LAG_BINS)[0]
-               for name in (FULL, "velocity")}
-    _, valid = mc_rtt.design(velocity, position, FEATURE_SETS[FULL], mc_rtt.LAG_BINS)
+    lags = sorted({v["lag"] for v in VARIANTS.values()})
+    designs = {(name, lag): mc_rtt.design(velocity, position, FEATURE_SETS[name], lag)[0]
+               for name in (FULL, "velocity") for lag in lags}
+    valid = np.logical_and.reduce([mc_rtt.design(velocity, position, FEATURE_SETS[FULL], lag)[1] for lag in lags])
     block = (np.arange(n) * BLOCKS // n).astype(str)
     held = {k: mc_rtt.runs(block, valid, str(k)) for k in range(BLOCKS)}
     train = {k: [r for j in range(BLOCKS) if j != k for r in held[j]] for k in range(BLOCKS)}
@@ -128,7 +140,7 @@ def main():
         fakes, expected, drift, ratio = {s: [] for s in seeds}, [], [], []
         for k in range(BLOCKS):
             model = fit(counts, designs, train[k], variant, taus[k])
-            features = designs[variant["features"]]
+            features = designs[key(variant)]
             rates = np.zeros(counts.shape)
             for r in held[k]:
                 rates[r] = model.rates(features[r])
@@ -178,7 +190,7 @@ def main():
         for k in range(BLOCKS):
             model = fit(counts, designs, train[k], variant, ms / 1000)
             for s in range(SWEEP_SEEDS):
-                fakes[s].append(cut(simulate(model, designs[FULL], held[k], counts.shape, s, k), chosen[k]))
+                fakes[s].append(cut(simulate(model, designs[key(variant)], held[k], counts.shape, s, k), chosen[k]))
         for s in range(SWEEP_SEEDS):
             aucs.append(detect(X_real, window_features(np.concatenate(fakes[s]), names, DT)[0], groups)["auc"])
         sweep[ms] = summary(aucs)
@@ -200,11 +212,11 @@ def main():
         for k in range(BLOCKS):
             model = fit(counts, designs, train[k], variant, taus[k])
             for s in range(SEEDS):
-                fakes[s].append(cut(simulate(model, designs[FULL], held[k], counts.shape, s, k), short[k]))
+                fakes[s].append(cut(simulate(model, designs[key(variant)], held[k], counts.shape, s, k), short[k]))
         crossfit = [detect(X_short_real, window_features(np.concatenate(fakes[s]), names, DT)[0], short_groups)["auc"]
                     for s in range(SEEDS)]
         model = fit(counts, designs, nlb_train, variant, tau_train)
-        shipped = [detect(X_val_real, window_features(cut(simulate(model, designs[FULL], nlb_val, counts.shape, s, 0),
+        shipped = [detect(X_val_real, window_features(cut(simulate(model, designs[key(variant)], nlb_val, counts.shape, s, 0),
                                                           val_windows), names, DT)[0], val_groups)["auc"]
                    for s in range(SEEDS)]
         cross[name] = {"cross-fitted, all data": summary(crossfit), "fit on NLB train, tested on NLB val": summary(shipped)}

@@ -197,4 +197,54 @@ def test_the_simulator_encoder_has_the_measured_dead_time():
     from neuromirror import mc_rtt
     if not mc_rtt.PATH.exists():
         pytest.skip("needs the MC_RTT recording")
-    assert mc_rtt.fit_encoder().dead_bins * mc_rtt.WIDTH_MS == pytest.approx(7.642, abs=0.001)
+    encoder = mc_rtt.fit_encoder()
+    assert encoder.dead_bins * mc_rtt.WIDTH_MS == pytest.approx(7.642, abs=0.001)
+    assert encoder.compress == mc_rtt.SPEED_SCALE == 0.001 and mc_rtt.LAG_BINS == 6 and encoder.names == ("vx", "vy", "speed", "px", "py")
+
+
+NAMES = ("vx", "vy", "speed", "px", "py")
+
+
+def test_compressing_speed_keeps_direction_and_puts_speed_on_a_log_curve():
+    model = EncodingModel(compress=0.002, names=NAMES)
+    v = np.array([[0.3, -0.4, 0.5, 0.01, 0.02], [0.0, 0.0, 0.0, 0.03, 0.04], [np.nan, 0.1, np.nan, 0.0, 0.0]])
+    out = model.transform(v)
+    squashed = 0.002 * np.log1p(0.5 / 0.002)
+    np.testing.assert_allclose(out[0], [0.6 * squashed, -0.8 * squashed, squashed, 0.01, 0.02])
+    np.testing.assert_array_equal(out[1], v[1])
+    assert np.isnan(out[2, 0]) and out[2, 3] == 0.0
+    np.testing.assert_array_equal(v[0], [0.3, -0.4, 0.5, 0.01, 0.02])
+    assert EncodingModel(names=NAMES).transform(v) is v
+    with pytest.raises(ValueError, match="feature names"):
+        EncodingModel(compress=0.002)
+
+
+def saturating(rng, n=30000, units=25):
+    theta = rng.uniform(0, 2 * np.pi, n)
+    speed = rng.exponential(0.1, n) * (rng.random(n) < 0.7)
+    v = np.column_stack([speed * np.cos(theta), speed * np.sin(theta), speed, rng.uniform(-0.06, 0.06, n),
+                         rng.uniform(0, 0.12, n)])
+    truth = EncodingModel(compress=0.002, names=NAMES)
+    truth.mean, truth.scale = np.zeros(5), np.full(5, 0.004)
+    truth.weights = np.vstack([rng.normal(0, 0.3, (2, units)), rng.normal(0.3, 0.1, units), np.zeros((2, units)),
+                               np.full(units, np.log(0.4))])
+    truth.gains, truth.persistence = np.zeros((units, 0)), np.zeros(0)
+    truth.ceiling = np.full(units, np.iinfo(np.int64).max)
+    return v, truth
+
+
+def test_on_spikes_with_level_off_tuning_the_compressed_fit_wins_and_live_matches_batch():
+    rng = np.random.default_rng(30)
+    v, truth = saturating(rng)
+    counts = truth.simulate(v, rng)
+    train, test = slice(0, 20000), slice(20000, None)
+    null = counts[train].mean(axis=0)
+    score = {}
+    for label, model in (("raw", EncodingModel()), ("compressed", EncodingModel(compress=0.002, names=NAMES))):
+        model.fit([counts[train]], [v[train]])
+        score[label] = bits_per_spike(counts[test], model.rates(v[test]), null)
+    assert score["compressed"] > score["raw"] + 0.02
+    model = EncodingModel(compress=0.002, names=NAMES).fit([counts[train]], [v[train]])
+    live = model.live(np.random.default_rng(31), shared=False)
+    batch = model.simulate(v[:300], np.random.default_rng(31), shared=False)
+    np.testing.assert_array_equal(np.array([live.step(row) for row in v[:300]]), batch)

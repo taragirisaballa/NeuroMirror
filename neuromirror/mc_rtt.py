@@ -9,7 +9,8 @@ from neuromirror.spikes import bin_counts
 PATH = Path("data/raw/dandi/000129/sub-Indy_desc-train_behavior+ecephys.nwb")
 WIDTH_MS = 20
 POOL = 5
-LAG_BINS = 8
+LAG_BINS = 6
+SPEED_SCALE = 0.001
 FACTORS = 8
 
 
@@ -47,8 +48,9 @@ def design(velocity, position, names, lag):
     return features, np.isfinite(features).all(axis=1) & np.isfinite(velocity).all(axis=1)
 
 
-def fit_model(counts, features, train, factors=0):
-    return EncodingModel(factors=factors, pool=POOL).fit([counts[r] for r in train], [features[r] for r in train])
+def fit_model(counts, features, train, factors=0, names=None, compress=0.0):
+    model = EncodingModel(factors=factors, pool=POOL, compress=compress, names=names)
+    return model.fit([counts[r] for r in train], [features[r] for r in train])
 
 
 def intervals(ticks, units, n_units, per_bin, keep, resolution):
@@ -72,7 +74,8 @@ def dead_time(path, keep):
 
 def fit_encoder(path=PATH, lag=LAG_BINS, factors=FACTORS):
     counts, velocity, position, split = load(path)
-    features, valid = design(velocity, position, FEATURE_SETS["velocity + speed + position"], lag)
-    model = fit_model(counts, features, runs(split, valid, "train"), factors)
+    names = FEATURE_SETS["velocity + speed + position"]
+    features, valid = design(velocity, position, names, lag)
+    model = fit_model(counts, features, runs(split, valid, "train"), factors, names, SPEED_SCALE)
     model.dead_bins = dead_time(path, split == "train") / (WIDTH_MS / 1000)
     return model

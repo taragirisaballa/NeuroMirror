@@ -84,12 +84,29 @@ class DeadTime:
 
 
 class EncodingModel:
-    def __init__(self, factors=0, alpha=1.0, pool=5, min_rate=0.02, dead_bins=0.0):
+    def __init__(self, factors=0, alpha=1.0, pool=5, min_rate=0.02, dead_bins=0.0, compress=0.0, names=None):
+        if compress and (names is None or "vx" not in names or "vy" not in names):
+            raise ValueError("compressing speed needs the feature names, including vx and vy")
         self.factors, self.alpha, self.pool, self.min_rate = factors, alpha, pool, min_rate
         self.dead_bins = dead_bins
+        self.compress, self.names = compress, names
+
+    def transform(self, features):
+        if not self.compress:
+            return features
+        i, j = self.names.index("vx"), self.names.index("vy")
+        speed = np.hypot(features[:, i], features[:, j])
+        squashed = self.compress * np.log1p(speed / self.compress)
+        factor = np.divide(squashed, speed, out=np.ones_like(speed), where=speed > 0)
+        out = np.array(features, dtype=float)
+        out[:, i] *= factor
+        out[:, j] *= factor
+        if "speed" in self.names:
+            out[:, self.names.index("speed")] = squashed
+        return out
 
     def fit(self, counts, features):
-        X, Y = np.vstack(features), np.vstack(counts)
+        X, Y = self.transform(np.vstack(features)), np.vstack(counts)
         self.mean, self.scale = X.mean(axis=0), X.std(axis=0)
         Z = (X - self.mean) / self.scale
         self.weights = np.column_stack([poisson_regression(Z, Y[:, i], self.alpha) for i in range(Y.shape[1])])
@@ -122,7 +139,7 @@ class EncodingModel:
         self.persistence = per_window ** (1.0 / self.pool)
 
     def log_rates(self, features):
-        Z = (features - self.mean) / self.scale
+        Z = (self.transform(features) - self.mean) / self.scale
         return Z @ self.weights[:-1] + self.weights[-1]
 
     def rates(self, features):
