@@ -6,14 +6,15 @@ PRIOR_SPEED = 0.1
 FLOOR_S = 0.25
 RIDGE = 1e-4
 MAX_LAG_S = 0.4
+ARRIVED_M = 0.01
 
 
 class SimulatedUser:
     def __init__(self, stiffness=60.0, damping=15.0, reaction=0.25, reaction_sd=0.0, aim=0.0, aim_tau=0.2,
                  noise=0.0, tremor=0.0, max_speed=np.inf, delay=0.12, dt=0.02, rng=None, adapt=0.0, span=0.3,
-                 effort=None):
+                 effort=None, correction=None):
         self.stiffness, self.damping, self.dt = stiffness, damping, dt
-        self.reaction, self.reaction_sd = reaction, reaction_sd
+        self.reaction, self.reaction_sd, self.correction = reaction, reaction_sd, correction
         self.aim, self.aim_decay = aim, np.exp(-dt / aim_tau)
         self.noise, self.tremor, self.max_speed = noise, tremor, max_speed
         self.delay_steps = int(round(delay / dt))
@@ -114,11 +115,12 @@ class SimulatedUser:
         recent = list(self.commands)[-(self.delay_steps + self.lag):] if self.delay_steps + self.lag else []
         return seen + self.dt * np.sum(recent, axis=0) if recent else seen.copy()
 
-    def reaction_steps(self):
+    def reaction_steps(self, mean=None):
+        mean = self.reaction if mean is None else mean
         if self.reaction_sd <= 0:
-            return int(round(self.reaction / self.dt))
+            return int(round(mean / self.dt))
         shape = (self.reaction / self.reaction_sd) ** 2
-        return int(round(self.rng.gamma(shape, self.reaction / shape) / self.dt))
+        return int(round(self.rng.gamma(shape, mean / shape) / self.dt))
 
     def watch(self, target, estimate):
         if self.shown is None or np.any(target != self.shown):
@@ -126,7 +128,8 @@ class SimulatedUser:
             if self.goal is None:
                 self.goal = target
             else:
-                self.pending, self.countdown = target, self.reaction_steps()
+                midway = self.correction is not None and np.hypot(*(self.goal - estimate)) > ARRIVED_M
+                self.pending, self.countdown = target, self.reaction_steps(self.correction if midway else None)
         if self.pending is not None:
             if self.countdown <= 0:
                 distance = np.hypot(*(self.pending - estimate))

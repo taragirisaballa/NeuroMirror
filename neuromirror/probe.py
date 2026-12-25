@@ -11,7 +11,9 @@ HALF_WIDTH = 0.01
 EDGE = 0.015
 HOLD_S = 0.44
 TIMEOUT_S = 5.0
-REACH_M = (0.03, 0.05)
+MIN_REACH_M = 0.02
+GRID = 4
+JITTER_M = 0.005
 ONSET_SPEED = 0.05
 EARLIEST_ONSET_S = 0.1
 TARGET_JUMP_DEG = 45.0
@@ -44,11 +46,19 @@ def inside_screen(point, margin=EDGE):
 
 def next_target(here, rng):
     while True:
-        distance = rng.uniform(*REACH_M)
-        angle = rng.uniform(0, 2 * np.pi)
-        target = here + distance * np.array([np.cos(angle), np.sin(angle)])
-        if inside_screen(target):
+        cell = (rng.integers(GRID, size=2) - (GRID - 1) / 2) * (2 * HALF_SCREEN / GRID)
+        inner = HALF_SCREEN - EDGE
+        target = np.clip(CENTER + cell + rng.uniform(-JITTER_M, JITTER_M, size=2), CENTER - inner, CENTER + inner)
+        if np.hypot(*(target - here)) >= MIN_REACH_M:
             return target
+
+
+def jumped(here, target, side):
+    for s in (side, -side):
+        moved = here + rotation(s * TARGET_JUMP_DEG) @ (target - here)
+        if inside_screen(moved):
+            return s, moved
+    return side, None
 
 
 def schedule(seed=0, scale=1.0):
@@ -62,19 +72,16 @@ def schedule(seed=0, scale=1.0):
             k = int(round(n * JUMP_SHARE))
             events = [int(e) for e in rng.permutation([1] * k + [2] * k + [0] * (n - 2 * k))]
         for i in range(n):
-            target = next_target(here, rng)
-            side = float(rng.choice([-1.0, 1.0]))
+            event = EVENTS[events[i]]
+            while True:
+                target = next_target(here, rng)
+                side = float(rng.choice([-1.0, 1.0]))
+                side, moved = jumped(here, target, side) if event == "target jump" else (side, None)
+                if event != "target jump" or moved is not None:
+                    break
             trial = {"block": block, "gain": settings.get("gain", 1.0), "rotation": settings.get("rotation", 0.0),
                      "lag": settings.get("lag", 0.0), "start": here.tolist(), "target": target.tolist(),
-                     "event": EVENTS[events[i]], "side": side, "jumped target": None}
-            if trial["event"] == "target jump":
-                for s in (side, -side):
-                    moved = here + rotation(s * TARGET_JUMP_DEG) @ (target - here)
-                    if inside_screen(moved):
-                        trial["side"], trial["jumped target"] = s, moved.tolist()
-                        break
-                else:
-                    trial["event"] = None
+                     "event": event, "side": side, "jumped target": None if moved is None else moved.tolist()}
             trials.append(trial)
             here = np.array(trial["jumped target"] or trial["target"])
     return trials

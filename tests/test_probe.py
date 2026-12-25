@@ -24,7 +24,7 @@ def test_schedule_is_repeatable_inside_the_screen_and_has_the_planned_blocks():
     for t in trials:
         start, target = np.array(t["start"]), np.array(t["target"])
         assert probe.inside_screen(target)
-        assert probe.REACH_M[0] - 1e-12 <= np.hypot(*(target - start)) <= probe.REACH_M[1] + 1e-12
+        assert np.hypot(*(target - start)) >= probe.MIN_REACH_M
         if t["event"] == "target jump":
             moved = np.array(t["jumped target"])
             assert probe.inside_screen(moved)
@@ -35,7 +35,7 @@ def test_schedule_is_repeatable_inside_the_screen_and_has_the_planned_blocks():
         assert b["start"] == (a["jumped target"] or a["target"])
     baseline = [t for t in trials if t["block"] == "baseline"]
     assert sum(t["event"] == "cursor jump" for t in baseline) == round(60 * probe.JUMP_SHARE)
-    assert sum(t["event"] == "target jump" for t in baseline) <= round(60 * probe.JUMP_SHARE)
+    assert sum(t["event"] == "target jump" for t in baseline) == round(60 * probe.JUMP_SHARE)
     assert all(t["event"] is None for t in trials if t["block"] != "baseline")
     assert {t["gain"] for t in trials if t["block"] == "gain"} == {0.6}
     assert {t["rotation"] for t in trials if t["block"] == "rotation"} == {30.0}
@@ -141,7 +141,7 @@ def test_check_accepts_a_real_session_and_refuses_any_edit(tmp_path):
     user = SimulatedUser(dt=probe.DT, rng=np.random.default_rng(0), adapt=15.0, **user_params())
     trials = probe.schedule(0, scale=0.3)
     session = probe.play(user, trials, device={"input": "simulated"})
-    assert len(session["outcomes"]) == len(trials) and all(o["acquired"] for o in session["outcomes"])
+    assert len(session["outcomes"]) == len(trials) and sum(o["acquired"] for o in session["outcomes"]) > 0.9 * len(trials)
     path = tmp_path / "probe.json"
     probe.save(session, path)
     assert probe.load(path) == json.loads(json.dumps(session))

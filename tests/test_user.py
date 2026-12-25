@@ -307,3 +307,39 @@ def test_learning_uses_no_random_numbers_so_both_users_see_the_same_noise():
     assert learner.history and np.any(learner.model != learner.prior)
     assert plain.rng.bit_generator.state == learner.rng.bit_generator.state
     assert plain.belief() is None and set(learner.belief()) == {"gain", "bias", "lag_s"}
+
+
+def test_a_target_that_moves_mid_reach_gets_the_faster_correction_time():
+    start, first, second = np.array([0.0, 0.06]), np.array([0.04, 0.06]), np.array([0.04, 0.10])
+    user = quiet_user(reaction=0.3, correction=0.12, delay=0.0)
+    for _ in range(20):
+        user.step(start, start)
+    for _ in range(30):
+        user.step(start, first)
+    assert np.hypot(*(user.goal - first)) == 0
+    pushes = []
+    for _ in range(12):
+        pushes.append(user.step(start, second).copy())
+    assert np.allclose(user.goal, second) and user.pending is None
+    toward = [p[1] for p in pushes]
+    assert max(abs(v) for v in toward[:5]) < 1e-12 < toward[6]
+
+
+def test_a_new_target_after_arriving_still_gets_the_ordinary_reaction_time():
+    here, there = np.array([0.0, 0.06]), np.array([0.045, 0.06])
+    for correction in (None, 0.06):
+        user = quiet_user(reaction=0.2, correction=correction)
+        for _ in range(20):
+            user.step(here, here)
+        moves = [np.hypot(*user.step(here, there)) for _ in range(12)]
+        assert max(moves[:10]) < 1e-12 < moves[10]
+
+
+def test_the_correction_time_keeps_the_reaction_spread_and_draws_the_same_random_numbers():
+    a = SimulatedUser(reaction=0.3, reaction_sd=0.06, rng=np.random.default_rng(4))
+    b = SimulatedUser(reaction=0.3, reaction_sd=0.06, correction=0.15, rng=np.random.default_rng(4))
+    slow = np.array([a.reaction_steps() for _ in range(4000)]) * a.dt
+    fast = np.array([b.reaction_steps(0.15) for _ in range(4000)]) * b.dt
+    assert abs(slow.mean() - 0.3) < 0.005 and abs(fast.mean() - 0.15) < 0.005
+    assert abs(slow.std() / slow.mean() - fast.std() / fast.mean()) < 0.03
+    assert a.rng.random() == b.rng.random()
