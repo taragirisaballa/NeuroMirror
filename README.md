@@ -1674,7 +1674,7 @@ The real test is predicting a person's BCI performance. For 100 of the hidden pe
 (errors are the median absolute difference in bits/s, means of three sessions)
 
 - **With clean decoders the twin is as good as it can be**: its error is about the same as the person's own session-to-session noise, and 3-5 times smaller than assuming everyone is the generic user. It also puts people in the right order.
-- **With missed spikes it's 2.4 times the noise floor.** Still 2.5 times better than the generic users, but it fails the criterion. Missed spikes slow the cursor toward the hold's speed line (step 23), where small differences in the settings the game can't pin down get magnified. Not shown yet; next on the list.
+- **With missed spikes it's 2.4 times the noise floor.** Still 2.5 times better than the generic users, but it fails the criterion. Step 37 shows why: with missed spikes, top speed and how hard you push decide most of the score, and those are the two settings the game can't pin down.
 - **The twin's own 90% ranges for a session** (from 20 random draws) hold a real session 83-86% of the time: a little too narrow.
 - **Game length barely matters.** Half the game (128 trials, about 2.5 minutes) predicts almost as well (errors 0.20 / 0.18 / 0.21), and twice the game no better (0.17 / 0.17 / 0.28).
 - The model check flags 6% of people who fit the model (criterion: at most 10%).
@@ -1703,6 +1703,65 @@ What that says:
 
 ```bash
 python experiments/twin_recovery.py    # about 2 hours on 10 cores
+```
+
+## A digital twin, part 3: fixing what broke (step 37)
+
+Step 36 left three problems: people whose learning stops partway, attention lapses, and real input devices. And one unexplained failure: missed spikes. `experiments/twin_fixes.py` and its criteria (the same as step 36's) were pushed before it ran (commit b818a7b).
+
+What changed:
+- **Two new settings in the simulated user, both off by default** (earlier results stay byte-identical; the step 36 experiment was rerun against the committed code to check):
+  - `share`: how much of what it learns it actually uses (1 = all of it, 0.5 = half). Range 0.3-1.
+  - `lapse`: the chance, per new target, of an extra pause of 0.5-1.5 s. Range 0-0.2.
+- **Input devices.** A simulated player can go through a device: the hand is read at the device's own rate (60 Hz for a trackpad), in whole pixels (0.17 mm when the 12 cm screen is 720 px wide), and 20% of the time the screen still shows the last step's cursor. A twin can now be trained on players that go through the same device as the person.
+
+### Which settings matter
+
+Each setting at the low and high end of its range, everything else typical, 5 two-minute sessions each:
+
+| Setting | Wiener | Kalman | Wiener, 30% missed spikes |
+|---|---|---|---|
+| typical person | 2.33 | 1.71 | 1.35 |
+| stiffness low (4 /s) | 0.82 | 1.27 | 0.19 |
+| damping high (1.6) | 1.24 | 1.30 | 0.89 |
+| learning window 100 s | 1.03 | 0.27 | 0.28 |
+| visual delay 260 ms | 1.46 | 1.16 | 0.98 |
+| reaction time 450 ms | 2.01 | 1.54 | 1.19 |
+| top speed 0.2 / 0.8 m/s | 1.84 / 2.28 | 1.67 / 1.61 | 0.24 / 2.06 |
+| how hard it pushes, 1x / 3x | 2.17 / 2.42 | 1.75 / 1.63 | 1.04 / 2.07 |
+| learning share 0.3 | 0.58 | 0.33 | 0.00 |
+| lapses 0.2 | 1.81 | 1.21 | 1.08 |
+
+(the settings not in the table, reaction-time spread, correction time, aim error, how fast it fades, signal-dependent noise and tremor, move bits/s by at most 0.22 either way; the other end of each setting shown is in `results/twin_fixes.json`)
+
+That explains the missed-spikes failure in step 36. With clean decoders, top speed and how hard you push hardly matter, but with missed spikes they decide everything: 0.24 against 2.06 bits/s from top speed alone. Missed spikes slow the cursor (step 23), and whoever can push harder gets back over the hold's speed line. Those are exactly the two settings the probe game can't pin down. The game needs a block that makes people use their limits, something like a slow cursor with long reaches.
+
+It also shows a quirk in the step 34 learner. It picks up the decoder's lag within about 10 s whatever its learning window (80-100 ms by 10 s for windows of 15, 60 and 300 s), but the gain only as fast as the window (after 2 minutes a 300 s learner still thinks the gain is 0.78, against 0.20 for a 15 s one). So a slow learner thinks the decoder is fast and late, guesses the cursor is further along than it is, slows down, and falls under the speed line: 0.51 bits/s with a 300 s window, against 1.62 for the same person not learning at all. The twin's learning window stops at 100 s. Stark-Inbar et al. 2017 measured a learning rate of about 0.13 per trial, which I work out as a window of roughly 8 trials, so 100 s leaves plenty of room. Making the lag learn at the same pace as the gain would fix the quirk, but that changes step 34, so it's left for later.
+
+### Results
+
+Two twins, each trained on 4,000 simulated players with all 15 settings: one with perfect input as in step 36, one through the trackpad. Tested on people playing through the trackpad: 100 drawn from all the ranges, 30 whose learning stops halfway, and 30 who lapse on 1 target in 10.
+
+| Group | Condition | Mean bits/s | Twin, perfect-input training | Twin, trackpad training | Noise floor | Generic users |
+|---|---|---|---|---|---|---|
+| everyone | Wiener | 0.63 | 0.29 | 0.15 | 0.09 | 1.05 / 1.55 |
+| everyone | Kalman | 0.40 | 0.17 | 0.10 | 0.05 | 0.94 / 1.54 |
+| learning stops halfway | Wiener | 0.17 | 0.16 | 0.04 | 0.04 | 1.36 / 1.92 |
+| learning stops halfway | Kalman | 0.26 | 0.15 | 0.08 | 0.12 | 1.04 / 1.60 |
+| lapses | Wiener | 0.45 | 0.16 | 0.12 | 0.11 | 1.18 / 1.86 |
+| lapses | Kalman | 0.18 | 0.02 | 0.02 | 0.01 | 1.06 / 1.69 |
+
+(median absolute error in bits/s, means of three sessions)
+
+- **Training on the same device halves the error**, and the settings come back far better: stiffness R² 0.96 against 0.36, tremor 0.52 against -0.36, top speed 0.36 against 0.04.
+- **A twin trained on perfect input is confidently wrong about a trackpad user**: its 90% range for stiffness holds the truth 21% of the time, tremor 27%. The trackpad-trained twin's ranges hold it 89-99% of the time for all 15 settings (14 of 15 pass; the visual delay, at 99%, is still too cautious).
+- **Halfway learners and lapses are fixed**: with the new settings, the twin is at the noise floor for both, where step 36's twin was off by 1.12 bits/s for halfway learners.
+- **The general group still misses the criterion**: 1.7x the noise floor with Wiener and 2x with Kalman (allowed: 1.5x), though 7-15 times better than the generic users. Its people score lower (learning share and lapses drawn across their whole ranges, plus the trackpad), so the noise floor is small too.
+- **Missed spikes doesn't test anything here**: with share and lapses drawn across their ranges, most of these people score 0 bits/s with missed spikes, so every error is 0. It needs a group of people who can still use it, and the probe block for top speed and effort.
+- The model check flags 6% of the people who fit the model (allowed 10%).
+
+```bash
+python experiments/twin_fixes.py    # about 85 minutes on 10 cores
 ```
 
 ## Getting started
