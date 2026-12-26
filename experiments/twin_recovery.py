@@ -24,6 +24,7 @@ SESSION_S = 120
 SESSIONS = 3
 DRAWS = 20
 CHECK_GAMES = 10
+NAMES = tuple(n for n in twin.NAMES if n not in ("share", "lapse"))
 CONDITIONS = (("wiener", None), ("kalman", None), ("wiener", "30% missed spikes"))
 
 CRITERIA = {
@@ -127,35 +128,6 @@ class BurstyUser(SimulatedUser):
         return self.held.copy()
 
 
-class Device:
-    def __init__(self, user, rate, pixel, stale, rng):
-        self.user, self.dt, self.rate, self.pixel, self.stale, self.rng = user, user.dt, rate, pixel, stale, rng
-        self.time, self.hand, self.reported, self.shown = 0.0, np.zeros(2), np.zeros(2), None
-        self.last_event = 0.0
-
-    @property
-    def last_estimate(self):
-        return self.user.last_estimate
-
-    def step(self, cursor, target, bounds=None):
-        if self.shown is None or self.rng.random() >= self.stale:
-            self.shown = np.array(cursor, dtype=float)
-        velocity = self.user.step(self.shown, target, bounds)
-        t0, t1 = self.time, self.time + self.dt
-        events = np.arange(np.ceil(t0 * self.rate - 1e-9), np.floor(t1 * self.rate + 1e-9) + 1) / self.rate
-        events = events[(events > t0 + 1e-12) & (events <= t1 + 1e-12)]
-        if len(events):
-            at = self.hand + velocity * (events[-1] - t0)
-            seen = np.round(at / self.pixel) * self.pixel
-            command = (seen - self.reported) / self.dt
-            self.reported = seen
-        else:
-            command = np.zeros(2)
-        self.hand = self.hand + velocity * self.dt
-        self.time = t1
-        return command
-
-
 ODD = {
     "two learning speeds": TwoRateUser,
     "learning that stops halfway": PartialUser,
@@ -177,7 +149,7 @@ def build(person, seed, kind=None):
     user = twin.make_user(person, rng)
     if kind in DEVICES:
         rate, pixel, stale = DEVICES[kind]
-        return Device(user, rate, pixel, stale, np.random.default_rng([seed, 5]))
+        return twin.Device(user, rate, pixel, stale, np.random.default_rng([seed, 5]))
     return user
 
 
@@ -208,7 +180,7 @@ def bci_runs(pool, jobs):
 def setting_scores(fit, people, found):
     est = [fit.estimate(s) for s in found]
     out = {}
-    for n in twin.NAMES:
+    for n in fit.names:
         truth = np.array([twin.to_unit(n, p[n]) for p in people])
         got = np.array([twin.to_unit(n, e[n]["estimate"]) for e in est])
         inside = [e[n]["low"] - 1e-12 <= p[n] <= e[n]["high"] + 1e-12 for p, e in zip(people, est)]
@@ -265,12 +237,13 @@ def model_check(pool, fit, people_found, trials, tag):
 
 def main():
     t0 = time.perf_counter()
-    results = {"criteria": CRITERIA, "prior": {k: list(v) for k, v in twin.PRIOR.items()}, "train people": TRAIN,
+    results = {"criteria": CRITERIA, "prior": {k: list(twin.PRIOR[k]) for k in NAMES}, "train people": TRAIN,
                "test people": TEST, "BCI people": BCI_PEOPLE, "session s": SESSION_S, "sessions": SESSIONS,
                "conditions": [list(c) for c in CONDITIONS], "draws": DRAWS, "check games": CHECK_GAMES}
     rng = np.random.default_rng(2026)
-    test = twin.draw(rng, TEST)
-    odd = {k: twin.draw(np.random.default_rng([2026, i]), ODD_PEOPLE) for i, k in enumerate(list(ODD) + list(DEVICES))}
+    test = twin.draw(rng, TEST, NAMES)
+    odd = {k: twin.draw(np.random.default_rng([2026, i]), ODD_PEOPLE, NAMES)
+           for i, k in enumerate(list(ODD) + list(DEVICES))}
     generic = {"generic user (step 22)": user_params(),
                "generic adapting user (step 34)": {**user_params(), "adapt": ADAPT_S}}
 
@@ -278,7 +251,7 @@ def main():
         fits, found_by_scale = {}, {}
         for scale in SCALES:
             trials = probe.schedule(0, scale=scale)
-            fits[scale] = twin.TwinFit(trials, people=TRAIN, seed=int(scale * 10), pool=pool)
+            fits[scale] = twin.TwinFit(trials, people=TRAIN, seed=int(scale * 10), pool=pool, names=NAMES)
             found_by_scale[scale] = list(pool.map(probe_job, [(p, trials, seed_of(i, 1), None)
                                                               for i, p in enumerate(test)], chunksize=8))
             print(f"scale {scale}: trained and tested, {time.perf_counter() - t0:.0f} s", flush=True)

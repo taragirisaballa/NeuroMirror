@@ -7,14 +7,16 @@ FLOOR_S = 0.25
 RIDGE = 1e-4
 MAX_LAG_S = 0.4
 ARRIVED_M = 0.01
+LAPSE_S = (0.5, 1.5)
 
 
 class SimulatedUser:
     def __init__(self, stiffness=60.0, damping=15.0, reaction=0.25, reaction_sd=0.0, aim=0.0, aim_tau=0.2,
                  noise=0.0, tremor=0.0, max_speed=np.inf, delay=0.12, dt=0.02, rng=None, adapt=0.0, span=0.3,
-                 effort=None, correction=None):
+                 effort=None, correction=None, share=1.0, lapse=0.0):
         self.stiffness, self.damping, self.dt = stiffness, damping, dt
         self.reaction, self.reaction_sd, self.correction = reaction, reaction_sd, correction
+        self.share, self.lapse = share, lapse
         self.aim, self.aim_decay = aim, np.exp(-dt / aim_tau)
         self.noise, self.tremor, self.max_speed = noise, tremor, max_speed
         self.delay_steps = int(round(delay / dt))
@@ -50,11 +52,17 @@ class SimulatedUser:
 
     @property
     def gain(self):
-        return self.model[:, :2] if self.adapt else np.eye(2)
+        if not self.adapt:
+            return np.eye(2)
+        if self.share == 1.0:
+            return self.model[:, :2]
+        return np.eye(2) + self.share * (self.model[:, :2] - np.eye(2))
 
     @property
     def bias(self):
-        return self.model[:, 2] if self.adapt else np.zeros(2)
+        if not self.adapt:
+            return np.zeros(2)
+        return self.model[:, 2] if self.share == 1.0 else self.share * self.model[:, 2]
 
     def belief(self):
         if not self.adapt:
@@ -118,9 +126,13 @@ class SimulatedUser:
     def reaction_steps(self, mean=None):
         mean = self.reaction if mean is None else mean
         if self.reaction_sd <= 0:
-            return int(round(mean / self.dt))
-        shape = (self.reaction / self.reaction_sd) ** 2
-        return int(round(self.rng.gamma(shape, mean / shape) / self.dt))
+            steps = int(round(mean / self.dt))
+        else:
+            shape = (self.reaction / self.reaction_sd) ** 2
+            steps = int(round(self.rng.gamma(shape, mean / shape) / self.dt))
+        if self.lapse > 0 and self.rng.random() < self.lapse:
+            steps += int(round(self.rng.uniform(*LAPSE_S) / self.dt))
+        return steps
 
     def watch(self, target, estimate):
         if self.shown is None or np.any(target != self.shown):

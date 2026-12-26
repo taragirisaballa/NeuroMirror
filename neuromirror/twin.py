@@ -30,6 +30,8 @@ PRIOR = {
     "max_speed": (0.2, 0.8, "linear"),
     "adapt": (2.0, 100.0, "log"),
     "effort": (1.0, 3.0, "linear"),
+    "share": (0.3, 1.0, "linear"),
+    "lapse": (0.0, 0.2, "linear"),
 }
 NAMES = tuple(PRIOR)
 
@@ -67,8 +69,8 @@ def from_unit(name, u):
     return float(low + u * (high - low))
 
 
-def draw(rng, n):
-    return [{name: from_unit(name, u) for name, u in zip(NAMES, row)} for row in rng.uniform(size=(n, len(NAMES)))]
+def draw(rng, n, names=NAMES):
+    return [{name: from_unit(name, u) for name, u in zip(names, row)} for row in rng.uniform(size=(n, len(names)))]
 
 
 def settings(person):
@@ -79,6 +81,40 @@ def settings(person):
 
 def make_user(person, rng, cls=SimulatedUser, **extra):
     return cls(dt=DT, rng=rng, **settings(person), **extra)
+
+
+class Device:
+    def __init__(self, user, rate, pixel, stale, rng):
+        self.user, self.dt, self.rate, self.pixel, self.stale, self.rng = user, user.dt, rate, pixel, stale, rng
+        self.time, self.hand, self.reported, self.shown = 0.0, np.zeros(2), np.zeros(2), None
+
+    @property
+    def last_estimate(self):
+        return self.user.last_estimate
+
+    def step(self, cursor, target, bounds=None):
+        if self.shown is None or self.rng.random() >= self.stale:
+            self.shown = np.array(cursor, dtype=float)
+        velocity = self.user.step(self.shown, target, bounds)
+        t0, t1 = self.time, self.time + self.dt
+        events = np.arange(np.ceil(t0 * self.rate - 1e-9), np.floor(t1 * self.rate + 1e-9) + 1) / self.rate
+        events = events[(events > t0 + 1e-12) & (events <= t1 + 1e-12)]
+        if len(events):
+            seen = np.round((self.hand + velocity * (events[-1] - t0)) / self.pixel) * self.pixel
+            command = (seen - self.reported) / self.dt
+            self.reported = seen
+        else:
+            command = np.zeros(2)
+        self.hand = self.hand + velocity * self.dt
+        self.time = t1
+        return command
+
+
+def make_player(person, seed, cls=SimulatedUser, device=None, **extra):
+    user = make_user(person, np.random.default_rng(seed), cls=cls, **extra)
+    if device is None:
+        return user
+    return Device(user, device["rate"], device["pixel"], device["stale"], np.random.default_rng([seed, 5]))
 
 
 def signed_angle(went, wanted):
@@ -194,13 +230,12 @@ def vector(summary, keys):
 
 
 def play_person(job):
-    person, trials, seed, cls, extra = job
-    user = make_user(person, np.random.default_rng(seed), cls=cls, **extra)
-    return summaries(probe.play(user, trials))
+    person, trials, seed, cls, extra, device = job
+    return summaries(probe.play(make_player(person, seed, cls, device, **extra), trials))
 
 
-def play_many(people, trials, seeds, workers=None, cls=SimulatedUser, extra=None, pool=None):
-    jobs = [(p, trials, s, cls, extra or {}) for p, s in zip(people, seeds)]
+def play_many(people, trials, seeds, workers=None, cls=SimulatedUser, extra=None, pool=None, device=None):
+    jobs = [(p, trials, s, cls, extra or {}, device) for p, s in zip(people, seeds)]
     if pool is not None:
         return list(pool.map(play_person, jobs, chunksize=8))
     if workers == 1:
@@ -210,19 +245,20 @@ def play_many(people, trials, seeds, workers=None, cls=SimulatedUser, extra=None
 
 
 class TwinFit:
-    def __init__(self, trials, people=4000, seed=0, workers=None, held=0.2, neighbors=100, pool=None):
-        self.trials, self.neighbors = trials, neighbors
+    def __init__(self, trials, people=4000, seed=0, workers=None, held=0.2, neighbors=100, pool=None, device=None,
+                 names=NAMES):
+        self.trials, self.neighbors, self.device, self.names = trials, neighbors, device, tuple(names)
         rng = np.random.default_rng([seed, 1])
-        self.people = draw(rng, people)
+        self.people = draw(rng, people, self.names)
         seeds = [int(s) for s in rng.integers(2**31, size=people)]
-        found = play_many(self.people, trials, seeds, workers, pool=pool)
+        found = play_many(self.people, trials, seeds, workers, pool=pool, device=device)
         self.keys = tuple(found[0])
         X = np.vstack([vector(s, self.keys) for s in found])
-        Z = np.array([[to_unit(n, p[n]) for n in NAMES] for p in self.people])
+        Z = np.array([[to_unit(n, p[n]) for n in self.names] for p in self.people])
         cut = int(round(people * (1 - held)))
         self.models = [HistGradientBoostingRegressor(max_iter=600, learning_rate=0.05, early_stopping=True,
                                                      random_state=0).fit(X[:cut], Z[:cut, j])
-                       for j in range(len(NAMES))]
+                       for j in range(len(self.names))]
         self.held_predicted = self.predict_unit(X[cut:])
         self.held_residuals = Z[cut:] - self.held_predicted
         self.spread = self.held_predicted.std(axis=0) + 1e-9
@@ -241,7 +277,7 @@ class TwinFit:
     def estimate(self, summary):
         center, unit = self.samples(summary)
         out = {}
-        for j, name in enumerate(NAMES):
+        for j, name in enumerate(self.names):
             low, high = np.quantile(unit[:, j], [QUANTILES[0], QUANTILES[-1]])
             out[name] = {"estimate": from_unit(name, center[j]), "low": from_unit(name, low),
                          "high": from_unit(name, high)}
@@ -253,13 +289,14 @@ class TwinFit:
     def draws(self, summary, n, seed=0):
         _, unit = self.samples(summary)
         picked = np.random.default_rng(seed).choice(len(unit), size=min(n, len(unit)), replace=False)
-        return [{name: from_unit(name, u) for name, u in zip(NAMES, row)} for row in unit[picked]]
+        return [{name: from_unit(name, u) for name, u in zip(self.names, row)} for row in unit[picked]]
 
 
-def bci_session(person, calibration, decoder, seed, seconds, fault=None, hardened=False, cls=SimulatedUser, **extra):
-    rng = np.random.default_rng(seed)
+def bci_session(person, calibration, decoder, seed, seconds, fault=None, hardened=False, cls=SimulatedUser,
+                device=None, **extra):
     grid = calibration.grid
-    loop = ClosedLoop(make_user(person, rng, cls=cls, **extra), calibration.encoder.live(rng),
+    loop = ClosedLoop(make_player(person, seed, cls, device, **extra),
+                      calibration.encoder.live(np.random.default_rng([seed, 1])),
                       GridTask(grid_sequence(seed, grid, TARGETS), n=grid, spacing=WORKSPACE / grid, dt=DT), START,
                       decoder=calibration.chain(decoder, hardened).live(), fault=fault or Fault(),
                       fault_rng=np.random.default_rng([seed, 9]), keep_log=False)

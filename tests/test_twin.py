@@ -118,3 +118,41 @@ def test_a_bci_session_runs_a_person_through_the_simulated_implant():
     a = twin.bci_session(TYPICAL, cal, "wiener", seed=3, seconds=20)
     b = twin.bci_session(TYPICAL, cal, "wiener", seed=3, seconds=20)
     assert a == b and a["seconds"] == pytest.approx(20) and a["trials"] > 0
+
+
+def test_a_device_reports_whole_pixels_at_its_own_rate_and_sometimes_shows_a_stale_cursor():
+    class Steady:
+        dt, last_estimate = twin.DT, None
+
+        def __init__(self):
+            self.seen = []
+
+        def step(self, cursor, target, bounds=None):
+            self.seen.append(np.array(cursor))
+            return np.array([0.0311, -0.0123])
+
+    user = Steady()
+    device = twin.Device(user, rate=60.0, pixel=0.0005, stale=0.3, rng=np.random.default_rng(0))
+    commands = np.array([device.step(np.array([k * 1.0, 0.0]), None) for k in range(300)])
+    moves = commands * twin.DT / 0.0005
+    assert np.allclose(moves, np.round(moves))
+    total = commands.sum(axis=0) * twin.DT
+    assert np.allclose(total, [0.0311, -0.0123] * np.array(300 * twin.DT), atol=0.0005 + 0.0311 / 60)
+    shown = np.array([s[0] for s in user.seen])
+    stale = np.mean(shown != np.arange(300))
+    assert 0.2 < stale < 0.4 and np.all(shown <= np.arange(300))
+    fast = twin.Device(Steady(), rate=1000.0, pixel=1e-9, stale=0.0, rng=np.random.default_rng(0))
+    assert np.allclose([fast.step(np.zeros(2), None) for _ in range(5)], [0.0311, -0.0123], atol=1e-6)
+
+
+def test_a_fit_can_be_limited_to_some_settings_and_players_can_go_through_a_device():
+    trials = probe.schedule(0, scale=0.2)
+    names = tuple(n for n in twin.NAMES if n not in ("share", "lapse"))
+    device = {"rate": 60.0, "pixel": 0.12 / 720, "stale": 0.2}
+    fit = twin.TwinFit(trials, people=30, seed=0, workers=1, neighbors=5, names=names, device=device)
+    assert fit.names == names and all(set(p) == set(names) for p in fit.people)
+    s = twin.summaries(probe.play(twin.make_player(TYPICAL, 3, device=device), trials))
+    assert set(fit.estimate(s)) == set(names) and set(fit.draws(s, 3)[0]) == set(names)
+    assert isinstance(twin.make_player(TYPICAL, 3, device=device), twin.Device)
+    a = twin.summaries(probe.play(twin.make_player(TYPICAL, 3, device=device), trials))
+    assert a == s

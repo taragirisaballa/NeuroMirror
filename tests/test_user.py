@@ -343,3 +343,28 @@ def test_the_correction_time_keeps_the_reaction_spread_and_draws_the_same_random
     assert abs(slow.mean() - 0.3) < 0.005 and abs(fast.mean() - 0.15) < 0.005
     assert abs(slow.std() / slow.mean() - fast.std() / fast.mean()) < 0.03
     assert a.rng.random() == b.rng.random()
+
+
+def test_a_user_that_uses_half_of_what_it_learns_pushes_halfway_between():
+    full = SimulatedUser(adapt=10.0, rng=np.random.default_rng(0))
+    half = SimulatedUser(adapt=10.0, share=0.5, rng=np.random.default_rng(0))
+    learned = np.array([[0.4, 0.1, 0.02], [-0.1, 0.6, -0.01]])
+    full.model, half.model = learned.copy(), learned.copy()
+    assert np.allclose(full.gain, learned[:, :2]) and np.allclose(full.bias, learned[:, 2])
+    assert np.allclose(half.gain, (np.eye(2) + learned[:, :2]) / 2) and np.allclose(half.bias, learned[:, 2] / 2)
+    assert np.allclose(SimulatedUser(share=0.5).gain, np.eye(2))
+
+
+def test_lapses_add_a_pause_to_some_reactions_and_none_means_no_extra_random_numbers():
+    zero = SimulatedUser(reaction=0.3, reaction_sd=0.05, lapse=0.0, rng=np.random.default_rng(1))
+    rng, shape = np.random.default_rng(1), (0.3 / 0.05) ** 2
+    expected = [int(round(rng.gamma(shape, 0.3 / shape) / zero.dt)) for _ in range(50)]
+    assert [zero.reaction_steps() for _ in range(50)] == expected
+    assert zero.rng.random() == rng.random()
+    lapsing = SimulatedUser(reaction=0.3, reaction_sd=0.0, lapse=0.25, rng=np.random.default_rng(2))
+    waits = np.array([lapsing.reaction_steps() for _ in range(4000)]) * lapsing.dt
+    paused = waits > 0.3 + 1e-9
+    assert abs(paused.mean() - 0.25) < 0.03
+    assert waits[paused].min() >= 0.3 + 0.5 - 1e-9 and waits[paused].max() <= 0.3 + 1.5 + 1e-9
+    assert waits[paused].max() > 0.3 + 1.4 and abs(waits[paused].mean() - 0.3 - 1.0) < 0.05
+    assert np.allclose(waits[~paused], 0.3)
