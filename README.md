@@ -1632,6 +1632,79 @@ The session file is the game's own log: every step's cursor, target, hand comman
 
 First thing it showed: with the cursor running 100 ms behind, the plain simulated user times out on 24-28 of the 30 trials (three game seeds), and the adapting one from step 34 gets all 30. A lag is exactly what the adapting user was built to learn, so the lag block should tell the two apart.
 
+## A digital twin, part 2: does the fit work? (step 36)
+
+Before anyone real plays, the fitting has to prove itself on people whose settings I know. So: draw simulated people with hidden settings, let each one play the probe game, fit a twin from the game alone, and check the twin against the truth. The pass criteria were written into `experiments/twin_recovery.py` and pushed before the run (commit 3a1f676), so they couldn't be bent to fit the results.
+
+### How the fit works
+
+- **The settings and their ranges.** 13 settings, each with a range drawn from published studies (a research pass for values with page numbers): reaction time 180-450 ms (initial reaction times are about 290-350 ms; Wong et al. 2017, Honda et al. 2012), correction time 80-300 ms (corrections to a moved target come at about 110-170 ms; Brenner & Smeets 1997, Prablanc & Martin 1992, Day & Lyon 2000), visual delay 60-260 ms in 20 ms steps (corrections to a cursor jump come at about 117-160 ms; Saunders & Knill 2003 and 2005, Franklin et al. 2014), plus stiffness, damping, aim error and how fast it fades, two kinds of motor noise, top speed, how hard it pushes, and the learning window (2-100 s).
+- **What it measures from a game.** 197 numbers: reaction-time percentiles, speed, path straightness, overshoot and hold jitter from plain reaches; the average sideways hand movement every 20 ms for half a second after each kind of jump; and learning curves in bins of 5 trials through the gain, rotation and lag blocks and their washouts.
+- **The fit.** 4,000 simulated people play the game, and a gradient-boosted regression learns to go from the 197 measurements back to the 13 settings. The ranges come from 800 more people it never trained on: for a new person, take the 100 of those whose fitted settings look most like theirs, and use how wrong the fit was for them (the residuals, kept together so settings that trade off stay linked). This is regression-adjusted simulation-based inference (Beaumont et al. 2002) with a boosted regression instead of a linear one. It's also where a twin's random draws come from.
+- **A model check.** The twin plays the game 10 times. If the person's measurements sit far outside the twin's spread (average squared z-score above the 95th percentile of people who fit the model), the twin says it doesn't look like them.
+
+### Results: 200 hidden people
+
+| Setting | Recovered (R²) | 90% range holds the truth |
+|---|---|---|
+| reaction time | 0.97 | 93% |
+| reaction time spread | 0.69 | 88% |
+| correction time | 0.90 | 93% |
+| visual delay | 1.00 | 100% |
+| stiffness (as a frequency) | 0.98 | 92% |
+| damping | 0.95 | 88% |
+| aim error | 0.65 | 91% |
+| how fast aim error fades | 0.25 | 92% |
+| signal-dependent noise | 0.08 | 92% |
+| tremor | 0.93 | 96% |
+| top speed | 0.40 | 90% |
+| learning window | 0.90 | 86% |
+| how hard it pushes | -0.01 | 86% |
+
+Everything that matters for bits/s comes back well except top speed. The ones that don't come back are the ones that barely matter, and their ranges say so (they stay wide). The visual delay is recovered exactly every time, which makes its range too cautious rather than too tight.
+
+The real test is predicting a person's BCI performance. For 100 of the hidden people: three 2-minute sessions as themselves, three more as themselves on other seeds (the noise floor: how much a person differs from themselves), three as their twin, and three as each generic user NeuroMirror had before (the step 22 user, and the adapting step 34 one), all through decoders calibrated the usual way on the 4x4 grid.
+
+| Condition | Mean bits/s | Twin's error | Noise floor | Generic users' error | Twin vs truth, rank correlation |
+|---|---|---|---|---|---|
+| Wiener | 1.53 | 0.14 | 0.13 | 0.74 / 0.67 | 0.93 |
+| Kalman | 0.94 | 0.18 | 0.13 | 0.55 / 0.94 | 0.88 |
+| Wiener, 30% missed spikes | 1.02 | 0.24 | 0.10 | 0.93 / 0.60 | 0.87 |
+
+(errors are the median absolute difference in bits/s, means of three sessions)
+
+- **With clean decoders the twin is as good as it can be**: its error is about the same as the person's own session-to-session noise, and 3-5 times smaller than assuming everyone is the generic user. It also puts people in the right order.
+- **With missed spikes it's 2.4 times the noise floor.** Still 2.5 times better than the generic users, but it fails the criterion. Missed spikes slow the cursor toward the hold's speed line (step 23), where small differences in the settings the game can't pin down get magnified. Not shown yet; next on the list.
+- **The twin's own 90% ranges for a session** (from 20 random draws) hold a real session 83-86% of the time: a little too narrow.
+- **Game length barely matters.** Half the game (128 trials, about 2.5 minutes) predicts almost as well (errors 0.20 / 0.18 / 0.21), and twice the game no better (0.17 / 0.17 / 0.28).
+- The model check flags 6% of people who fit the model (criterion: at most 10%).
+
+### People the model doesn't describe
+
+Real people won't match the model, so 30 each of eight kinds were built differently, and the twin (still the plain model) was fit to them:
+
+| Kind of person | Twin's error, Wiener / Kalman / missed spikes | Model check flags |
+|---|---|---|
+| getting tired (tremor doubles and top speed drops 20% over 5 minutes) | 0.14 / 0.17 / 0.15 | 20% |
+| attention lapses (1 in 10 targets, an extra 0.5-1.5 s) | 0.37 / 0.18 / 0.36 | 7% |
+| two learning speeds (Smith et al. 2006) | 0.33 / 0.30 / 0.40 | 37% |
+| learning that stops halfway (uses half of what it learns) | 1.12 / 0.48 / 0.80 | 33% |
+| moving in bursts (a new push every 100 ms) | 1.25 / 0.62 / 0.98 | 97% |
+| mouse: 125 Hz, 0.17 mm pixels | 0.35 / 0.22 / 0.42 | 30% |
+| trackpad: 60 Hz, 0.17 mm pixels, 20% late frames | 0.46 / 0.15 / 0.55 | 73% |
+| coarse: 60 Hz, 0.5 mm pixels, 20% late frames | 0.39 / 0.20 / 0.41 | 93% |
+
+What that says:
+- **Tiredness is harmless.**
+- **Bursts break the twin, but the check nearly always catches it**, mostly from how quickly speed peaks.
+- **Learning that stops halfway is the worst case: the twin thinks they'll do about 1 bit/s better than they do, and the check catches only a third.** That matters, because it's what people actually do. The automatic part of adapting to a rotation stops at about 12-25 degrees however big the rotation is (Morehead et al. 2017; Kim et al. 2018), and people make up the rest by deliberately aiming off. The model needs a setting for how much of what it learns it uses.
+- **Attention lapses double the error and the check misses them.** A blind spot.
+- **The input device matters.** Pixel steps, the input rate and late frames make the twin 2.5-3.5 times worse on the Wiener decoder, because the twin was trained on people with perfect input. A twin has to be trained on simulated players that go through the same device as the person.
+
+```bash
+python experiments/twin_recovery.py    # about 2 hours on 10 cores
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.

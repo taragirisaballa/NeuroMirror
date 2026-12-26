@@ -1,0 +1,815 @@
+{
+ "criteria": {
+  "every setting's 90% range holds the truth for this share of test people": [
+   0.85,
+   0.95
+  ],
+  "twin's bits/s error, at most this many times the noise floor": 1.5,
+  "twin's bits/s error, at most this share of the generic user's": 0.5,
+  "model check flags at most this share of people who fit the model": 0.1
+ },
+ "prior": {
+  "reaction": [
+   0.18,
+   0.45,
+   "linear"
+  ],
+  "reaction_sd": [
+   0.02,
+   0.1,
+   "linear"
+  ],
+  "correction": [
+   0.08,
+   0.3,
+   "linear"
+  ],
+  "delay": [
+   0.06,
+   0.26,
+   "steps"
+  ],
+  "omega": [
+   4.0,
+   14.0,
+   "linear"
+  ],
+  "zeta": [
+   0.6,
+   1.6,
+   "linear"
+  ],
+  "aim": [
+   0.0,
+   0.4,
+   "linear"
+  ],
+  "aim_tau": [
+   0.05,
+   0.5,
+   "log"
+  ],
+  "noise": [
+   0.0,
+   0.5,
+   "linear"
+  ],
+  "tremor": [
+   0.02,
+   1.0,
+   "log"
+  ],
+  "max_speed": [
+   0.2,
+   0.8,
+   "linear"
+  ],
+  "adapt": [
+   2.0,
+   100.0,
+   "log"
+  ],
+  "effort": [
+   1.0,
+   3.0,
+   "linear"
+  ]
+ },
+ "train people": 4000,
+ "test people": 200,
+ "BCI people": 100,
+ "session s": 120,
+ "sessions": 3,
+ "conditions": [
+  [
+   "wiener",
+   null
+  ],
+  [
+   "kalman",
+   null
+  ],
+  [
+   "wiener",
+   "30% missed spikes"
+  ]
+ ],
+ "draws": 20,
+ "check games": 10,
+ "settings": {
+  "reaction": {
+   "R2": 0.9664978624910345,
+   "range holds the truth": 0.93,
+   "range width (share of prior)": 0.18376439349762377
+  },
+  "reaction_sd": {
+   "R2": 0.689514436063222,
+   "range holds the truth": 0.875,
+   "range width (share of prior)": 0.47203751518302617
+  },
+  "correction": {
+   "R2": 0.8956928484074032,
+   "range holds the truth": 0.93,
+   "range width (share of prior)": 0.2664602932220794
+  },
+  "delay": {
+   "R2": 0.9995045384279996,
+   "range holds the truth": 1.0,
+   "range width (share of prior)": 0.0004545454545454547
+  },
+  "omega": {
+   "R2": 0.9774692015187385,
+   "range holds the truth": 0.925,
+   "range width (share of prior)": 0.13978451128504318
+  },
+  "zeta": {
+   "R2": 0.9456611477344853,
+   "range holds the truth": 0.88,
+   "range width (share of prior)": 0.1910386635871165
+  },
+  "aim": {
+   "R2": 0.6539436832078896,
+   "range holds the truth": 0.91,
+   "range width (share of prior)": 0.5201846873732481
+  },
+  "aim_tau": {
+   "R2": 0.2535517587381807,
+   "range holds the truth": 0.92,
+   "range width (share of prior)": 0.7660859796709494
+  },
+  "noise": {
+   "R2": 0.08183593876281003,
+   "range holds the truth": 0.92,
+   "range width (share of prior)": 0.8430782005783053
+  },
+  "tremor": {
+   "R2": 0.9292171265116765,
+   "range holds the truth": 0.955,
+   "range width (share of prior)": 0.26117710540741157
+  },
+  "max_speed": {
+   "R2": 0.3983004338650801,
+   "range holds the truth": 0.9,
+   "range width (share of prior)": 0.6906364463605764
+  },
+  "adapt": {
+   "R2": 0.9031303223714731,
+   "range holds the truth": 0.865,
+   "range width (share of prior)": 0.2554074458061289
+  },
+  "effort": {
+   "R2": -0.014229984867138556,
+   "range holds the truth": 0.865,
+   "range width (share of prior)": 0.8752803803885645
+  }
+ },
+ "prediction": {
+  "wiener": {
+   "truth mean bits/s": 1.5312840640010057,
+   "twin error (median |twin - truth|)": 0.13565592345862898,
+   "rank correlation twin vs truth": 0.9314611461146113,
+   "noise floor (median |repeat - truth|)": 0.1302296865202841,
+   "generic user (step 22) error": 0.7379682236149425,
+   "generic adapting user (step 34) error": 0.6728533803548001
+  },
+  "kalman": {
+   "truth mean bits/s": 0.9389560398112472,
+   "twin error (median |twin - truth|)": 0.17906581896539053,
+   "rank correlation twin vs truth": 0.8814041404140414,
+   "noise floor (median |repeat - truth|)": 0.13022968652028394,
+   "generic user (step 22) error": 0.5480499307728619,
+   "generic adapting user (step 34) error": 0.9441652272720588
+  },
+  "wiener, 30% missed spikes": {
+   "truth mean bits/s": 1.0246905834371005,
+   "twin error (median |twin - truth|)": 0.23875442528718682,
+   "rank correlation twin vs truth": 0.8673267326732673,
+   "noise floor (median |repeat - truth|)": 0.09767226489021302,
+   "generic user (step 22) error": 0.9333127533953682,
+   "generic adapting user (step 34) error": 0.6023123001563133
+  }
+ },
+ "prediction ranges": {
+  "wiener": {
+   "90% range holds a real session": 0.8566666666666667,
+   "range width bits/s": 0.8766085773896616
+  },
+  "kalman": {
+   "90% range holds a real session": 0.8633333333333333,
+   "range width bits/s": 0.9376537429460445
+  },
+  "wiener, 30% missed spikes": {
+   "90% range holds a real session": 0.8333333333333334,
+   "range width bits/s": 1.1142777552891796
+  }
+ },
+ "game length": {
+  "0.5": {
+   "trials": 128,
+   "settings R2": {
+    "reaction": 0.9208328171258466,
+    "reaction_sd": 0.6247385703705615,
+    "correction": 0.7905722143159454,
+    "delay": 0.999009076855999,
+    "omega": 0.9540907140461699,
+    "zeta": 0.9353710796928394,
+    "aim": 0.5540335671006889,
+    "aim_tau": 0.23381949691389792,
+    "noise": 0.08233612351831088,
+    "tremor": 0.885232586045416,
+    "max_speed": 0.45367856583746524,
+    "adapt": 0.9232606921493365,
+    "effort": 0.01117708484740998
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.5312840640010057,
+     "twin error (median |twin - truth|)": 0.19534452978042605,
+     "rank correlation twin vs truth": 0.9229162916291629,
+     "noise floor (median |repeat - truth|)": 0.1302296865202841
+    },
+    "kalman": {
+     "truth mean bits/s": 0.9389560398112472,
+     "twin error (median |twin - truth|)": 0.18449205590373563,
+     "rank correlation twin vs truth": 0.8438883888388838,
+     "noise floor (median |repeat - truth|)": 0.13022968652028394
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 1.0246905834371005,
+     "twin error (median |twin - truth|)": 0.21162324059546134,
+     "rank correlation twin vs truth": 0.8992139213921392,
+     "noise floor (median |repeat - truth|)": 0.09767226489021302
+    }
+   }
+  },
+  "1.0": {
+   "trials": 255,
+   "settings R2": {
+    "reaction": 0.9664978624910345,
+    "reaction_sd": 0.689514436063222,
+    "correction": 0.8956928484074032,
+    "delay": 0.9995045384279996,
+    "omega": 0.9774692015187385,
+    "zeta": 0.9456611477344853,
+    "aim": 0.6539436832078896,
+    "aim_tau": 0.2535517587381807,
+    "noise": 0.08183593876281003,
+    "tremor": 0.9292171265116765,
+    "max_speed": 0.3983004338650801,
+    "adapt": 0.9031303223714731,
+    "effort": -0.014229984867138556
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.5312840640010057,
+     "twin error (median |twin - truth|)": 0.13565592345862898,
+     "rank correlation twin vs truth": 0.9314611461146113,
+     "noise floor (median |repeat - truth|)": 0.1302296865202841
+    },
+    "kalman": {
+     "truth mean bits/s": 0.9389560398112472,
+     "twin error (median |twin - truth|)": 0.17906581896539053,
+     "rank correlation twin vs truth": 0.8814041404140414,
+     "noise floor (median |repeat - truth|)": 0.13022968652028394
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 1.0246905834371005,
+     "twin error (median |twin - truth|)": 0.23875442528718682,
+     "rank correlation twin vs truth": 0.8673267326732673,
+     "noise floor (median |repeat - truth|)": 0.09767226489021302
+    }
+   }
+  },
+  "2.0": {
+   "trials": 510,
+   "settings R2": {
+    "reaction": 0.9668767897555982,
+    "reaction_sd": 0.7811611192406078,
+    "correction": 0.9099160234518712,
+    "delay": 0.9995045384279996,
+    "omega": 0.9759432918291281,
+    "zeta": 0.9549321220854319,
+    "aim": 0.6677134402603317,
+    "aim_tau": 0.2980929055375432,
+    "noise": 0.05007648906382689,
+    "tremor": 0.9343192514120596,
+    "max_speed": 0.4497070694740495,
+    "adapt": 0.9342329198588203,
+    "effort": 0.01921725493425952
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.5312840640010057,
+     "twin error (median |twin - truth|)": 0.1682133450887,
+     "rank correlation twin vs truth": 0.9302970297029702,
+     "noise floor (median |repeat - truth|)": 0.1302296865202841
+    },
+    "kalman": {
+     "truth mean bits/s": 0.9389560398112472,
+     "twin error (median |twin - truth|)": 0.16821334508870006,
+     "rank correlation twin vs truth": 0.8596819681968195,
+     "noise floor (median |repeat - truth|)": 0.13022968652028394
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 1.0246905834371005,
+     "twin error (median |twin - truth|)": 0.2821643207939486,
+     "rank correlation twin vs truth": 0.8814761476147613,
+     "noise floor (median |repeat - truth|)": 0.09767226489021302
+    }
+   }
+  }
+ },
+ "model check": {
+  "threshold (95th percentile, first half of the well-fit people)": 6.271112101760353,
+  "flagged, second half of the well-fit people": 0.06
+ },
+ "people who don't fit the model": {
+  "two learning speeds": {
+   "settings R2": {
+    "reaction": 0.9497598358857557,
+    "reaction_sd": 0.6059017981345189,
+    "correction": 0.9117003785315346,
+    "delay": 0.9870200108166577,
+    "omega": 0.9545508402852305,
+    "zeta": 0.9082913310995834,
+    "aim": 0.7878311847570627,
+    "aim_tau": 0.12368686925672934,
+    "noise": 0.12964293298934082,
+    "tremor": 0.9284023059632406,
+    "max_speed": 0.42204059769406577,
+    "adapt": 0.40724356964229014,
+    "effort": -0.053149110474099315
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.4144390952619732,
+     "twin error (median |twin - truth|)": 0.33100045323905514,
+     "rank correlation twin vs truth": 0.921690767519466
+    },
+    "kalman": {
+     "truth mean bits/s": 0.8421519728311697,
+     "twin error (median |twin - truth|)": 0.29844303160898394,
+     "rank correlation twin vs truth": 0.7357063403781979
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 0.8790503840119166,
+     "twin error (median |twin - truth|)": 0.401541533437542,
+     "rank correlation twin vs truth": 0.7303670745272525
+    }
+   },
+   "flagged by the model check": 0.36666666666666664,
+   "most surprising measurements": [
+    [
+     "lag washout path efficiency trials 6-10",
+     4
+    ],
+    [
+     "lag overshoot trials 26-30",
+     4
+    ],
+    [
+     "lag path efficiency trials 6-10",
+     4
+    ],
+    [
+     "peak speed slope",
+     3
+    ],
+    [
+     "gain peak hand speed per metre trials 16-20",
+     3
+    ]
+   ]
+  },
+  "learning that stops halfway": {
+   "settings R2": {
+    "reaction": 0.9713298630074014,
+    "reaction_sd": 0.7248857830588147,
+    "correction": 0.9372270788922741,
+    "delay": 0.9951683040747302,
+    "omega": 0.9675770760156827,
+    "zeta": 0.9342931998356248,
+    "aim": 0.8027169827390221,
+    "aim_tau": 0.3390772722422526,
+    "noise": 0.23914671670648502,
+    "tremor": 0.9154752916065277,
+    "max_speed": 0.39055713449096197,
+    "adapt": 0.752543716652095,
+    "effort": -0.046816789954408966
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 0.3190627319746957,
+     "twin error (median |twin - truth|)": 1.1178048092991042,
+     "rank correlation twin vs truth": 0.7446051167964404
+    },
+    "kalman": {
+     "truth mean bits/s": 0.3168922371993576,
+     "twin error (median |twin - truth|)": 0.47750885057437475,
+     "rank correlation twin vs truth": 0.6823136818687431
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 0.003979240421453122,
+     "twin error (median |twin - truth|)": 0.8030830668750844,
+     "rank correlation twin vs truth": -0.2676307007786429
+    }
+   },
+   "flagged by the model check": 0.3333333333333333,
+   "most surprising measurements": [
+    [
+     "rotation signed initial error trials 21-25",
+     4
+    ],
+    [
+     "rotation signed initial error trials 16-20",
+     3
+    ],
+    [
+     "gain peak cursor speed per metre trials 16-20",
+     3
+    ],
+    [
+     "gain peak cursor speed per metre trials 6-10",
+     3
+    ],
+    [
+     "rotation acquire trials 1-5",
+     2
+    ]
+   ]
+  },
+  "attention lapses": {
+   "settings R2": {
+    "reaction": 0.8069239159255039,
+    "reaction_sd": 0.21337791352264557,
+    "correction": 0.7917663649188541,
+    "delay": 1.0,
+    "omega": 0.9689508636070496,
+    "zeta": 0.9382542724479269,
+    "aim": 0.6540549036623393,
+    "aim_tau": -0.1293458621751744,
+    "noise": -0.25996872556840867,
+    "tremor": 0.9164168071384893,
+    "max_speed": 0.21641322338671376,
+    "adapt": 0.9077196523950474,
+    "effort": 0.045889340697195524
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.190154635143706,
+     "twin error (median |twin - truth|)": 0.3744103487458165,
+     "rank correlation twin vs truth": 0.9497219132369298
+    },
+    "kalman": {
+     "truth mean bits/s": 0.763652411789776,
+     "twin error (median |twin - truth|)": 0.18449205590373563,
+     "rank correlation twin vs truth": 0.8593993325917685
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 0.8247880146284651,
+     "twin error (median |twin - truth|)": 0.35813163793078095,
+     "rank correlation twin vs truth": 0.828698553948832
+    }
+   },
+   "flagged by the model check": 0.06666666666666667,
+   "most surprising measurements": [
+    [
+     "acquire q0.9",
+     11
+    ],
+    [
+     "onset q0.9",
+     7
+    ],
+    [
+     "hold jitter median",
+     4
+    ],
+    [
+     "target jump 300 ms",
+     3
+    ],
+    [
+     "target jump 320 ms",
+     2
+    ]
+   ]
+  },
+  "getting tired": {
+   "settings R2": {
+    "reaction": 0.9433397479210662,
+    "reaction_sd": 0.6333320593832894,
+    "correction": 0.799673625024137,
+    "delay": 0.9968304278922345,
+    "omega": 0.9675651293047198,
+    "zeta": 0.921314179547368,
+    "aim": 0.20803387504607063,
+    "aim_tau": 0.06969920304885224,
+    "noise": 0.05168430576686822,
+    "tremor": 0.9015378471938407,
+    "max_speed": 0.5915092409462113,
+    "adapt": 0.826630542044192,
+    "effort": -0.07793332758684701
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.5728852138616518,
+     "twin error (median |twin - truth|)": 0.1410821603969744,
+     "rank correlation twin vs truth": 0.935928809788654
+    },
+    "kalman": {
+     "truth mean bits/s": 0.9477827185642889,
+     "twin error (median |twin - truth|)": 0.17363958202704527,
+     "rank correlation twin vs truth": 0.8540600667408231
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 1.066074683820213,
+     "twin error (median |twin - truth|)": 0.1465083973353194,
+     "rank correlation twin vs truth": 0.9007786429365963
+    }
+   },
+   "flagged by the model check": 0.2,
+   "most surprising measurements": [
+    [
+     "lag path efficiency trials 16-20",
+     5
+    ],
+    [
+     "rotation washout signed initial error trials 11-15",
+     4
+    ],
+    [
+     "lag path efficiency trials 21-25",
+     4
+    ],
+    [
+     "lag washout acquire trials 11-15",
+     4
+    ],
+    [
+     "gain washout peak cursor speed per metre trials 16-20",
+     4
+    ]
+   ]
+  },
+  "moving in bursts": {
+   "settings R2": {
+    "reaction": -0.07361831189889134,
+    "reaction_sd": -0.11237823301469496,
+    "correction": 0.2597677397094268,
+    "delay": -0.20933892969569756,
+    "omega": -0.2955248769151113,
+    "zeta": -4.118318088313584,
+    "aim": -0.48461139449727586,
+    "aim_tau": -1.1987130099210166,
+    "noise": -0.011317803699279816,
+    "tremor": -1.708981265221114,
+    "max_speed": 0.5795234396597202,
+    "adapt": 0.04292828500292967,
+    "effort": 0.03533292041841152
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 0.8048918125211995,
+     "twin error (median |twin - truth|)": 1.2480344958193879,
+     "rank correlation twin vs truth": 0.10478309232480533
+    },
+    "kalman": {
+     "truth mean bits/s": 0.2090909966909003,
+     "twin error (median |twin - truth|)": 0.624017247909694,
+     "rank correlation twin vs truth": 0.5959955506117909
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 0.7249452549629143,
+     "twin error (median |twin - truth|)": 0.9821488858404748,
+     "rank correlation twin vs truth": 0.5016685205784205
+    }
+   },
+   "flagged by the model check": 0.9666666666666667,
+   "most surprising measurements": [
+    [
+     "time to peak median",
+     14
+    ],
+    [
+     "cursor jump 420 ms",
+     5
+    ],
+    [
+     "cursor jump 480 ms",
+     5
+    ],
+    [
+     "cursor jump 500 ms",
+     5
+    ],
+    [
+     "acquire q0.9",
+     5
+    ]
+   ]
+  },
+  "mouse, 125 Hz, 1 px = 0.17 mm": {
+   "settings R2": {
+    "reaction": 0.8754584919409997,
+    "reaction_sd": 0.5331142585873205,
+    "correction": 0.7365873048600529,
+    "delay": 1.0,
+    "omega": 0.7835247004292936,
+    "zeta": 0.865352041653052,
+    "aim": 0.4938572803573944,
+    "aim_tau": 0.2623369896780442,
+    "noise": 0.08164053501320145,
+    "tremor": 0.8127555031735683,
+    "max_speed": 0.3864409375181108,
+    "adapt": 0.745059276544753,
+    "effort": -0.002677327648043404
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.4835331789435682,
+     "twin error (median |twin - truth|)": 0.35270540099243575,
+     "rank correlation twin vs truth": 0.9123470522803115
+    },
+    "kalman": {
+     "truth mean bits/s": 1.090311875478155,
+     "twin error (median |twin - truth|)": 0.21704947753380666,
+     "rank correlation twin vs truth": 0.8273637374860956
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 0.9803401401943598,
+     "twin error (median |twin - truth|)": 0.4178202442525778,
+     "rank correlation twin vs truth": 0.8771968854282535
+    }
+   },
+   "flagged by the model check": 0.3,
+   "most surprising measurements": [
+    [
+     "peak speed slope",
+     6
+    ],
+    [
+     "time to peak median",
+     4
+    ],
+    [
+     "target jump 420 ms",
+     4
+    ],
+    [
+     "hold jitter median",
+     3
+    ],
+    [
+     "cursor jump 200 ms",
+     3
+    ]
+   ]
+  },
+  "trackpad, 60 Hz, 1 px = 0.17 mm, 20% stale frames": {
+   "settings R2": {
+    "reaction": 0.8733425104273568,
+    "reaction_sd": 0.2824018653281064,
+    "correction": 0.8229156243065338,
+    "delay": 0.9742464708126669,
+    "omega": 0.3873249602024623,
+    "zeta": 0.7115086607610949,
+    "aim": 0.6411146633828217,
+    "aim_tau": 0.36765807377109805,
+    "noise": -0.10303359582663196,
+    "tremor": -1.2318998415120972,
+    "max_speed": 0.026588363315091623,
+    "adapt": 0.871993965909276,
+    "effort": -0.032059794194731595
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.4209505795879873,
+     "twin error (median |twin - truth|)": 0.4558039028209937,
+     "rank correlation twin vs truth": 0.8206896551724139
+    },
+    "kalman": {
+     "truth mean bits/s": 0.8993083352484053,
+     "twin error (median |twin - truth|)": 0.14650839733531962,
+     "rank correlation twin vs truth": 0.8709677419354839
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 0.919928035614117,
+     "twin error (median |twin - truth|)": 0.5534761677112068,
+     "rank correlation twin vs truth": 0.7543937708565073
+    }
+   },
+   "flagged by the model check": 0.7333333333333333,
+   "most surprising measurements": [
+    [
+     "peak speed slope",
+     9
+    ],
+    [
+     "cursor jump 280 ms",
+     4
+    ],
+    [
+     "hold jitter median",
+     4
+    ],
+    [
+     "acquire q0.5",
+     4
+    ],
+    [
+     "cursor jump 240 ms",
+     3
+    ]
+   ]
+  },
+  "coarse, 60 Hz, 1 px = 0.5 mm, 20% stale frames": {
+   "settings R2": {
+    "reaction": 0.8758036988028929,
+    "reaction_sd": 0.48660782498974686,
+    "correction": 0.8879919749771416,
+    "delay": 0.9936447410231967,
+    "omega": 0.30045276407325006,
+    "zeta": 0.7130702048691846,
+    "aim": 0.5385204510898973,
+    "aim_tau": 0.1497278559896692,
+    "noise": -0.09788130049364563,
+    "tremor": -1.5947547855928779,
+    "max_speed": -0.5061249502211342,
+    "adapt": 0.8334305200348533,
+    "effort": -0.11224761900116764
+   },
+   "prediction": {
+    "wiener": {
+     "truth mean bits/s": 1.4535080012180583,
+     "twin error (median |twin - truth|)": 0.39068905956085176,
+     "rank correlation twin vs truth": 0.7988876529477197
+    },
+    "kalman": {
+     "truth mean bits/s": 0.9774461471605755,
+     "twin error (median |twin - truth|)": 0.19534452978042588,
+     "rank correlation twin vs truth": 0.8901001112347052
+    },
+    "wiener, 30% missed spikes": {
+     "truth mean bits/s": 1.047263729100617,
+     "twin error (median |twin - truth|)": 0.4069677703758874,
+     "rank correlation twin vs truth": 0.7303670745272525
+    }
+   },
+   "flagged by the model check": 0.9333333333333333,
+   "most surprising measurements": [
+    [
+     "time to peak median",
+     11
+    ],
+    [
+     "peak speed slope",
+     6
+    ],
+    [
+     "cursor jump 160 ms",
+     5
+    ],
+    [
+     "acquire q0.5",
+     4
+    ],
+    [
+     "hold jitter median",
+     4
+    ]
+   ]
+  }
+ },
+ "passed": {
+  "ranges": {
+   "reaction": true,
+   "reaction_sd": true,
+   "correction": true,
+   "delay": false,
+   "omega": true,
+   "zeta": true,
+   "aim": true,
+   "aim_tau": true,
+   "noise": true,
+   "tremor": false,
+   "max_speed": true,
+   "adapt": true,
+   "effort": true
+  },
+  "wiener": {
+   "near the noise floor": true,
+   "beats the generic users": true
+  },
+  "kalman": {
+   "near the noise floor": true,
+   "beats the generic users": true
+  },
+  "wiener, 30% missed spikes": {
+   "near the noise floor": false,
+   "beats the generic users": true
+  },
+  "model check": true
+ },
+ "minutes": 131.1502284500001
+}
