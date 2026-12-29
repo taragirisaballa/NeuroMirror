@@ -26,6 +26,7 @@ DRAWS = 20
 CHECK_GAMES = 10
 NAMES = tuple(n for n in twin.NAMES if n not in ("share", "lapse"))
 CONDITIONS = (("wiener", None), ("kalman", None), ("wiener", "30% missed spikes"))
+GAME = {"blocks": probe.BLOCKS[:8], "hand_limit": None}
 
 CRITERIA = {
     "every setting's 90% range holds the truth for this share of test people": (0.85, 0.95),
@@ -250,13 +251,13 @@ def main():
     with ProcessPoolExecutor(WORKERS, initializer=start) as pool:
         fits, found_by_scale = {}, {}
         for scale in SCALES:
-            trials = probe.schedule(0, scale=scale)
+            trials = probe.schedule(0, scale=scale, **GAME)
             fits[scale] = twin.TwinFit(trials, people=TRAIN, seed=int(scale * 10), pool=pool, names=NAMES)
             found_by_scale[scale] = list(pool.map(probe_job, [(p, trials, seed_of(i, 1), None)
                                                               for i, p in enumerate(test)], chunksize=8))
             print(f"scale {scale}: trained and tested, {time.perf_counter() - t0:.0f} s", flush=True)
 
-        fit, trials, found = fits[1.0], probe.schedule(0), found_by_scale[1.0]
+        fit, trials, found = fits[1.0], probe.schedule(0, **GAME), found_by_scale[1.0]
         est, results["settings"] = setting_scores(fit, test, found)
         for n, r in results["settings"].items():
             print(f"  {n:12s} R2 {r['R2']:5.2f}  range holds truth {r['range holds the truth']:.0%}", flush=True)
@@ -293,7 +294,8 @@ def main():
             twins = [fits[scale].person(s) for s in found_by_scale[scale][:BCI_PEOPLE]]
             bits = twin_bits if scale == 1.0 else person_sessions(pool, twins, 12)
             results["game length"][str(scale)] = {
-                "trials": len(probe.schedule(0, scale=scale)), "settings R2": {n: r["R2"] for n, r in scores.items()},
+                "trials": len(probe.schedule(0, scale=scale, **GAME)),
+                "settings R2": {n: r["R2"] for n, r in scores.items()},
                 "prediction": prediction_scores(truth, repeat, bits)}
             print(f"scale {scale}: {json.dumps({n: round(r['R2'], 2) for n, r in scores.items()})}", flush=True)
 

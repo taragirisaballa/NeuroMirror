@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from neuromirror.playback import GRID, REPLAY_DECODERS, SOURCES, ReplaySession
+from neuromirror.probe import HALF_WIDTH, HOLD_S, SESSIONS, TIMEOUT_S, LiveProbe
 from neuromirror.realtime import promote_current_thread
 from neuromirror.simulator import (DECODER_LABELS, DECODERS, DRIVERS, DT, FAULT_LABELS, Calibration, Session, Timeline,
                                    advance, snapshot)
@@ -19,7 +20,7 @@ GRIDS = (2, 10)
 RESYNC_S = 1.0
 CLIENT_BACKLOG = 500
 SESSION_COMMANDS = ("fault", "decoder", "hardening", "driver", "hand", "source")
-MODES = ("simulate", "replay")
+MODES = ("simulate", "replay", "probe")
 HISTORY_SLICE = 50
 
 
@@ -64,10 +65,32 @@ def lane_commands(lanes):
             for lane in lanes]
 
 
+class ProbeLane:
+    def __init__(self, session):
+        self.session = session
+
+    def command(self, command):
+        self.session.command(command)
+
+    def step(self):
+        return self.session.step()
+
+
+def describe_probe(lanes):
+    game = lanes[0].session.game
+    low, high = game.bounds
+    return {"type": "session", "protocol": PROTOCOL, "mode": "probe", "dt": game.dt,
+            "workspace": {"low": [float(x) for x in low], "high": [float(x) for x in high]},
+            "target": {"size": 2 * HALF_WIDTH, "hold": HOLD_S, "timeout": TIMEOUT_S},
+            "trials": len(game.trials), "lanes": lane_commands(lanes)}
+
+
 def describe(lanes):
     session = lanes[0].session
     if session.kind == "replay":
         return describe_replay(lanes)
+    if session.kind == "probe":
+        return describe_probe(lanes)
     cal, task = session.calibration, session.task
     low, high = task.bounds
     decoders = []
@@ -106,8 +129,10 @@ def describe_replay(lanes):
 
 class Live:
     def __init__(self, make_calibration, seed=0, grid=4, decoder="wiener", hardened=False, speed=1.0, paused=False,
-                 realtime=False, clock=time.monotonic, make_recording=None, mode="simulate", adapting=False):
-        self.make_calibration, self.make_recording = make_calibration, make_recording
+                 realtime=False, clock=time.monotonic, make_recording=None, mode="simulate", adapting=False,
+                 sessions=SESSIONS, probe_trials=None):
+        self.make_calibration, self.make_recording, self.sessions = make_calibration, make_recording, sessions
+        self.probe_trials = probe_trials
         self.clock, self.realtime = clock, realtime
         self.promoted = False
         self.config = {"mode": mode, "seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened,
@@ -159,6 +184,12 @@ class Live:
         return self.recording
 
     async def load(self, config):
+        if config["mode"] == "probe":
+            self.lanes, self.config = [ProbeLane(LiveProbe(self.probe_trials, self.sessions))], config
+            self.paused = True
+            self.pacer.reset(self.clock(), 1.0)
+            self.changed.set()
+            return
         cal = await self.calibration(config["seed"], config["grid"])
         race = [config["race"]] if config["race"] else []
         if config["mode"] == "replay":
@@ -204,6 +235,21 @@ class Live:
             self.paused = True
             self.broadcast(self.state())
 
+    @property
+    def probing(self):
+        return self.config["mode"] == "probe"
+
+    def ended(self):
+        if self.probing:
+            return "the probe game is over; reset to play again"
+        return "the replay has reached the end of the recording; rewind or reset"
+
+    def pause(self):
+        if self.probing and not self.paused:
+            self.lanes[0].session.pause()
+        self.paused = True
+        self.broadcast(self.state())
+
     async def run(self):
         while True:
             if self.paused or self.loading or not self.lanes:
@@ -244,11 +290,15 @@ class Live:
                 except ValueError as error:
                     raise RequestError(str(error)) from None
             elif kind == "pause":
-                self.paused = True
-                self.broadcast(self.state())
+                self.pause()
+            elif kind in ("step", "speed", "history", "rewind") and self.probing:
+                raise RequestError("a probe game runs in real time at normal speed: it can't be stepped, sped up, "
+                                   "replayed or rewound")
             elif kind == "resume":
                 if self.lanes[0].session.done:
-                    raise RequestError("the replay has reached the end of the recording; rewind or reset")
+                    raise RequestError(self.ended())
+                if self.probing:
+                    self.lanes[0].session.resume()
                 self.paused = False
                 self.pacer.reset(self.clock())
                 self.changed.set()
@@ -257,7 +307,7 @@ class Live:
                 if not self.paused:
                     raise RequestError("pause before stepping")
                 if self.lanes[0].session.done:
-                    raise RequestError("the replay has reached the end of the recording; rewind or reset")
+                    raise RequestError(self.ended())
                 self.advance(0.0)
             elif kind == "speed":
                 value = number(message, "value", float)
@@ -331,6 +381,8 @@ class Live:
                     raise RequestError("a replay has no simulated user to adapt: reset with adapting false")
                 if config["race"] and config["driver"] == "human":
                     raise RequestError("a race is between simulated users; reset without race to drive")
+                if config["race"] and config["mode"] == "probe":
+                    raise RequestError("a probe game has one player; reset with race null")
                 try:
                     await self.load(config)
                 except Exception as error:
@@ -381,6 +433,8 @@ class Live:
         finally:
             self.clients.pop(websocket, None)
             sender.cancel()
+            if self.probing and not self.clients and not self.paused:
+                self.pause()
 
     async def forward(self, websocket, queue):
         try:

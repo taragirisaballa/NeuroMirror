@@ -230,15 +230,97 @@ def simulate(args):
         raise ValueError("a replay decodes with wiener or kalman")
     if args.replay and args.adapting:
         raise ValueError("a replay has no simulated user to adapt")
+    if args.replay and args.probe:
+        raise ValueError("choose one of --replay and --probe")
     import uvicorn
 
     print("fitting the encoding model and calibrating the decoders...", flush=True)
     app = create_app(mc_rtt_calibrations(path), seed=args.seed, grid=args.grid, decoder=args.decoder,
                      hardened=args.hardened, paused=args.paused, realtime=True, make_recording=mc_rtt_recording(path),
-                     mode="replay" if args.replay else "simulate", adapting=args.adapting)
+                     mode="replay" if args.replay else "probe" if args.probe else "simulate", adapting=args.adapting)
     print(f"serving ws://127.0.0.1:{args.port}/live (Ctrl+C to stop)", flush=True)
     with quiet_gc():
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
+TWIN_UNITS = {"reaction": "s", "reaction_sd": "s", "correction": "s", "delay": "s", "omega": "rad/s", "zeta": "",
+              "aim": "", "aim_tau": "s", "noise": "", "tremor": "m/s2", "max_speed": "m/s", "adapt": "s",
+              "effort": "x top speed", "share": "", "lapse": "per target"}
+
+
+def file_hash(path):
+    import hashlib
+
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def twin_train(args):
+    from . import twin
+
+    out = Path(args.out or f"data/twin/{args.device}.npz")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    print(f"simulating {args.people} players through the probe game ({args.device}); this takes a while...",
+          flush=True)
+    started = time.perf_counter()
+    fit = twin.train(args.people, args.device, args.seed, args.workers)
+    fit.save(out)
+    print(f"saved {out} in {(time.perf_counter() - started) / 60:.1f} min "
+          f"(model check limit {fit.surprise_limit:.2f})", flush=True)
+
+
+def twin_fit(args):
+    import datetime
+    import json
+    from concurrent.futures import ProcessPoolExecutor
+
+    from . import mc_rtt, probe, twin
+
+    data = Path(args.data) if args.data else mc_rtt.PATH
+    if not data.exists():
+        raise OSError(f"{data} not found; MC_RTT comes from https://dandiarchive.org/dandiset/000129")
+    if args.draws < 2:
+        raise ValueError("--draws must be at least 2 to give a range")
+    training = Path(args.training)
+    if not training.exists():
+        raise OSError(f"{training} not found; make it with: neuromirror twin train")
+    session = probe.load(args.session)
+    fit = twin.TwinFit.load(training)
+    print("fitting the encoding model, calibrating the decoders and running the twin's sessions...", flush=True)
+    with ProcessPoolExecutor(args.workers, initializer=twin.start_worker, initargs=(data, args.calibration_seed)) as pool:
+        result = twin.report(fit, session, pool, draws=args.draws, seed=args.seed)
+    result.update({"made": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                   "session": {"path": str(args.session), "sha256": file_hash(args.session)},
+                   "training": {"path": str(training), "sha256": file_hash(training), "players": len(fit.people)},
+                   "calibration seed": args.calibration_seed})
+    out = Path(args.out) if args.out else Path(args.session).with_name(Path(args.session).stem + "-twin.json")
+    out.write_text(json.dumps(result, indent=1))
+    print("\n".join(twin_lines(result)))
+    print(f"\nsaved {out}")
+
+
+def twin_lines(result):
+    from .twin import DEVICES
+
+    device = next((k for k, v in DEVICES.items() if v == result["training device"]), "a custom device")
+    lines = [f"your twin, trained on {result['training']['players']} simulated players"
+             f" ({'no input device' if not result['training device'] else 'through a simulated ' + device})", "",
+             f"  {'setting':12s} {'estimate':>9s}   90% range"]
+    for name, r in result["settings"].items():
+        lines.append(f"  {name:12s} {r['estimate']:9.3g}   {r['low']:.3g} to {r['high']:.3g} {TWIN_UNITS.get(name, '')}")
+    if result["push limit"]:
+        r = result["push limit"]
+        lines.append(f"  {'push limit':12s} {r['estimate']:9.3g}   {r['low']:.3g} to {r['high']:.3g} m/s")
+    check = result["model check"]
+    if check["fits the model"]:
+        lines += ["", f"model check: the twin plays like you (surprise {check['score']:.2f}, limit {check['limit']:.2f})"]
+    else:
+        lines += ["", f"model check: you play in a way the twin can't copy (surprise {check['score']:.2f}, "
+                      f"limit {check['limit']:.2f}); its predictions may be off. Least like you:"]
+        lines += [f"    {name}: {z:+.1f} sd" for name, z in check["worst"]]
+    lines += ["", "predicted bits/s in Drive mode (2 minute sessions):"]
+    for c, r in result["predictions"].items():
+        lines.append(f"  {c:28s} {r['bits per second']:5.2f}   90% range {r['low']:.2f} to {r['high']:.2f}")
+    return lines
 
 
 def main(argv=None):
@@ -280,7 +362,25 @@ def main(argv=None):
     sim.add_argument("--paused", action="store_true", help="start paused")
     sim.add_argument("--replay", action="store_true", help="start by replaying the last third of the recording")
     sim.add_argument("--adapting", action="store_true", help="the simulated user learns how the decoder behaves")
+    sim.add_argument("--probe", action="store_true", help="start with the probe game for a digital twin")
     sim.add_argument("--port", type=int, default=8770)
+    tw = commands.add_parser("twin", help="make a digital twin from a probe game session")
+    tw_commands = tw.add_subparsers(dest="twin_command", required=True)
+    train = tw_commands.add_parser("train", help="simulate players and train a twin model (once per device)")
+    train.add_argument("--people", type=int, default=8000)
+    train.add_argument("--device", choices=["trackpad", "mouse", "none"], default="trackpad")
+    train.add_argument("--seed", type=int, default=0)
+    train.add_argument("--workers", type=int, default=None)
+    train.add_argument("--out", default=None, help="default: data/twin/<device>.npz")
+    fit = tw_commands.add_parser("fit", help="fit a twin to a probe session and predict its Drive mode bits/s")
+    fit.add_argument("session", help="a probe session file")
+    fit.add_argument("--training", default="data/twin/trackpad.npz", help="made by neuromirror twin train")
+    fit.add_argument("--data", default=None, help="the MC_RTT NWB file (default: data/raw/dandi/000129/...)")
+    fit.add_argument("--calibration-seed", type=int, default=0, help="the Drive mode session's seed")
+    fit.add_argument("--draws", type=int, default=20, help="twins drawn for the prediction ranges")
+    fit.add_argument("--seed", type=int, default=0)
+    fit.add_argument("--workers", type=int, default=None)
+    fit.add_argument("--out", default=None, help="default: next to the session, ending in -twin.json")
     watch = commands.add_parser("monitor", help="watch NeuroMirror streams live")
     watch.add_argument("--name", default="NeuroMirror", help="stream name prefix")
     watch.add_argument("--seconds", type=float, default=None)
@@ -296,6 +396,11 @@ def main(argv=None):
             serve_view(args)
         elif args.command == "simulate":
             simulate(args)
+        elif args.command == "twin":
+            if args.twin_command == "train":
+                twin_train(args)
+            else:
+                twin_fit(args)
         else:
             monitor(args.name, args.seconds)
     except (OSError, ValueError, TimeoutError, RecordingError, SessionError, ReplayError) as error:

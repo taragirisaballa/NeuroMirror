@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from twin_recovery import CRITERIA, prediction_scores, rank_corr, seed_of, setting_scores  # noqa: E402
+from twin_recovery import CRITERIA, GAME, prediction_scores, rank_corr, seed_of, setting_scores  # noqa: E402
 
 from neuromirror import mc_rtt, probe, twin  # noqa: E402
 from neuromirror.closed_loop import ClosedLoop  # noqa: E402
@@ -116,7 +116,7 @@ def model_check(pool, fit, found, trials, tag, device):
 
 def main():
     t0 = time.perf_counter()
-    trials = probe.schedule(0)
+    trials = probe.schedule(0, **GAME)
     results = {"criteria": CRITERIA, "prior": {k: list(v) for k, v in twin.PRIOR.items()}, "train people": TRAIN,
                "trackpad": TRACKPAD, "session s": SESSION_S, "sessions": SESSIONS,
                "conditions": [list(c) for c in CONDITIONS]}

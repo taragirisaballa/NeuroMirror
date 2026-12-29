@@ -1,9 +1,11 @@
 import json
+import time
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from neuromirror import probe
 from neuromirror.playback import Recording, ReplaySession
 from neuromirror.server import Pacer, create_app
 from neuromirror.simulator import DECODERS, FAULTS, Calibration, Session
@@ -434,3 +436,95 @@ def test_adapting_must_be_true_or_false_and_a_replay_refuses_it(server, replay):
     replay_ws, _ = replay
     replay_ws.send_json({"type": "reset", "adapting": True})
     assert "no simulated user to adapt" in replay_ws.receive_json()["message"]
+
+
+SHORT_GAME = [{"block": "baseline", "gain": 1.0, "rotation": 0.0, "lag": 0.0, "hand limit": 0.44, "start": start,
+               "target": target, "event": None, "side": 1.0, "jumped target": None}
+              for start, target in (([0.0, 0.06], [0.03, 0.06]), ([0.03, 0.06], [0.03, 0.09]))]
+
+
+@pytest.fixture
+def probing(tmp_path):
+    app = create_app(make_calibration, mode="probe", sessions=tmp_path, probe_trials=SHORT_GAME)
+    with TestClient(app) as client:
+        with client.websocket_connect("/live") as ws:
+            hello = [ws.receive_json(), ws.receive_json()]
+            yield app, ws, hello, tmp_path
+
+
+def test_probe_mode_describes_the_game_and_starts_paused(probing):
+    _, _, (session, state), _ = probing
+    assert session["mode"] == "probe" and session["trials"] == 2 and session["lanes"] == [{"commands": []}]
+    assert session["target"] == {"size": pytest.approx(0.02), "hold": 0.44, "timeout": 5.0}
+    assert session["workspace"] == {"low": [-0.06, 0.0], "high": [0.06, 0.12]}
+    assert state["paused"] and state["step"] == 0 and not state["done"]
+
+
+@pytest.mark.parametrize("request_, words", [
+    ({"type": "step"}, "real time"),
+    ({"type": "speed", "value": 2.0}, "real time"),
+    ({"type": "history", "first": 1, "last": 1}, "real time"),
+    ({"type": "rewind", "step": 0}, "real time"),
+    ({"type": "fault", "id": "delay", "on": True}, "only takes hand moves"),
+    ({"type": "source", "name": "recording"}, "only takes hand moves"),
+    ({"type": "hand", "move": [2.0, 0.0]}, "hand needs move"),
+    ({"type": "reset", "race": {"decoder": "wiener"}}, "one player"),
+])
+def test_bad_probe_requests_get_an_error(probing, request_, words):
+    _, ws, _, _ = probing
+    ws.send_json(request_)
+    error = ws.receive_json()
+    assert error["type"] == "error" and words in error["message"]
+
+
+def test_a_person_plays_the_probe_game_over_the_server_and_the_session_is_saved(probing):
+    _, ws, _, folder = probing
+    ws.send_json({"type": "resume"})
+    frames = []
+    while True:
+        message = ws.receive_json()
+        if message["type"] == "state":
+            if message["done"]:
+                break
+            continue
+        frames.append(message)
+        assert message["type"] == "frame" and len(frames) < 1000
+        if message["target"] is not None:
+            gap = np.array(message["target"]) - np.array(message["cursor"])
+            distance = np.hypot(*gap)
+            if distance > 1e-4:
+                ws.send_json({"type": "hand", "move": list(gap / distance * min(0.2, distance / 0.02) * 0.02)})
+    assert frames[-1]["done"] and frames[-1]["saved"] == str(folder / "probe-1.json")
+    assert [f["outcome"] for f in frames if f["outcome"]] == ["acquired", "acquired"]
+    session = probe.load(folder / "probe-1.json")
+    assert [o["acquired"] for o in session["outcomes"]] == [True, True] and session["paused trials"] == []
+    ws.send_json({"type": "resume"})
+    error = ws.receive_json()
+    assert error["type"] == "error" and "probe game is over" in error["message"]
+    ws.send_json({"type": "reset", "mode": "probe"})
+    session, state = ws.receive_json(), ws.receive_json()
+    assert session["mode"] == "probe" and state["step"] == 0 and state["paused"]
+
+
+def test_leaving_the_page_pauses_the_probe_game_and_marks_the_trial(probing):
+    app, ws, _, _ = probing
+    ws.send_json({"type": "resume"})
+    assert ws.receive_json()["type"] == "state"
+    while ws.receive_json()["step"] < 3:
+        pass
+    ws.close()
+    live = app.state.live
+    deadline = time.monotonic() + 3.0
+    while not live.paused and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert live.paused and live.lanes[0].session.paused_trials == {0}
+
+
+def test_simulate_mode_can_reset_into_the_probe_game_and_back(server):
+    _, ws, _ = server
+    ws.send_json({"type": "reset", "mode": "probe"})
+    session, state = ws.receive_json(), ws.receive_json()
+    assert session["mode"] == "probe" and state["paused"]
+    ws.send_json({"type": "reset", "mode": "simulate"})
+    session, state = ws.receive_json(), ws.receive_json()
+    assert session["mode"] == "simulate" and session["grid"]["n"] == 4

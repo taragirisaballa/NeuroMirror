@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from neuromirror import probe
-from neuromirror.simulator import user_params
+from neuromirror.simulator import MAX_SPEED, user_params
 from neuromirror.user import SimulatedUser
 
 
@@ -196,3 +196,87 @@ def test_a_cursor_jump_at_the_edge_stays_on_the_screen():
     while game.jump_step is None:
         game.step(np.array([0.1, 0.0]))
     assert np.isclose(game.cursor[1], 0.12)
+
+
+def test_the_default_game_ends_with_a_slow_cursor_block_and_the_older_game_is_its_first_part():
+    trials = probe.schedule(3)
+    slow = [t for t in trials if t["block"] == "slow cursor"]
+    assert len(slow) == 40 and trials[-40:] == slow and {t["gain"] for t in slow} == {0.15}
+    assert {t["hand limit"] for t in trials} == {MAX_SPEED}
+    older = probe.schedule(3, blocks=probe.BLOCKS[:8])
+    assert len(older) == 255 and older == trials[:255]
+    assert {t["hand limit"] for t in probe.schedule(3, hand_limit=None)} == {None}
+
+
+def test_the_hand_limit_caps_the_cursor_like_drive_mode_but_the_log_keeps_the_real_hand():
+    fast, slow = np.array([0.6, 0.8]), np.array([0.1, -0.2])
+    game = probe.ProbeGame([trial(**{"hand limit": 0.44}, target=[0.05, 0.11])])
+    for command in (fast, slow, fast):
+        game.step(command)
+    assert np.allclose(game.log["command"], [fast, slow, fast])
+    applied = np.array(game.log["applied"])
+    assert np.allclose(applied[[0, 2]], fast * 0.44) and np.allclose(applied[1], slow)
+    free = probe.ProbeGame([trial(target=[0.05, 0.11])])
+    free.step(fast)
+    assert np.allclose(free.log["applied"][0], fast)
+    session = game.session()
+    assert probe.check(session)
+    session["trials"][0]["hand limit"] = None
+    with pytest.raises(ValueError, match="does not match its commands"):
+        probe.check(session)
+
+
+def short_game():
+    return [trial(block="baseline", start=[0.0, 0.06], target=[0.03, 0.06]),
+            trial(block="baseline", start=[0.03, 0.06], target=[0.03, 0.09])]
+
+
+def drive(live, speed=0.2, steps=400):
+    frames = []
+    while not live.done and len(frames) < steps:
+        gap = live.game.target - live.game.cursor
+        distance = np.hypot(*gap)
+        if distance > 1e-4:
+            live.command({"type": "hand", "move": list(gap / distance * min(speed, distance / probe.DT) * probe.DT)})
+        frames.append(live.step())
+    return frames
+
+
+def test_a_live_probe_turns_hand_moves_into_the_game_and_saves_the_finished_session(tmp_path):
+    live = probe.LiveProbe(short_game(), tmp_path)
+    live.command({"type": "hand", "move": [0.001, 0.0]})
+    live.command({"type": "hand", "move": [0.0005, 0.0]})
+    first = live.step()
+    assert np.allclose(live.game.log["command"][0], [0.0015 / probe.DT, 0.0])
+    assert first["step"] == 1 and first["trial"] == 1 and first["trials"] == 2 and first["saved"] is None
+    assert first["target"] == [0.03, 0.06] and first["event"] is None and first["outcome"] is None
+    frames = drive(live)
+    assert live.done and frames[-1]["done"] and frames[-1]["target"] is None
+    assert [f["outcome"] for f in frames if f["outcome"]] == ["acquired", "acquired"]
+    assert frames[-1]["saved"] == str(tmp_path / "probe-1.json")
+    session = probe.load(tmp_path / "probe-1.json")
+    assert session["paused trials"] == [] and session["device"]["input"] == "live"
+    assert session["device"]["hand messages per second"] > 0 and session["device"]["median move m"] > 0
+    with pytest.raises(RuntimeError, match="over"):
+        live.step()
+    again = probe.LiveProbe(short_game(), tmp_path)
+    drive(again)
+    assert again.saved == tmp_path / "probe-2.json"
+
+
+def test_a_live_probe_takes_only_hand_moves_and_marks_trials_interrupted_by_a_pause(tmp_path):
+    live = probe.LiveProbe(short_game(), tmp_path)
+    with pytest.raises(ValueError, match="only takes hand moves"):
+        live.command({"type": "fault", "id": "delay", "on": True})
+    with pytest.raises(ValueError, match="hand needs move"):
+        live.command({"type": "hand", "move": [float("nan"), 0.0]})
+    live.pause()
+    assert live.paused_trials == set()
+    live.step()
+    live.command({"type": "hand", "move": [0.01, 0.0]})
+    live.pause()
+    live.resume()
+    live.step()
+    assert live.paused_trials == {0} and np.allclose(live.game.log["command"][1], 0.0)
+    drive(live)
+    assert probe.load(live.saved)["paused trials"] == [0]

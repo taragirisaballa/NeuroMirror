@@ -4,6 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
+from neuromirror.simulator import MAX_SPEED
+
 DT = 0.02
 CENTER = np.array([0.0, 0.06])
 HALF_SCREEN = 0.06
@@ -21,6 +23,7 @@ CURSOR_JUMP_M = 0.015
 CURSOR_JUMP_AT = 1 / 3
 JUMP_SHARE = 0.25
 FORMAT = "neuromirror probe session 1"
+SESSIONS = Path("data/twin/sessions")
 EVENTS = (None, "target jump", "cursor jump")
 
 BLOCKS = (
@@ -32,6 +35,7 @@ BLOCKS = (
     ("rotation washout", 20, {}),
     ("lag", 30, {"lag": 0.1}),
     ("lag washout", 15, {}),
+    ("slow cursor", 40, {"gain": 0.15}),
 )
 
 
@@ -61,11 +65,11 @@ def jumped(here, target, side):
     return side, None
 
 
-def schedule(seed=0, scale=1.0):
+def schedule(seed=0, scale=1.0, blocks=BLOCKS, hand_limit=MAX_SPEED):
     rng = np.random.default_rng(seed)
     here = CENTER.copy()
     trials = []
-    for block, count, settings in BLOCKS:
+    for block, count, settings in blocks:
         n = max(1, int(round(count * scale)))
         events = [0] * n
         if settings.get("jumps"):
@@ -80,7 +84,8 @@ def schedule(seed=0, scale=1.0):
                 if event != "target jump" or moved is not None:
                     break
             trial = {"block": block, "gain": settings.get("gain", 1.0), "rotation": settings.get("rotation", 0.0),
-                     "lag": settings.get("lag", 0.0), "start": here.tolist(), "target": target.tolist(),
+                     "lag": settings.get("lag", 0.0), "hand limit": hand_limit, "start": here.tolist(),
+                     "target": target.tolist(),
                      "event": event, "side": side, "jumped target": None if moved is None else moved.tolist()}
             trials.append(trial)
             here = np.array(trial["jumped target"] or trial["target"])
@@ -131,7 +136,9 @@ class ProbeGame:
         self.log["target"].append(self.target.copy())
         self.log["command"].append(command.copy())
         self.log["trial"].append(self.index)
-        self.commands.append(command)
+        limit = trial.get("hand limit")
+        speed = np.hypot(*command)
+        self.commands.append(command * (limit / speed) if limit is not None and speed > limit else command)
         lag = self.lags[self.index]
         source = self.commands[-1 - lag] if len(self.commands) > lag else np.zeros(2)
         applied = trial["gain"] * rotation(trial["rotation"]) @ source
@@ -164,6 +171,81 @@ class ProbeGame:
         steps = {k: np.asarray(v).tolist() for k, v in self.log.items()}
         return {"format": FORMAT, "dt": self.dt, "device": device or {}, "trials": self.trials,
                 "outcomes": self.outcomes, "steps": steps}
+
+
+def next_path(folder):
+    folder = Path(folder)
+    taken = [int(p.stem.split("-")[1]) for p in folder.glob("probe-*.json") if p.stem.split("-")[1].isdigit()]
+    return folder / f"probe-{max(taken, default=0) + 1}.json"
+
+
+class LiveProbe:
+    kind = "probe"
+
+    def __init__(self, trials=None, folder=SESSIONS, dt=DT):
+        self.game = ProbeGame(schedule(0) if trials is None else trials, dt)
+        self.folder = Path(folder)
+        self.moved = np.zeros(2)
+        self.commands, self.timing = [], {}
+        self.messages, self.sizes = 0, []
+        self.paused_trials = set()
+        self.saved = None
+
+    @property
+    def steps(self):
+        return self.game.steps
+
+    @property
+    def done(self):
+        return self.game.done
+
+    def command(self, command):
+        from neuromirror.simulator import check as check_command
+
+        if not isinstance(command, dict) or command.get("type") != "hand":
+            raise ValueError("a probe game only takes hand moves")
+        command = check_command(command)
+        move = np.array(command["move"])
+        self.moved = self.moved + move
+        self.messages += 1
+        size = float(np.hypot(*move))
+        if size > 0:
+            self.sizes.append(size)
+
+    def pause(self):
+        if not self.done and self.game.trial_steps > 0:
+            self.paused_trials.add(self.game.index)
+
+    def resume(self):
+        self.moved = np.zeros(2)
+
+    def device(self):
+        seconds = self.game.steps * self.game.dt
+        return {"input": "live", "hand messages per second": self.messages / seconds if seconds else None,
+                "median move m": float(np.median(self.sizes)) if self.sizes else None}
+
+    def session(self):
+        return {**self.game.session(self.device()), "paused trials": sorted(self.paused_trials)}
+
+    def step(self):
+        if self.done:
+            raise RuntimeError("the probe game is over")
+        velocity, self.moved = self.moved / self.game.dt, np.zeros(2)
+        trials = len(self.game.outcomes)
+        self.game.step(velocity)
+        event = EVENTS[self.game.log["event"][-1]]
+        outcome = None
+        if len(self.game.outcomes) > trials:
+            outcome = "acquired" if self.game.outcomes[-1]["acquired"] else "timeout"
+        if self.done and self.saved is None:
+            self.saved = next_path(self.folder)
+            save(self.session(), self.saved)
+        return {"step": self.game.steps, "time": self.game.steps * self.game.dt,
+                "cursor": [float(x) for x in self.game.cursor],
+                "target": None if self.done else [float(x) for x in self.game.target],
+                "trial": min(self.game.index + 1, len(self.game.trials)), "trials": len(self.game.trials),
+                "hold": 0.0 if self.done else self.game.held / self.game.hold_steps, "event": event,
+                "outcome": outcome, "done": self.done, "saved": None if self.saved is None else str(self.saved)}
 
 
 def play(user, trials, max_steps=None, device=None):
