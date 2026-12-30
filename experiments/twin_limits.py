@@ -9,8 +9,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from twin_recovery import ODD, rank_corr, setting_scores  # noqa: E402
 
-from neuromirror import probe, twin  # noqa: E402
-from neuromirror.simulator import ADAPT_S, MAX_SPEED, user_params  # noqa: E402
+from neuromirror import mc_rtt, probe, twin  # noqa: E402
+from neuromirror.closed_loop import ClosedLoop  # noqa: E402
+from neuromirror.loop_faults import Fault, MissedSpikes  # noqa: E402
+from neuromirror.simulator import ADAPT_S, MAX_SPEED, START, TARGETS, WORKSPACE, Calibration, user_params  # noqa: E402
+from neuromirror.tasks import GridTask, grid_sequence  # noqa: E402
 from neuromirror.twin import seed_of  # noqa: E402
 from neuromirror.user import SimulatedUser  # noqa: E402
 
@@ -240,5 +243,52 @@ def passed(results):
     return out
 
 
+def learned_gains(seeds=3, seconds=120):
+    from twin_fixes import TYPICAL
+
+    cal = Calibration(mc_rtt.fit_encoder(), seed=0, grid=4)
+    cal.prepare()
+    out = {}
+    for decoder in ("wiener", "kalman"):
+        for fault in (None, 0.3):
+            gains = []
+            for seed in range(seeds):
+                user = twin.make_user(TYPICAL, np.random.default_rng(seed))
+                loop = ClosedLoop(user, cal.encoder.live(np.random.default_rng([seed, 1])),
+                                  GridTask(grid_sequence(seed, 4, TARGETS), n=4, spacing=WORKSPACE / 4, dt=twin.DT),
+                                  START, decoder=cal.chain(decoder).live(),
+                                  fault=MissedSpikes(fault) if fault else Fault(),
+                                  fault_rng=np.random.default_rng([seed, 9]), keep_log=False)
+                loop.run(int(round(seconds / twin.DT)))
+                gains.append(float(np.mean(np.diag(np.array(user.belief()["gain"])))))
+            out[f"{decoder}{', 30% missed spikes' if fault else ''}"] = gains
+    return out
+
+
+def scorers(results):
+    people = results["per person"]
+    truth, bits = np.array(people["truth bits"]), np.array(people["twin bits"])
+    out = {}
+    for j, c in enumerate(results["conditions"]):
+        t, b = truth[:, j].mean(axis=1), bits[:, j].mean(axis=1)
+        scoring = t > 0
+        noise = truth[:, j].std(axis=1, ddof=1) / np.sqrt(truth.shape[2])
+        out[c] = {"agree on who scores zero": float(np.mean(scoring == (b > 0))),
+                  "people who score": int(scoring.sum()),
+                  "their twin error (mean |twin - truth|)": float(np.mean(np.abs(b - t)[scoring])),
+                  "their expected noise floor (mean |repeat - truth|)": float(
+                      np.mean(noise[scoring]) * 2 / np.sqrt(np.pi))}
+    return out
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--gains"]:
+        for c, gains in learned_gains().items():
+            print(f"{c:28s} learned gain per seed: " + ", ".join(f"{g:.3f}" for g in gains))
+        sys.exit(0)
+    if sys.argv[1:] == ["--scorers"]:
+        for c, row in scorers(json.loads(OUT.read_text())).items():
+            print(f"{c:28s} " + "  ".join(f"{k} {v:.3f}" if isinstance(v, float) else f"{k} {v}"
+                                         for k, v in row.items()))
+        sys.exit(0)
     sys.exit(main())

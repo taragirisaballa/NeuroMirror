@@ -1,4 +1,5 @@
 import json
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -406,7 +407,8 @@ def run_session(player, calibration, decoder, seed, seconds, fault=None, hardene
 def surprise(summary, twin_summaries, keys, worst=5):
     X = np.vstack([vector(s, keys) for s in twin_summaries])
     x = vector(summary, keys)
-    with np.errstate(all="ignore"):
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
         mean, sd = np.nanmean(X, axis=0), np.nanstd(X, axis=0)
         ok = np.isfinite(x) & np.isfinite(mean) & (sd > 0)
         z = (x[ok] - mean[ok]) / sd[ok]

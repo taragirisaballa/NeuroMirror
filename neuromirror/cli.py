@@ -306,7 +306,7 @@ def twin_lines(result):
              f" ({'no input device' if not result['training device'] else 'through a simulated ' + device})", "",
              f"  {'setting':12s} {'estimate':>9s}   90% range"]
     for name, r in result["settings"].items():
-        lines.append(f"  {name:12s} {r['estimate']:9.3g}   {r['low']:.3g} to {r['high']:.3g} {TWIN_UNITS.get(name, '')}")
+        lines.append(f"  {name:12s} {r['estimate']:9.3g}   {r['low']:.3g} to {r['high']:.3g} {TWIN_UNITS.get(name, '')}".rstrip())
     if result["push limit"]:
         r = result["push limit"]
         lines.append(f"  {'push limit':12s} {r['estimate']:9.3g}   {r['low']:.3g} to {r['high']:.3g} m/s")

@@ -1146,12 +1146,12 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 | `{"type": "speed", "value": 2}` | 0.25x to 8x real time |
 | `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
 | `{"type": "rewind", "step": 2000}` | go back to step 2000 (every lane) and pause; whatever happens next is a new history |
-| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate` or `replay`; `adapting` makes the simulated user learn how the decoder behaves (step 34; every lane; a replay refuses it); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
+| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate`, `replay` or `probe` (step 38); `adapting` makes the simulated user learn how the decoder behaves (step 34; every lane; a replay refuses it); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
 
 The first six are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
 
 ```bash
-neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --adapting, --paused, --replay, --port
+neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --adapting, --paused, --replay, --probe, --port
 ```
 
 ### Checks
@@ -1623,8 +1623,9 @@ The plan: fit the simulated user to a real person instead of the monkey, so any 
 | rotation washout | 20 | back to normal | the after-effect |
 | lag | 30 | the cursor runs 100 ms behind your hand | whether you learn a lag (decoders add one) |
 | lag washout | 15 | back to normal | |
+| slow cursor (added in step 38) | 40 | the cursor moves at 0.15x your hand | how hard you can push |
 
-The jumps are mixed into ordinary reaches so you can't see them coming, and a target jump can't come in the first 100 ms of a trial. The whole game takes the simulated user about 5 minutes.
+The jumps are mixed into ordinary reaches so you can't see them coming, and a target jump can't come in the first 100 ms of a trial. The whole game takes the simulated user about 5 minutes (6-7 with step 38's block).
 
 People correct a target that moves mid-reach much faster than they react to a new one: about 110-170 ms against 290-350 ms (Brenner & Smeets 1997; Prablanc & Martin 1992; Day & Lyon 2000 for the corrections, Wong et al. 2017 and Honda et al. 2012 for the reaction times). The simulated user had one reaction time for both, so it now takes an optional `correction` time, used when the target changes before it has arrived (more than 1 cm from where it was going). It's off by default and nothing earlier changes.
 
@@ -1764,6 +1765,100 @@ Two twins, each trained on 4,000 simulated players with all 15 settings: one wit
 python experiments/twin_fixes.py    # about 85 minutes on 10 cores
 ```
 
+## A digital twin, part 4: how hard you push, and Drive's speed limit (step 38)
+
+Step 37 left the probe game unable to measure how hard someone pushes, which is what decides missed spikes. Looking into it turned up a mistake of mine too. This step fixes both and finishes the twin's backend: a twin can now be trained once and saved, a person can play the probe game over the server, and one command turns that game into a twin with predictions. `experiments/twin_limits.py` and its criteria were pushed before it ran (commit e13d4ef).
+
+What changed:
+- **A slow-cursor block at the end of the game**: 40 reaches with the cursor at 0.15x your hand. I picked 0.15 by measuring what a typical adapting user learns about the real decoders after two minutes (three seeds, `--gains`): a gain of 0.19-0.22 with Wiener and 0.23-0.24 with Kalman, and 0.13-0.17 with 30% missed spikes. So BCI users have to push 4-8 times harder than they mean to, and the gain block's 0.6 never got anyone near their limit. In the tests, the block reads a fast learner's push limit to within 0.1%. The game now takes a typical simulated player 6-7 minutes.
+- **The hand limit I'd left out.** Drive mode caps a person's hand at 0.44 m/s (the encoder isn't checked above that, step 33). The twins in steps 36 and 37 had no cap, so a simulated person could push at up to 2.4 m/s (top speed times effort), which no one can do in Drive. The probe game and the twin's BCI sessions now both use Drive's cap (the game logs the real hand, so speeds above it still show). The cap matters most exactly where step 37 said pushing matters:
+
+| Condition | Mean bits/s, no cap | With Drive's cap |
+|---|---|---|
+| Wiener | 0.58 | 0.46 |
+| Kalman | 0.36 | 0.35 |
+| Wiener, 30% missed spikes | 0.20 | 0.07 |
+| Wiener, 20% of units die | 0.17 | 0.06 |
+
+  So step 37's missed-spike sensitivity leaned on pushes nobody can make in Drive. Steps 36 and 37 are pinned to the game they used and still give the same outputs (checked against the commit before this one).
+- **Seven BCI conditions instead of three**: Wiener and Kalman, both with 30% missed spikes, 100 ms of added delay, 20% of units dying (the same units every time), and MC_RTT's own 8x8 grid.
+- **The twin as a tool**: `twin.train` simulates players and saves a training file (plain arrays, no pickles; loading refits the same model and refuses a file made with different setting ranges). The model check's cutoff now comes from the twin's own held-out training players, so it's set when the twin is trained instead of from the people being tested. `twin.predict` gives each condition the twin's mean over three sessions and a 90% range from 20 twins drawn from its uncertainty.
+- **The probe game over the server** (`neuromirror simulate --probe`, or a reset with `"mode": "probe"`). It starts paused and takes only `hand` moves. Stepping, speeding up, history and rewind are refused, because they'd fake the timing the twin measures. A pause marks the trial it interrupted, and that trial is left out of the measurements. The game pauses itself when the last page disconnects. Each finished game is saved as `data/twin/sessions/probe-N.json`, with how often the page sent moves and how big they were. Its frames: step, time, cursor, target, trial number out of the total, hold progress, any jump that step, the trial's outcome when it ends, and where the game was saved.
+
+New criteria, both written down before the run:
+- The visual delay is in whole 20 ms steps, and the twin gets it exactly, so its range is a single value that holds the truth 99% of the time. That counted as "too cautious" in step 37. A range narrower than 5% of its setting's span now only has to reach the lower bound.
+- A 90% prediction range has to hold a real session 85-95% of the time.
+
+### Results
+
+Trained on 8,000 simulated players through the trackpad. Tested on 100 people drawn from every range, playing through the trackpad, three 2-minute sessions per condition.
+
+| Condition | Mean bits/s | Score zero | Twin error | Noise floor | Rank correlation | Generic users |
+|---|---|---|---|---|---|---|
+| Wiener | 0.46 | 34% | 0.087 | 0.076 | 0.87 | 1.14 / 1.62 |
+| Kalman | 0.35 | 33% | 0.065 | 0.054 | 0.83 | 0.92 / 1.53 |
+| Wiener, 30% missed spikes | 0.07 | 73% | 0.000 | 0.000 | 0.79 | 0.03 / 0.42 |
+| Kalman, 30% missed spikes | 0.14 | 66% | 0.000 | 0.000 | 0.65 | 0.64 / 1.19 |
+| Wiener, 100 ms added delay | 0.16 | 54% | 0.011 | 0.000 | 0.85 | 0.56 / 1.15 |
+| Wiener, 20% of units die | 0.06 | 76% | 0.000 | 0.000 | 0.87 | 0.00 / 0.36 |
+| Wiener, 8x8 grid | 0.30 | 48% | 0.050 | 0.033 | 0.71 | 1.66 / 1.43 |
+
+(median absolute error in bits/s, means of three sessions)
+
+Against the criteria:
+- **Setting ranges: all 15 pass.** The visual delay passes under the new rule for exact settings.
+- **Near the noise floor: 6 of 7.** Wiener and Kalman are now 1.1-1.2x the floor (step 37: 1.7x and 2x). Added delay fails, 0.011 against 0.
+- **Beats the generic users: 7 of 7.**
+- **Prediction ranges: 5 of 7 hold a real session 85-95% of the time** (90-95% for the five). Kalman with missed spikes (97%) and dying units (96%) are over. Most of those ranges are exactly 0 to 0 around people who score 0.
+- **Model check: flags 2%** of people who fit the model (allowed 10%).
+
+The catch: when more than half the people score 0, the median error and the noise floor are both 0, so the "pass" for missed spikes and dying units says nothing, and the added-delay "fail" is 0.011 against 0. The rank correlations (0.65-0.87) show the twin still orders people well there. So I added a check after the run, labelled as such and not one of the criteria. It looks only at the people who actually score, against the noise floor I'd expect from their own three sessions:
+
+| Condition | Twin right about who scores 0 | People who score | Their twin error | Their expected noise floor |
+|---|---|---|---|---|
+| Wiener | 81% | 66 | 0.21 | 0.14 |
+| Kalman | 85% | 67 | 0.19 | 0.13 |
+| Wiener, 30% missed spikes | 90% | 27 | 0.22 | 0.15 |
+| Kalman, 30% missed spikes | 89% | 34 | 0.17 | 0.13 |
+| Wiener, 100 ms added delay | 88% | 46 | 0.14 | 0.15 |
+| Wiener, 20% of units die | 92% | 24 | 0.10 | 0.15 |
+| Wiener, 8x8 grid | 76% | 52 | 0.23 | 0.16 |
+
+(mean absolute error in bits/s)
+
+So among people who score, the twin is about 1.4-1.5x their own session-to-session noise, and under it for added delay and dying units. That's the honest number. The median criterion looked better for the clean decoders because a third of the people score 0 both ways.
+
+**What the slow-cursor block bought.** Here are two twins, each trained on 4,000 players, one on the old game and one on the new. The block pins down the learning share (R² 0.53 to 0.93) and top speed (0.37 to 0.51). It also lifts the rank correlation with missed spikes from 0.51 to 0.74 (Wiener) and from 0.45 to 0.72 (Kalman). The push limit, top speed times effort, goes from R² 0.12 (median error 0.25 m/s) without the block to 0.56 (0.11 m/s) for the main 8,000-player twin. Median bits/s errors barely move, within the noise of 100 people. The effort multiplier by itself is still weak (R² 0.25), because under the cap only the product of top speed and effort matters, and the twin gets that.
+
+**More simulated players don't help much.** Going from 2,000 to 4,000 to 8,000 training players changes most settings' R² by a few hundredths. Lapses (0.38 to 0.57) and the learning window (0.83 to 0.91) gain the most. The bits/s errors bounce around within the noise. What's left comes from what the game can see, not from the size of the training set.
+
+### The groups the model doesn't describe
+
+| Group (30 each) | Wiener: twin / floor | Kalman: twin / floor | Flagged by the model check |
+|---|---|---|---|
+| learning stops halfway (share 0.5) | 0.011 / 0.022 | 0.000 / 0.000 | 0% |
+| attention lapses (1 in 10 targets) | 0.076 / 0.114 | 0.136 / 0.081 | 3% |
+| two learning speeds | 0.092 / 0.136 | 0.098 / 0.043 | 13% |
+| getting tired | 0.157 / 0.092 | 0.098 / 0.081 | 0% |
+| moving in bursts | 0.081 / 0.000 | 0.000 / 0.000 | 87% |
+
+- **Halfway learners pass every condition.**
+- **Lapses miss with Kalman (1.7x) and on the 8x8 grid (1.5x).**
+- **Two learning speeds miss with Kalman (2.3x)**, and the model check only catches 13% of them.
+- **Getting tired misses with Wiener (1.7x), and the check can't see it at all.** Tiredness builds over 5 minutes, and a 6-minute game doesn't show enough of it.
+- **Bursts are still caught** (87%). Most of them score 0 anyway.
+
+### What this doesn't tell you
+
+- Everyone here is simulated. A third of them score 0 even with a clean Wiener decoder. My guess, not tested, is that Drive's cap plus the hold's speed cliff (step 33) stops the slow and the half-learning. Real people may sit mostly in the upper part of these ranges. The real test is a person playing the probe game, the twin writing down its prediction, and then that person playing Drive.
+- The step 34 learner's quirk (it learns a lag fast and a gain slowly) is still there.
+
+```bash
+python experiments/twin_limits.py              # about 5 hours on 10 cores
+python experiments/twin_limits.py --scorers    # the check on people who score, from the saved results
+python experiments/twin_limits.py --gains      # what a typical user learns about each decoder (about 2 minutes)
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1808,7 +1903,17 @@ The closed-loop simulator (steps 26-30) is its own server, for the browser:
 ```bash
 neuromirror simulate             # simulated user on the grid
 neuromirror simulate --replay    # the real MC_RTT recording's last third instead
+neuromirror simulate --probe     # the probe game for a digital twin; each finished game goes in data/twin/sessions/
 ```
+
+Making a twin (step 38):
+
+```bash
+neuromirror twin train                                  # once per device, about 80 minutes on 10 cores -> data/twin/trackpad.npz
+neuromirror twin fit data/twin/sessions/probe-1.json    # the twin's settings, a model check, predicted Drive mode bits/s
+```
+
+`twin train` takes `--device trackpad|mouse|none`, `--people` and `--workers`. `twin fit` needs the MC_RTT file too; `--calibration-seed` should match the Drive mode session's `--seed`, and it writes everything, with the time it was made and hashes of the session and training files, to a `-twin.json` next to the session. Both `data/twin/` folders are ignored by git, because a session is a recording of a person.
 
 `decode` takes `--model wiener|kalman`, `--hardened`, `--target` and `--fit-until`. It warns if the replay overlaps the part it was fit on.
 
@@ -1885,8 +1990,8 @@ neuromirror/
   playback.py       replaying the real recording through the same session machinery
   real_or_fake.py   window features and the classifier test for telling real spikes from simulated ones
   server.py         the live server: paces a session in real time and talks to the browser over a WebSocket
-  probe.py          the probe game for fitting a twin: reaches with jumps, gain, rotation and lag changes, session files
-  twin.py           fitting a twin from probe games: measurements, human-like ranges, the fit learned from simulated players, ranges, model check
+  probe.py          the probe game for fitting a twin: reaches with jumps, gain, rotation, lag and slow-cursor blocks, the live version the server runs, session files
+  twin.py           fitting a twin from probe games: measurements, human-like ranges, the fit learned from simulated players, ranges, model check, saved twins, predicted bits/s for seven BCI conditions
 experiments/        runnable analyses
 tests/
 ```
