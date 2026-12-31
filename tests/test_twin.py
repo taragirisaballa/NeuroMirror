@@ -1,10 +1,12 @@
 import json
+import threading
 
 import numpy as np
 import pytest
 
 from neuromirror import probe, twin
-from neuromirror.simulator import MAX_SPEED, Calibration, HumanUser
+from neuromirror.loop_faults import Fault
+from neuromirror.simulator import FAULT_LABELS, MAX_SPEED, Calibration, HumanUser
 from test_closed_loop import tuned_encoder
 
 TYPICAL = {"reaction": 0.3, "reaction_sd": 0.05, "correction": 0.15, "delay": 0.12, "omega": 8.2, "zeta": 1.03,
@@ -216,9 +218,37 @@ def test_a_trained_twin_saves_and_loads_to_the_same_answers(tmp_path, monkeypatc
              meta=np.array(json.dumps({"format": "something else"})))
     with pytest.raises(ValueError, match="not a twin training file"):
         twin.TwinFit.load(tmp_path / "other.npz")
+    real = np.savez_compressed
+
+    def broken(f, **arrays):
+        f.write(b"PK half a file")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(np, "savez_compressed", broken)
+    with pytest.raises(OSError, match="disk full"):
+        fit.save(tmp_path / "twin.npz")
+    monkeypatch.setattr(np, "savez_compressed", real)
+    assert twin.TwinFit.load(tmp_path / "twin.npz").estimate(s) == fit.estimate(s)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["other.npz", "twin.npz"]
     monkeypatch.setitem(twin.PRIOR, "omega", (3.0, 14.0, "linear"))
     with pytest.raises(ValueError, match="different setting ranges"):
         twin.TwinFit.load(tmp_path / "twin.npz")
+
+
+def test_a_report_is_written_whole_or_not_at_all(tmp_path, monkeypatch):
+    path = tmp_path / "probe-1-twin.json"
+    twin.write_json({"format": "x"}, path)
+    real = type(path).write_text
+
+    def broken(self, text):
+        real(self, text[:len(text) // 2])
+        raise OSError("disk full")
+
+    monkeypatch.setattr(type(path), "write_text", broken)
+    with pytest.raises(OSError, match="disk full"):
+        twin.write_json({"format": "y", "more": list(range(50))}, path)
+    monkeypatch.undo()
+    assert json.loads(path.read_text()) == {"format": "x"} and [p.name for p in tmp_path.iterdir()] == [path.name]
 
 
 def test_every_condition_builds_its_fault_and_the_same_units_die_each_time():
@@ -304,3 +334,234 @@ def test_a_twin_report_has_settings_a_model_check_and_predictions_and_refuses_an
     other = probe.play(twin.make_player(TYPICAL, 5), probe.schedule(1, scale=0.2))
     with pytest.raises(ValueError, match="different probe game"):
         twin.report(fit, other, conditions=("wiener",), draws=3)
+
+
+CALIBRATIONS = {}
+
+
+def calibration(grid=4):
+    if grid not in CALIBRATIONS:
+        cal = Calibration(tuned_encoder(), seed=0, grid=grid, seconds=60, held_out=20)
+        cal.prepare()
+        CALIBRATIONS[grid] = cal
+    return CALIBRATIONS[grid]
+
+
+def small_twin(folder, device=None):
+    trials = probe.schedule(0, scale=0.2)
+    fit = twin.TwinFit(trials, people=40, seed=0, workers=1, neighbors=5, device=device)
+    fit.calibrate_check(people=8, games=3, workers=1)
+    fit.save(folder / "trackpad.npz")
+    return trials, fit
+
+
+def test_a_twin_needs_the_whole_game_and_says_how_many_trials_a_pause_left_out(tmp_path):
+    twin.use_calibrations({4: calibration()})
+    trials, fit = small_twin(tmp_path)
+    session = probe.play(twin.make_player(TYPICAL, 5), trials)
+    first = session["outcomes"][0]["last"]
+    half = {**session, "outcomes": session["outcomes"][:1], "steps": {k: v[:first] for k, v in session["steps"].items()}}
+    with pytest.raises(ValueError, match="stops after 1 of its"):
+        twin.report(fit, half, conditions=("wiener",), draws=3)
+    result = twin.report(fit, {**session, "paused trials": [3, 4]}, conditions=("wiener",), draws=3)
+    assert result["paused trials"] == 2 and result["trials"] == len(trials)
+    from neuromirror.cli import twin_lines
+
+    lines = twin_lines({**result, "training": {"players": 40}})
+    assert f"2 of the game's {len(trials)} trials were interrupted by a pause and left out" in lines
+
+
+def test_fit_session_saves_a_report_that_says_where_it_came_from_and_can_be_stopped(tmp_path):
+    twin.use_calibrations({4: calibration()})
+    trials, fit = small_twin(tmp_path, twin.DEVICES["trackpad"])
+    probe.save(probe.play(twin.make_player(TYPICAL, 5, device=fit.device), trials), tmp_path / "probe-1.json")
+    seen = []
+    result, out = twin.fit_session(tmp_path / "probe-1.json", tmp_path / "trackpad.npz", conditions=("wiener",),
+                                   draws=3, progress=lambda done, total: seen.append((done, total)))
+    assert out == tmp_path / "probe-1-twin.json" and json.loads(out.read_text()) == json.loads(json.dumps(result))
+    assert seen == [(k, 6) for k in range(1, 7)]
+    assert result["session"] == {"path": str(tmp_path / "probe-1.json"), "sha256": twin.file_hash(tmp_path / "probe-1.json")}
+    assert result["training"]["players"] == 40 and result["training"]["sha256"] == twin.file_hash(tmp_path / "trackpad.npz")
+    assert result["calibration seed"] == 0 and result["made"] and result["paused trials"] == 0
+    again = twin.report(twin.TwinFit.load(tmp_path / "trackpad.npz"), probe.load(tmp_path / "probe-1.json"),
+                        conditions=("wiener",), draws=3)
+    assert again["predictions"] == result["predictions"] and again["settings"] == result["settings"]
+    stop = threading.Event()
+    stop.set()
+    with pytest.raises(twin.Cancelled):
+        twin.fit_session(tmp_path / "probe-1.json", tmp_path / "trackpad.npz", out=tmp_path / "other.json",
+                         conditions=("wiener",), draws=3, cancel=stop)
+    assert not (tmp_path / "other.json").exists()
+    with pytest.raises(OSError, match="twin train"):
+        twin.fit_session(tmp_path / "probe-1.json", tmp_path / "missing.npz")
+    with pytest.raises(ValueError, match="at least 2"):
+        twin.fit_session(tmp_path / "probe-1.json", tmp_path / "trackpad.npz", draws=1)
+
+
+@pytest.mark.parametrize("built_in", [True, False])
+def test_stopping_the_workers_does_not_wait_for_them_to_start_or_finish(built_in):
+    import time
+    from concurrent.futures import ProcessPoolExecutor
+
+    pool = ProcessPoolExecutor(2, initializer=time.sleep, initargs=(60,))
+    if not built_in:
+        pool.terminate_workers = None
+    pool.submit(abs, -1)
+    while not pool._processes:
+        time.sleep(0.01)
+    processes = list(pool._processes.values())
+    started = time.monotonic()
+    twin.stop_workers(pool)
+    assert time.monotonic() - started < 10
+    for process in processes:
+        process.join(5)
+        assert not process.is_alive()
+
+
+def test_jobs_stop_between_sessions_when_cancelled_and_report_progress_in_order():
+    twin.use_calibrations({4: calibration()})
+    jobs = [(TYPICAL, "wiener", s, None, 2, twin.SimulatedUser, MAX_SPEED) for s in range(4)]
+    seen, stop = [], threading.Event()
+
+    def progress(done, total):
+        seen.append((done, total))
+        if done == 2:
+            stop.set()
+
+    with pytest.raises(twin.Cancelled):
+        twin.run_jobs(jobs, progress=progress, cancel=stop)
+    assert seen == [(1, 4), (2, 4)]
+    assert twin.run_jobs(jobs) == [twin.condition_session(j) for j in jobs]
+
+
+def push(test, speed=0.3):
+    task, cursor = test.session.task, test.session.loop.cursor
+    gap = task.targets[task.target_index] - cursor
+    distance = np.hypot(*gap)
+    move = gap / distance * speed * twin.DT if distance > 1e-4 else np.zeros(2)
+    test.command({"type": "hand", "move": [float(move[0]), float(move[1])]})
+
+
+def test_a_test_plays_exactly_the_setup_the_twin_predicted(tmp_path):
+    for name, (decoder, grid, fault) in twin.CONDITIONS.items():
+        cal = calibration(grid)
+        test = twin.LiveTest(cal, name, tmp_path, seconds=1)
+        session = test.session
+        assert session.decoder == decoder and not session.hardened and session.driver == "human"
+        assert session.task.n == grid and test.limit == 50
+        made = fault(cal.n_units)
+        if type(made) is Fault:
+            assert session.faults.active == {}
+        else:
+            (key, (active, start)), = session.faults.active.items()
+            assert FAULT_LABELS[key] == made.name and start == 0 and type(active) is type(made)
+    dead = twin.LiveTest(calibration(), "wiener, 20% of units die", tmp_path).session.faults.active["random-units"][0]
+    assert np.array_equal(dead.units, twin.dead_units(calibration().n_units).units)
+    assert twin.LiveTest(calibration(), "kalman, 30% missed spikes", tmp_path).session.faults.active["missed-spikes"][0].fraction == 0.3
+    assert twin.LiveTest(calibration(), "wiener, 100 ms added delay", tmp_path).session.faults.delay_steps == 5
+    with pytest.raises(ValueError, match="8x8 grid"):
+        twin.LiveTest(calibration(4), "wiener, 8x8 grid", tmp_path)
+    with pytest.raises(ValueError, match="condition must be one of"):
+        twin.LiveTest(calibration(), "wiener, very fast", tmp_path)
+    with pytest.raises(ValueError, match="calibration seed 3"):
+        twin.LiveTest(calibration(), "wiener", tmp_path,
+                      prediction={"calibration seed": 3, "bits per second": 0.5, "low": 0, "high": 1})
+    for broken in ({"calibration seed": 0, "low": 0, "high": 1}, {"calibration seed": 0, "bits per second": 0.5,
+                   "low": 1, "high": 0}, {"bits per second": 0.5, "low": 0, "high": 1}, [0.5, 0, 1]):
+        with pytest.raises(ValueError, match="a prediction needs"):
+            twin.LiveTest(calibration(), "wiener", tmp_path, prediction=broken)
+
+
+def test_a_test_runs_for_its_time_saves_its_score_and_can_be_replayed(tmp_path):
+    prediction = {"report": "probe-1-twin.json", "calibration seed": 0, "bits per second": 0.5, "low": 0.0,
+                  "high": 0.01}
+    test = twin.LiveTest(calibration(), "wiener, 30% missed spikes", tmp_path, seconds=4, prediction=prediction)
+    with pytest.raises(ValueError, match="only takes hand moves"):
+        test.command({"type": "fault", "id": "delay", "on": True})
+    with pytest.raises(ValueError, match="only takes hand moves"):
+        test.command({"type": "decoder", "name": "kalman"})
+    with pytest.raises(ValueError, match="hand needs move"):
+        test.command({"type": "hand", "move": [5.0, 0.0]})
+    test.command({"type": "hand", "move": [0.005, 0.0]})
+    test.pause()
+    test.resume()
+    frame = test.step()
+    assert test.session.commands == [] and test.paused_at == [] and frame["seconds left"] == pytest.approx(3.98)
+    frames = [frame]
+    while not test.done:
+        push(test)
+        if test.steps == 100:
+            test.pause()
+            test.command({"type": "hand", "move": [0.01, 0.01]})
+            test.resume()
+        frames.append(test.step())
+    assert len(frames) == 200 and frames[-1]["done"] and frames[-1]["seconds left"] == 0.0
+    assert test.paused_at == [100] and frames[-1]["saved"] == str(tmp_path / "test-1.json")
+    with pytest.raises(RuntimeError, match="over"):
+        test.step()
+    result = json.loads((tmp_path / "test-1.json").read_text())
+    score = test.session.task.score()
+    assert result["score"] == json.loads(json.dumps(score)) and result["steps"] == 200 and result["seconds"] == 4.0
+    assert result["condition"] == "wiener, 30% missed spikes" and result["decoder"] == "wiener" and result["grid"] == 4
+    assert result["paused at"] == [100] and result["prediction"] == prediction
+    assert result["inside range"] == (0.0 <= score["bits per second"] <= 0.01)
+    assert len(result["hand"]) == 198 and all(step != 100 or move != [0.01, 0.01] for step, move in result["hand"])
+    assert result["device"]["hand messages per second"] == pytest.approx(198 / 4.0)
+    assert twin.check_test(result, calibration())
+    edited = json.loads(json.dumps(result))
+    edited["hand"][40][1][0] += 0.002
+    with pytest.raises(ValueError, match="does not match"):
+        twin.check_test(edited, calibration())
+    edited = json.loads(json.dumps(result))
+    edited["score"]["correct"] += 1
+    with pytest.raises(ValueError, match="does not match"):
+        twin.check_test(edited, calibration())
+    with pytest.raises(ValueError, match="calibration seed"):
+        twin.check_test({**result, "calibration seed": 2}, calibration())
+    again = twin.LiveTest(calibration(), "wiener", tmp_path, seconds=0.1)
+    while not again.done:
+        again.step()
+    assert again.saved == tmp_path / "test-2.json" and json.loads(again.saved.read_text())["inside range"] is None
+
+
+def test_a_prediction_is_read_from_a_twin_report_for_one_condition(tmp_path):
+    report = {"format": twin.REPORT, "made": "2026-12-31T10:00:00-05:00", "calibration seed": 0,
+              "predictions": {"wiener": {"bits per second": 0.8, "low": 0.1, "high": 1.4}}}
+    (tmp_path / "probe-1-twin.json").write_text(json.dumps(report))
+    found = twin.prediction_for(tmp_path / "probe-1-twin.json", "wiener")
+    assert found == {"report": str(tmp_path / "probe-1-twin.json"), "sha256": twin.file_hash(tmp_path / "probe-1-twin.json"),
+                     "made": report["made"], "calibration seed": 0, "bits per second": 0.8, "low": 0.1, "high": 1.4}
+    with pytest.raises(ValueError, match="no prediction"):
+        twin.prediction_for(tmp_path / "probe-1-twin.json", "kalman")
+    (tmp_path / "other.json").write_text(json.dumps({"format": "something"}))
+    with pytest.raises(ValueError, match="not a twin report"):
+        twin.prediction_for(tmp_path / "other.json", "wiener")
+    del report["calibration seed"]
+    (tmp_path / "probe-1-twin.json").write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="which calibration seed"):
+        twin.prediction_for(tmp_path / "probe-1-twin.json", "wiener")
+    for broken, words in (([], "not a twin report"), ({**report, "calibration seed": 0, "predictions": []}, "no prediction"),
+                          ({**report, "calibration seed": 0, "predictions": {"wiener": {"low": 0.1, "high": 1.4}}},
+                           "broken prediction")):
+        (tmp_path / "probe-1-twin.json").write_text(json.dumps(broken))
+        with pytest.raises(ValueError, match=words):
+            twin.prediction_for(tmp_path / "probe-1-twin.json", "wiener")
+
+
+def test_the_library_lists_games_with_their_reports_and_tests_and_flags_unreadable_files(tmp_path):
+    report = {"format": twin.REPORT, "predictions": {}}
+    test = {"format": twin.TEST, "made": "x", "condition": "wiener", "seconds": 120.0,
+            "score": {"bits per second": 0.4}, "prediction": None, "inside range": None, "paused at": [5, 9]}
+    files = {"probe-1.json": "{}", "probe-1-twin.json": json.dumps(report), "probe-10.json": "{}",
+             "probe-2.json": "{}", "probe-2-twin.json": "{broken", "probe-5-twin.json": json.dumps(report),
+             "test-1.json": json.dumps(test), "test-2.json": json.dumps({"format": "nope"}), "notes.json": "{}"}
+    for name, text in files.items():
+        (tmp_path / name).write_text(text)
+    out = twin.library(tmp_path)
+    assert [s["name"] for s in out["sessions"]] == ["probe-1", "probe-2", "probe-10"]
+    assert out["sessions"][0]["report"] == {"path": str(tmp_path / "probe-1-twin.json"), **report}
+    assert "can't read" in out["sessions"][1]["report"]["error"] and out["sessions"][2]["report"] is None
+    assert [t["name"] for t in out["tests"]] == ["test-1", "test-2"]
+    assert out["tests"][0]["paused"] == 2 and out["tests"][0]["score"] == {"bits per second": 0.4}
+    assert "not a" in out["tests"][1]["error"]
+    assert twin.library(tmp_path / "nothing here") == {"sessions": [], "tests": []}

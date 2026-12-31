@@ -143,7 +143,7 @@ def check(command):
         raise ValueError("a command must be a JSON object")
     kind = command.get("type")
     if kind == "fault":
-        if command.get("id") not in FAULTS or not isinstance(command.get("on"), bool):
+        if not isinstance(command.get("id"), str) or command["id"] not in FAULTS or not isinstance(command.get("on"), bool):
             raise ValueError(f"fault needs an id from {sorted(FAULTS)} and on: true or false")
     elif kind == "decoder":
         if command.get("name") not in DECODERS:
@@ -219,6 +219,9 @@ class Session:
         if hardened and decoder == "kalman refit":
             raise ValueError("kalman refit has no hardened version")
         self.queue.append(command)
+
+    def resume(self):
+        self.queue = [c for c in self.queue if c["type"] != "hand"]
 
     def _apply(self, command):
         kind = command["type"]

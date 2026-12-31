@@ -1,4 +1,5 @@
 import json
+import os
 from collections import deque
 from pathlib import Path
 
@@ -173,10 +174,17 @@ class ProbeGame:
                 "outcomes": self.outcomes, "steps": steps}
 
 
-def next_path(folder):
+def number_of(path, prefix):
+    parts = Path(path).name.split("-")
+    if len(parts) == 2 and parts[0] == prefix and parts[1].endswith(".json") and parts[1][:-5].isdigit():
+        return int(parts[1][:-5])
+    return None
+
+
+def next_path(folder, prefix="probe"):
     folder = Path(folder)
-    taken = [int(p.stem.split("-")[1]) for p in folder.glob("probe-*.json") if p.stem.split("-")[1].isdigit()]
-    return folder / f"probe-{max(taken, default=0) + 1}.json"
+    taken = [n for n in (number_of(p, prefix) for p in folder.glob(f"{prefix}-*.json")) if n is not None]
+    return folder / f"{prefix}-{max(taken, default=0) + 1}.json"
 
 
 class LiveProbe:
@@ -188,8 +196,9 @@ class LiveProbe:
         self.moved = np.zeros(2)
         self.commands, self.timing = [], {}
         self.messages, self.sizes = 0, []
+        self.pending_messages, self.pending_sizes = 0, []
         self.paused_trials = set()
-        self.saved = None
+        self.saved = self.save_error = None
 
     @property
     def steps(self):
@@ -207,17 +216,18 @@ class LiveProbe:
         command = check_command(command)
         move = np.array(command["move"])
         self.moved = self.moved + move
-        self.messages += 1
+        self.pending_messages += 1
         size = float(np.hypot(*move))
         if size > 0:
-            self.sizes.append(size)
+            self.pending_sizes.append(size)
 
     def pause(self):
-        if not self.done and self.game.trial_steps > 0:
+        if not self.done and self.game.steps > 0:
             self.paused_trials.add(self.game.index)
 
     def resume(self):
         self.moved = np.zeros(2)
+        self.pending_messages, self.pending_sizes = 0, []
 
     def device(self):
         seconds = self.game.steps * self.game.dt
@@ -227,25 +237,41 @@ class LiveProbe:
     def session(self):
         return {**self.game.session(self.device()), "paused trials": sorted(self.paused_trials)}
 
+    def save(self):
+        if not self.done:
+            raise ValueError("the probe game isn't over yet")
+        if self.saved is None:
+            path = next_path(self.folder)
+            try:
+                save(self.session(), path)
+            except Exception as error:
+                self.save_error = f"could not save the session to {path}: {error}"
+            else:
+                self.saved, self.save_error = path, None
+        return self.saved
+
     def step(self):
         if self.done:
             raise RuntimeError("the probe game is over")
         velocity, self.moved = self.moved / self.game.dt, np.zeros(2)
+        self.messages += self.pending_messages
+        self.sizes += self.pending_sizes
+        self.pending_messages, self.pending_sizes = 0, []
         trials = len(self.game.outcomes)
         self.game.step(velocity)
         event = EVENTS[self.game.log["event"][-1]]
         outcome = None
         if len(self.game.outcomes) > trials:
             outcome = "acquired" if self.game.outcomes[-1]["acquired"] else "timeout"
-        if self.done and self.saved is None:
-            self.saved = next_path(self.folder)
-            save(self.session(), self.saved)
+        if self.done:
+            self.save()
         return {"step": self.game.steps, "time": self.game.steps * self.game.dt,
                 "cursor": [float(x) for x in self.game.cursor],
                 "target": None if self.done else [float(x) for x in self.game.target],
                 "trial": min(self.game.index + 1, len(self.game.trials)), "trials": len(self.game.trials),
                 "hold": 0.0 if self.done else self.game.held / self.game.hold_steps, "event": event,
-                "outcome": outcome, "done": self.done, "saved": None if self.saved is None else str(self.saved)}
+                "outcome": outcome, "done": self.done, "saved": None if self.saved is None else str(self.saved),
+                "save error": self.save_error}
 
 
 def play(user, trials, max_steps=None, device=None):
@@ -263,12 +289,30 @@ def arrays(session):
     return out
 
 
+def complete(session):
+    return len(session["outcomes"]) == len(session["trials"])
+
+
 def check(session, tolerance=1e-9):
-    if session.get("format") != FORMAT:
-        raise ValueError(f"not a probe session: format {session.get('format')!r}")
+    found = session.get("format") if isinstance(session, dict) else None
+    if found != FORMAT:
+        raise ValueError(f"not a probe session: format {found!r}")
+    try:
+        return replay_check(session, tolerance)
+    except (KeyError, TypeError, IndexError, AttributeError) as error:
+        raise ValueError(f"not a complete probe session file: {error!r}") from None
+
+
+def replay_check(session, tolerance):
+    paused = session.get("paused trials", [])
+    if not isinstance(paused, list) or not all(isinstance(i, int) and not isinstance(i, bool)
+                                               and 0 <= i < len(session["trials"]) for i in paused):
+        raise ValueError("the session's paused trials must be trial numbers from its game")
     logged = arrays(session)
     game = ProbeGame(session["trials"], dt=session["dt"])
     for command in logged["command"]:
+        if game.done:
+            raise ValueError("the session's log goes on after its game ended")
         game.step(command)
     again = arrays(game.session())
     for key in ("cursor", "target", "applied", "trial", "event"):
@@ -280,8 +324,14 @@ def check(session, tolerance=1e-9):
 
 
 def save(session, path):
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(session))
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    try:
+        part.write_text(json.dumps(session))
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def load(path):

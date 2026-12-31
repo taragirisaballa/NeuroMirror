@@ -86,7 +86,7 @@ def test_the_running_score_matches_the_task(calibration):
     assert [f["ended"] for f in ends] == [t["target"] for t in session.task.trials]
 
 
-@pytest.mark.parametrize("bad", [{"type": "fault", "id": "nope", "on": True},
+@pytest.mark.parametrize("bad", [{"type": "fault", "id": "nope", "on": True}, {"type": "fault", "id": ["delay"], "on": True},
                                  {"type": "fault", "id": "delay", "on": "yes"},
                                  {"type": "decoder", "name": "lstm"}, {"type": "hardening"}, {"type": "teleport"},
                                  {"type": "driver", "name": "robot"}, {"type": "hand", "move": [0.1, 0.2, 0.3]},

@@ -217,7 +217,7 @@ def serve_view(args):
 def simulate(args):
     from . import mc_rtt
     from .realtime import quiet_gc
-    from .server import GRIDS, create_app, mc_rtt_calibrations, mc_rtt_recording
+    from .server import GRIDS, create_app, mc_rtt_calibrations, mc_rtt_recording, mc_rtt_twin
 
     path = Path(args.data) if args.data else mc_rtt.PATH
     if not path.exists():
@@ -237,7 +237,8 @@ def simulate(args):
     print("fitting the encoding model and calibrating the decoders...", flush=True)
     app = create_app(mc_rtt_calibrations(path), seed=args.seed, grid=args.grid, decoder=args.decoder,
                      hardened=args.hardened, paused=args.paused, realtime=True, make_recording=mc_rtt_recording(path),
-                     mode="replay" if args.replay else "probe" if args.probe else "simulate", adapting=args.adapting)
+                     mode="replay" if args.replay else "probe" if args.probe else "simulate", adapting=args.adapting,
+                     make_twin=mc_rtt_twin(path))
     print(f"serving ws://127.0.0.1:{args.port}/live (Ctrl+C to stop)", flush=True)
     with quiet_gc():
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
@@ -246,12 +247,6 @@ def simulate(args):
 TWIN_UNITS = {"reaction": "s", "reaction_sd": "s", "correction": "s", "delay": "s", "omega": "rad/s", "zeta": "",
               "aim": "", "aim_tau": "s", "noise": "", "tremor": "m/s2", "max_speed": "m/s", "adapt": "s",
               "effort": "x top speed", "share": "", "lapse": "per target"}
-
-
-def file_hash(path):
-    import hashlib
-
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def twin_train(args):
@@ -269,11 +264,9 @@ def twin_train(args):
 
 
 def twin_fit(args):
-    import datetime
-    import json
     from concurrent.futures import ProcessPoolExecutor
 
-    from . import mc_rtt, probe, twin
+    from . import mc_rtt, twin
 
     data = Path(args.data) if args.data else mc_rtt.PATH
     if not data.exists():
@@ -283,17 +276,10 @@ def twin_fit(args):
     training = Path(args.training)
     if not training.exists():
         raise OSError(f"{training} not found; make it with: neuromirror twin train")
-    session = probe.load(args.session)
-    fit = twin.TwinFit.load(training)
     print("fitting the encoding model, calibrating the decoders and running the twin's sessions...", flush=True)
     with ProcessPoolExecutor(args.workers, initializer=twin.start_worker, initargs=(data, args.calibration_seed)) as pool:
-        result = twin.report(fit, session, pool, draws=args.draws, seed=args.seed)
-    result.update({"made": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                   "session": {"path": str(args.session), "sha256": file_hash(args.session)},
-                   "training": {"path": str(training), "sha256": file_hash(training), "players": len(fit.people)},
-                   "calibration seed": args.calibration_seed})
-    out = Path(args.out) if args.out else Path(args.session).with_name(Path(args.session).stem + "-twin.json")
-    out.write_text(json.dumps(result, indent=1))
+        result, out = twin.fit_session(args.session, training, pool, args.out, args.draws, args.seed,
+                                       args.calibration_seed)
     print("\n".join(twin_lines(result)))
     print(f"\nsaved {out}")
 
@@ -310,6 +296,9 @@ def twin_lines(result):
     if result["push limit"]:
         r = result["push limit"]
         lines.append(f"  {'push limit':12s} {r['estimate']:9.3g}   {r['low']:.3g} to {r['high']:.3g} m/s")
+    if result.get("paused trials"):
+        lines += ["", f"{result['paused trials']} of the game's {result['trials']} trials were interrupted by a pause "
+                      "and left out"]
     check = result["model check"]
     if check["fits the model"]:
         lines += ["", f"model check: the twin plays like you (surprise {check['score']:.2f}, limit {check['limit']:.2f})"]

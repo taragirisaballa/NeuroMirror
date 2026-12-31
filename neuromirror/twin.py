@@ -1,6 +1,10 @@
+import datetime
+import hashlib
 import json
 import warnings
+import concurrent.futures
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingRegressor
@@ -8,13 +12,16 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from neuromirror import probe
 from neuromirror.closed_loop import ClosedLoop
 from neuromirror.loop_faults import AddedDelay, DeadUnits, Fault, MissedSpikes
-from neuromirror.simulator import MAX_SPEED, START, TARGETS, WORKSPACE, Calibration
+from neuromirror.simulator import (FAULT_LABELS, MAX_SPEED, START, TARGETS, WORKSPACE, Calibration, Session,
+                                   advance)
+from neuromirror.simulator import check as check_command
 from neuromirror.tasks import GridTask, grid_sequence
 from neuromirror.user import SimulatedUser
 
 DT = probe.DT
 FORMAT = "neuromirror twin training 1"
 REPORT = "neuromirror twin report 1"
+TEST = "neuromirror twin test 1"
 CURVE_STEPS = 26
 SMOOTH_STEPS = 5
 LOOK_STEPS = 5
@@ -320,8 +327,14 @@ class TwinFit:
                 "prior": {n: list(PRIOR[n]) for n in self.names}, "keys": list(self.keys), "held": self.held,
                 "neighbors": self.neighbors, "surprise limit": self.surprise_limit}
         people = np.array([[p[n] for n in self.names] for p in self.people], dtype=float)
-        with open(path, "wb") as f:
-            np.savez_compressed(f, people=people, summaries=self.X, meta=np.array(json.dumps(meta)))
+        path = Path(path)
+        part = path.with_name(path.name + ".part")
+        try:
+            with open(part, "wb") as f:
+                np.savez_compressed(f, people=people, summaries=self.X, meta=np.array(json.dumps(meta)))
+            part.replace(path)
+        finally:
+            part.unlink(missing_ok=True)
 
     @classmethod
     def load(cls, path):
@@ -463,14 +476,60 @@ def condition_session(job):
                        limit=limit)["bits per second"]
 
 
+class Cancelled(Exception):
+    pass
+
+
+def stop_workers(pool):
+    terminate = getattr(pool, "terminate_workers", None)
+    if terminate is not None:
+        terminate()
+        return
+    for process in list((pool._processes or {}).values()):
+        process.terminate()
+    pool.shutdown(wait=True, cancel_futures=True)
+
+
+def run_jobs(jobs, pool=None, progress=None, cancel=None):
+    if pool is None:
+        out = []
+        for job in jobs:
+            if cancel is not None and cancel.is_set():
+                raise Cancelled("stopped before the twin's sessions finished")
+            out.append(condition_session(job))
+            if progress:
+                progress(len(out), len(jobs))
+        return out
+    if progress is None and cancel is None:
+        return list(pool.map(condition_session, jobs, chunksize=4))
+    futures = [pool.submit(condition_session, job) for job in jobs]
+    out = []
+    try:
+        for future in futures:
+            while True:
+                if cancel is not None and cancel.is_set():
+                    raise Cancelled("stopped before the twin's sessions finished")
+                try:
+                    out.append(future.result(timeout=0.2))
+                    break
+                except concurrent.futures.TimeoutError:
+                    continue
+            if progress:
+                progress(len(out), len(jobs))
+    finally:
+        for future in futures:
+            future.cancel()
+    return out
+
+
 def predict(fit, summary, pool=None, conditions=tuple(CONDITIONS), draws=DRAWS, sessions=SESSIONS,
-            seconds=SESSION_S, seed=0):
+            seconds=SESSION_S, seed=0, progress=None, cancel=None):
     point, spread = fit.person(summary), fit.draws(summary, draws, seed) if draws else []
     jobs = [(point, c, seed_of(seed, 1, i, k), fit.device, seconds, SimulatedUser, MAX_SPEED)
             for i, c in enumerate(conditions) for k in range(sessions)]
     jobs += [(p, c, seed_of(seed, 2, i, j), fit.device, seconds, SimulatedUser, MAX_SPEED)
              for i, c in enumerate(conditions) for j, p in enumerate(spread)]
-    bits = list(pool.map(condition_session, jobs, chunksize=4) if pool is not None else map(condition_session, jobs))
+    bits = run_jobs(jobs, pool, progress, cancel)
     n = len(conditions) * sessions
     point_bits = np.array(bits[:n]).reshape(len(conditions), sessions)
     spread_bits = np.array(bits[n:]).reshape(len(conditions), len(spread))
@@ -501,12 +560,246 @@ def push_limit(fit, summary):
             "high": float(np.quantile(values, QUANTILES[-1]))}
 
 
-def report(fit, session, pool=None, conditions=tuple(CONDITIONS), draws=DRAWS, seed=0):
+def report(fit, session, pool=None, conditions=tuple(CONDITIONS), draws=DRAWS, seed=0, progress=None, cancel=None):
     if session["trials"] != fit.trials:
         raise ValueError("this session was played on a different probe game than the twin was trained on")
+    if not probe.complete(session):
+        raise ValueError(f"this session stops after {len(session['outcomes'])} of its {len(session['trials'])} "
+                         "trials; a twin needs the whole game")
     summary = summaries(session)
-    predictions = predict(fit, summary, pool, conditions, draws, seed=seed)
+    predictions = predict(fit, summary, pool, conditions, draws, seed=seed, progress=progress, cancel=cancel)
+    if cancel is not None and cancel.is_set():
+        raise Cancelled("stopped before the model check")
     return {"format": REPORT, "training device": fit.device, "session device": session.get("device", {}),
+            "paused trials": len(session.get("paused trials", [])), "trials": len(session["trials"]),
             "settings": fit.estimate(summary), "push limit": push_limit(fit, summary),
             "model check": fit.check(summary, seed=seed, pool=pool),
             "predictions": {c: {k: r[k] for k in ("bits per second", "low", "high")} for c, r in predictions.items()}}
+
+
+def file_hash(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def report_path(session_path):
+    session_path = Path(session_path)
+    return session_path.with_name(session_path.stem + "-twin.json")
+
+
+def fit_session(session_path, training_path, pool=None, out=None, draws=DRAWS, seed=0, calibration_seed=0,
+                conditions=tuple(CONDITIONS), progress=None, cancel=None):
+    if draws < 2:
+        raise ValueError("draws must be at least 2 to give a range")
+    training_path = Path(training_path)
+    if not training_path.exists():
+        raise OSError(f"{training_path} not found; make it with: neuromirror twin train")
+    session = probe.load(session_path)
+    fit = TwinFit.load(training_path)
+    if cancel is not None and cancel.is_set():
+        raise Cancelled("stopped before the twin's sessions started")
+    result = report(fit, session, pool, conditions, draws, seed, progress, cancel)
+    result.update({"made": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                   "session": {"path": str(session_path), "sha256": file_hash(session_path)},
+                   "training": {"path": str(training_path), "sha256": file_hash(training_path),
+                                "players": len(fit.people)},
+                   "calibration seed": calibration_seed})
+    out = Path(out) if out else report_path(session_path)
+    write_json(result, out)
+    return result, out
+
+
+def write_json(data, path, indent=1):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    try:
+        part.write_text(json.dumps(data, indent=indent))
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def test_session(calibration, condition):
+    if condition not in CONDITIONS:
+        raise ValueError(f"condition must be one of {list(CONDITIONS)}")
+    decoder, grid, fault = CONDITIONS[condition]
+    if calibration.grid != grid:
+        raise ValueError(f"{condition!r} is played on the {grid}x{grid} grid, not {calibration.grid}x{calibration.grid}")
+    session = Session(calibration, decoder, driver="human")
+    made = fault(calibration.n_units)
+    if type(made) is not Fault:
+        key = next(k for k, label in FAULT_LABELS.items() if label == made.name)
+        session.faults.add(key, made, 0)
+    return session
+
+
+def number(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and np.isfinite(x)
+
+
+def check_prediction(prediction):
+    if not (isinstance(prediction, dict) and all(number(prediction.get(k)) for k in ("bits per second", "low", "high"))
+            and prediction["low"] <= prediction["high"]):
+        raise ValueError("a prediction needs numbers for bits per second, low and high, with low <= high")
+    if not isinstance(prediction.get("calibration seed"), int) or isinstance(prediction["calibration seed"], bool):
+        raise ValueError("a prediction needs the calibration seed it was made with")
+
+
+def prediction_for(report_file, condition):
+    report_file = Path(report_file)
+    result = json.loads(report_file.read_text())
+    if not isinstance(result, dict) or result.get("format") != REPORT:
+        raise ValueError(f"{report_file} is not a twin report")
+    predictions = result.get("predictions")
+    if not isinstance(predictions, dict) or condition not in predictions:
+        raise ValueError(f"the twin in {report_file} made no prediction for {condition!r}")
+    if not isinstance(result.get("calibration seed"), int) or isinstance(result["calibration seed"], bool):
+        raise ValueError(f"{report_file} doesn't say which calibration seed its predictions were made with")
+    found = predictions[condition]
+    if not isinstance(found, dict):
+        raise ValueError(f"the twin in {report_file} has a broken prediction for {condition!r}")
+    found = {"report": str(report_file), "sha256": file_hash(report_file), "made": result.get("made"),
+             "calibration seed": result["calibration seed"],
+             **{k: found.get(k) for k in ("bits per second", "low", "high")}}
+    try:
+        check_prediction(found)
+    except ValueError as error:
+        raise ValueError(f"the twin in {report_file} has a broken prediction for {condition!r}: {error}") from None
+    return found
+
+
+class LiveTest:
+    kind = "test"
+
+    def __init__(self, calibration, condition, folder=probe.SESSIONS, seconds=SESSION_S, prediction=None):
+        if prediction is not None:
+            check_prediction(prediction)
+        if prediction is not None and prediction["calibration seed"] != calibration.seed:
+            raise ValueError(f"the prediction was made with calibration seed {prediction['calibration seed']}, "
+                             f"not {calibration.seed}")
+        self.session = test_session(calibration, condition)
+        self.condition, self.prediction, self.folder = condition, prediction, Path(folder)
+        self.limit = int(round(seconds / DT))
+        self.timing = {}
+        self.paused_at = []
+        self.messages, self.pending_messages = 0, 0
+        self.saved = self.save_error = None
+
+    @property
+    def steps(self):
+        return self.session.steps
+
+    @property
+    def done(self):
+        return self.steps >= self.limit or self.session.done
+
+    def command(self, command):
+        if not isinstance(command, dict) or command.get("type") != "hand":
+            raise ValueError("a test only takes hand moves: its decoder and faults are fixed")
+        self.session.command(check_command(command))
+        self.pending_messages += 1
+
+    def pause(self):
+        if 0 < self.steps and not self.done:
+            self.paused_at.append(self.steps)
+
+    @property
+    def commands(self):
+        return self.session.commands
+
+    def resume(self):
+        self.session.resume()
+        self.pending_messages = 0
+
+    def result(self):
+        score = self.session.task.score()
+        cal = self.session.calibration
+        out = {"format": TEST, "made": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+               "condition": self.condition, "decoder": self.session.decoder, "grid": cal.grid,
+               "calibration seed": cal.seed, "seconds": self.limit * DT, "steps": self.steps,
+               "score": score, "paused at": list(self.paused_at),
+               "device": {"input": "live", "hand messages per second":
+                          self.messages / (self.steps * DT) if self.steps else None},
+               "hand": [[step, c["move"]] for step, c in self.session.commands if c["type"] == "hand"],
+               "prediction": self.prediction, "inside range": None}
+        if self.prediction is not None:
+            out["inside range"] = bool(self.prediction["low"] <= score["bits per second"] <= self.prediction["high"])
+        return out
+
+    def save(self):
+        if not self.done:
+            raise ValueError("the test isn't over yet")
+        if self.saved is None:
+            path = probe.next_path(self.folder, "test")
+            try:
+                write_json(self.result(), path, indent=None)
+            except Exception as error:
+                self.save_error = f"could not save the test to {path}: {error}"
+            else:
+                self.saved, self.save_error = path, None
+        return self.saved
+
+    def step(self):
+        if self.done:
+            raise RuntimeError("the test is over")
+        self.messages += self.pending_messages
+        self.pending_messages = 0
+        frame = self.session.step()
+        self.timing = self.session.timing
+        if self.done:
+            self.save()
+        return {**frame, "seconds left": (self.limit - min(self.steps, self.limit)) * DT, "done": self.done,
+                "saved": None if self.saved is None else str(self.saved), "save error": self.save_error}
+
+
+def check_test(result, calibration):
+    if result.get("format") != TEST:
+        raise ValueError(f"not a twin test: format {result.get('format')!r}")
+    if calibration.seed != result["calibration seed"]:
+        raise ValueError(f"this test was played with calibration seed {result['calibration seed']}")
+    session = test_session(calibration, result["condition"])
+    advance(session, result["steps"], [(step, {"type": "hand", "move": move}) for step, move in result["hand"]])
+    if session.task.score() != result["score"]:
+        raise ValueError("the test's score does not match its hand moves")
+    return True
+
+
+def saved_time(path):
+    return datetime.datetime.fromtimestamp(Path(path).stat().st_mtime).astimezone().isoformat(timespec="seconds")
+
+
+def numbered(folder, prefix):
+    found = [(probe.number_of(p, prefix), p) for p in Path(folder).glob(f"{prefix}-*.json")]
+    return [p for n, p in sorted((n, p) for n, p in found if n is not None)]
+
+
+def read_json(path, expected):
+    try:
+        data = json.loads(Path(path).read_text())
+    except (OSError, ValueError) as error:
+        return None, f"can't read {path}: {error}"
+    if not isinstance(data, dict) or data.get("format") != expected:
+        return None, f"{path} is not a {expected} file"
+    return data, None
+
+
+def library(folder=probe.SESSIONS):
+    sessions, tests = [], []
+    for path in numbered(folder, "probe"):
+        entry = {"name": path.stem, "path": str(path), "saved": saved_time(path), "report": None}
+        made = report_path(path)
+        if made.exists():
+            result, error = read_json(made, REPORT)
+            entry["report"] = {"path": str(made), **(result or {"error": error})}
+        sessions.append(entry)
+    for path in numbered(folder, "test"):
+        result, error = read_json(path, TEST)
+        entry = {"name": path.stem, "path": str(path), "saved": saved_time(path)}
+        if result is None:
+            entry["error"] = error
+        else:
+            entry.update({k: result.get(k) for k in ("made", "condition", "seconds", "score", "prediction",
+                                                     "inside range")})
+            entry["paused"] = len(result.get("paused at", []))
+        tests.append(entry)
+    return {"sessions": sessions, "tests": tests}

@@ -1098,10 +1098,10 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 **`state`**, on connect and whenever a control changes:
 
 ```json
-{"type": "state", "step": 2100, "paused": false, "speed": 1.0, "loading": false, "done": false}
+{"type": "state", "step": 2100, "paused": false, "speed": 1.0, "loading": false, "done": false, "fitting": null}
 ```
 
-`done` only turns true when a replay reaches the end of its recording; the server pauses there.
+`done` turns true when a replay reaches the end of its recording, or a probe game or test is over; the server pauses there. `fitting` is the twin being made, if any (step 39). A probe game's or test's state also has `saved` (the file it was saved as, or null) and `save error`.
 
 **`frame`**, one per 20 ms step per lane:
 
@@ -1131,6 +1131,10 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 
 **`error`**: `{"type": "error", "message": "...", "request": {...}}`, sent only to whoever sent the bad request. Nothing changes.
 
+**`twin`**, to everyone, while a twin is being made from a probe game (step 39): `{"type": "twin", "status": "started", "session": "probe-1", "device": "trackpad", "done": 0, "total": null}`, then `"running"` with `done` and `total` at most twice a second, then one of `"done"` (with `path` and the whole `report`), `"failed"` (with `message`) or `"stopped"` (the server shut down).
+
+**`twins`**, the answer to a twins request, only to whoever asked: every saved probe game with its twin report if there is one, every saved test, which devices have a trained twin, and the twin being made. A file that can't be read is listed with an `error` instead of left out (step 39).
+
 ### To the server
 
 | Message | What it does |
@@ -1144,9 +1148,12 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 | `{"type": "pause"}`, `{"type": "resume"}` | |
 | `{"type": "step"}` | while paused, run exactly one step |
 | `{"type": "speed", "value": 2}` | 0.25x to 8x real time |
+| `{"type": "save"}` | try saving a finished probe game or test again, after a `save error` |
+| `{"type": "twins"}` | list the saved games, twins and tests |
+| `{"type": "twin", "session": "probe-1", "device": "trackpad"}` | make a twin from a saved game (`device` is `trackpad`, `mouse` or `none` and needs that trained twin); one at a time, and not while a probe game or test is running |
 | `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
 | `{"type": "rewind", "step": 2000}` | go back to step 2000 (every lane) and pause; whatever happens next is a new history |
-| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate`, `replay` or `probe` (step 38); `adapting` makes the simulated user learn how the decoder behaves (step 34; every lane; a replay refuses it); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
+| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate`, `replay`, `probe` (step 38) or `test` (step 39, with `condition` and optionally `report`, the probe game whose twin it checks, like `"probe-1"`); `adapting` makes the simulated user learn how the decoder behaves (step 34; every lane; a replay refuses it); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
 
 The first six are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
 
@@ -1859,6 +1866,55 @@ python experiments/twin_limits.py --scorers    # the check on people who score, 
 python experiments/twin_limits.py --gains      # what a typical user learns about each decoder (about 2 minutes)
 ```
 
+## The twin, ready for a page (step 39)
+
+Step 38 finished the twin's backend, but nothing had used it the way a page will. So I went through every piece a page touches, as if I were writing the page, and found bugs, plus two pieces still missing: a way to check a twin against the person it copies, and a way for the page to make a twin without the command line. None of steps 21-38's results change. Probe sessions and the twin's predictions come out byte-identical to the commit before this one (checked with the old code actually imported, which my first try at it didn't do).
+
+### Bugs fixed
+
+- **A failed save stopped the server.** A finished game saves itself in its last step. If that failed (a full disk, a folder it can't write to), the error killed the server's loop, and the game said it had been saved to a file that didn't exist. Now the failure goes in `save error`, the game stays finished, and the page can send `save` to try again.
+- **A save could leave half a file.** Probe games, twin reports and trained twins are written to a `.part` file first and then renamed, so a crash leaves the old file or the new one, never half of one.
+- **Moves sent while paused counted as input.** They never moved the cursor, but they went into the hand messages per second the session records about the device. Now any move that hasn't been used when the game pauses is dropped, including one sent just before the pause (at most 20 ms of movement).
+- **A pause right as a trial started didn't count.** A pause only marked the trial it landed in if that trial had already run a step. But the frame that starts a trial already shows its new target, so someone pausing there could look at the target for as long as they liked and then react unrealistically fast. Now a pause marks whichever trial's target is on screen, once the game has started.
+- **Drive mode jumped after a pause.** Same problem outside the probe game: moves sent while paused queued up and all landed on the first step after resume. They're dropped now too.
+- **A fault command with a list for its `id` dropped the page's connection** (since step 27) instead of answering with an error. The same went for a reset's new `condition`. Both are errors now.
+- **A page that reconnected couldn't tell the game had been saved.** The file name was only in the game's last frame. It's in `state` now.
+- **Unfinished and broken session files.** A twin would fit a game that stopped partway, and a broken file gave a raw Python error. Now a twin needs the whole game ("this session stops after 120 of its 295 trials"), a log that runs past the end of its game or lists paused trials the game doesn't have is refused, and anything else malformed is "not a complete probe session file".
+
+### A test of the twin
+
+`"mode": "test"` is Drive mode fixed to one of the twin's seven conditions: the same decoder, grid and fault, and for "20% of units die", the very same units the twin's predictions used. It lasts 2 minutes, the length of the twin's predicted sessions, and like the probe game it runs in real time, only takes hand moves, can't be stepped, sped up or rewound, and pauses when the last page disconnects.
+
+Reset with `"report": "probe-1"` and the test carries that twin's prediction for its condition, with the report's hash and the time it was made. The seed is taken from the report, because a different seed means different neurons, and a test that asks for another one is refused. When the test ends it's saved as `test-N.json` next to the games: the score, every hand move, the prediction, and whether the score landed inside the twin's 90% range. `twin.check_test` replays the hand moves and refuses a file whose score doesn't match them.
+
+So the order for a real person is: play the probe game, make the twin (its report says when it was made), then play the test.
+
+### Making a twin from the page
+
+`{"type": "twin", "session": "probe-1"}` does what `neuromirror twin fit` does, in the background, and sends progress while it works. One twin at a time. It's refused while a probe game or test is running, and a paused one can't resume until the twin is done, because the fit uses all but one core and would slow the game down. Shutting the server down stops it and writes nothing: in under a second once it's running (0.7 s measured), but up to about 25 s right after it starts, because loading the trained twin can't be interrupted. It used to wait for every worker to finish starting up and finish its session, about a minute. The report goes in the same `probe-1-twin.json` the command writes; the command and the server now share one function for it, so they can't drift apart. It needs a trained twin for the device (`neuromirror twin train`), and the error says so if there isn't one.
+
+`{"type": "twins"}` lists every saved game with its twin report, every test with its score and whether it landed in range, and which devices have a trained twin. A file that can't be read shows up with its error instead of disappearing.
+
+### What a page needs to do
+
+- A probe game's and test's `session` message has `"hand": {"meters per pixel": 0.000167, "limit": 0.44}`. Draw the 12 cm workspace 720 pixels across and send each pointer movement times `meters per pixel`. That's the pixel size the trackpad twin was trained with. The cursor's speed is capped at `limit`, like Drive.
+- Send each pointer movement as its own `hand` message, as it happens, not batched. The session records how often they come.
+- Send `pause` when the tab is hidden. The server pauses by itself when the last page disconnects.
+
+### Checks
+
+- **A simulated person played everything through the real `neuromirror simulate --probe`**, over the WebSocket the way a page will. It sent its moves through the trackpad model (60 Hz, pixel steps), paused at trial 100, disconnected and came back, finished the game (6 minutes), had the page make its twin, and played the 2-minute Wiener test. Every step did what the messages above say:
+  - the game kept time (frames 20.0 ms apart, 99% within 22 ms)
+  - a move sent while paused was dropped
+  - a reconnecting page found the game paused, and later saved
+  - the twin took 100 s, with progress throughout
+  - the report's hashes match the game and the trained twin, and it left out the paused trial
+  - the saved test replays to the same score with the real calibration, and one with moves cut is refused
+- **That person's twin got all 15 of its hidden settings inside their ranges**, and it predicted 1.74 bits/s (1.04-2.05) for the test. The person scored 1.66. That's one simulated person, so it shows the pieces fit together, not that the twin works on people (step 38 has the numbers for that).
+- **The run found two of the bugs above**: the pause at a trial's start and the slow Ctrl+C. It also showed that the server has to be started from the NeuroMirror folder, or the twin's workers can't find `results/`. The error now says that.
+- **Code review**, then a deliberate break of every fix, one at a time. All 36 breaks fail a test. Four didn't at first: two because the test checked too little (a fake disk failure that wrote nothing, and no report whose predictions were a string), and two because I'd pointed them at the wrong test.
+- **The same probe sessions and twin predictions** as the commit before this, byte for byte.
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1913,7 +1969,9 @@ neuromirror twin train                                  # once per device, about
 neuromirror twin fit data/twin/sessions/probe-1.json    # the twin's settings, a model check, predicted Drive mode bits/s
 ```
 
-`twin train` takes `--device trackpad|mouse|none`, `--people` and `--workers`. `twin fit` needs the MC_RTT file too; `--calibration-seed` should match the Drive mode session's `--seed`, and it writes everything, with the time it was made and hashes of the session and training files, to a `-twin.json` next to the session. Both `data/twin/` folders are ignored by git, because a session is a recording of a person.
+`twin train` takes `--device trackpad|mouse|none`, `--people` and `--workers`. `twin fit` needs the MC_RTT file too; `--calibration-seed` picks the simulated neurons its predictions are for (a test, step 39, takes it from the report), and it writes everything, with the time it was made and hashes of the session and training files, to a `-twin.json` next to the session. Both `data/twin/` folders are ignored by git, because a session is a recording of a person.
+
+The server can do both of the last two from the page (step 39): `{"type": "twin", "session": "probe-1"}` makes the twin once `twin train` has made `data/twin/trackpad.npz`, and a reset to `{"mode": "test", "condition": "wiener", "report": "probe-1"}` plays the 2-minute test of it. Tests are saved as `data/twin/sessions/test-N.json`.
 
 `decode` takes `--model wiener|kalman`, `--hardened`, `--target` and `--fit-until`. It warns if the replay overlaps the part it was fit on.
 
@@ -1989,9 +2047,9 @@ neuromirror/
   simulator.py      live sessions: calibration, commands at any step, snapshots, rewind and replay
   playback.py       replaying the real recording through the same session machinery
   real_or_fake.py   window features and the classifier test for telling real spikes from simulated ones
-  server.py         the live server: paces a session in real time and talks to the browser over a WebSocket
-  probe.py          the probe game for fitting a twin: reaches with jumps, gain, rotation, lag and slow-cursor blocks, the live version the server runs, session files
-  twin.py           fitting a twin from probe games: measurements, human-like ranges, the fit learned from simulated players, ranges, model check, saved twins, predicted bits/s for seven BCI conditions
+  server.py         the live server: paces a session in real time and talks to the browser over a WebSocket; runs probe games and tests and makes twins in the background
+  probe.py          the probe game for fitting a twin: reaches with jumps, gain, rotation, lag and slow-cursor blocks, the live version the server runs, session files and their checks
+  twin.py           fitting a twin from probe games: measurements, human-like ranges, the fit learned from simulated players, ranges, model check, saved twins, predicted bits/s for seven BCI conditions, reports, the live test of a twin, the list of saved games and tests
 experiments/        runnable analyses
 tests/
 ```

@@ -1,11 +1,12 @@
 import json
+import threading
 import time
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from neuromirror import probe
+from neuromirror import probe, twin
 from neuromirror.playback import Recording, ReplaySession
 from neuromirror.server import Pacer, create_app
 from neuromirror.simulator import DECODERS, FAULTS, Calibration, Session
@@ -53,7 +54,8 @@ def test_a_new_connection_gets_the_session_and_the_state(server):
     assert session["decoders"][2]["offline_r2"]["hardened"] is None
     assert [f["id"] for f in session["faults"]] == list(FAULTS)
     assert session["units"] == 60 and session["lanes"] == [{"commands": []}]
-    assert state == {"type": "state", "step": 0, "paused": True, "speed": 1.0, "loading": False, "done": False}
+    assert state == {"type": "state", "step": 0, "paused": True, "speed": 1.0, "loading": False, "done": False,
+                     "fitting": None}
 
 
 def test_the_frames_the_server_sends_are_the_engines_frames(server):
@@ -103,6 +105,7 @@ def test_rewinding_pauses_and_replays_from_that_step(server):
 @pytest.mark.parametrize("request_, words", [
     ({"type": "teleport"}, "unknown request"),
     ({"type": "fault", "id": "nope", "on": True}, "fault needs an id"),
+    ({"type": "fault", "id": ["top-units"], "on": True}, "fault needs an id"),
     ({"type": "decoder", "name": "kalman refit"}, "no hardened version"),
     ({"type": "history", "first": 1, "last": 99}, "first and last"),
     ({"type": "history", "first": 1.5, "last": 2}, "whole number"),
@@ -110,6 +113,9 @@ def test_rewinding_pauses_and_replays_from_that_step(server):
     ({"type": "speed", "value": True}, "must be a number"),
     ({"type": "rewind", "step": -1}, "step must be"),
     ({"type": "reset", "grid": 40}, "grid must be"),
+    ({"type": "reset", "mode": ["test"]}, "mode must be one of"),
+    ({"type": "reset", "mode": "test", "condition": ["wiener"]}, "condition must be one of"),
+    ({"type": "reset", "mode": "test", "condition": {"wiener": 1}}, "condition must be one of"),
     ({"type": "reset", "decoder": "kalman refit", "hardened": True}, "no simulate decoder"),
     ([1, 2], "JSON object"),
 ])
@@ -528,3 +534,364 @@ def test_simulate_mode_can_reset_into_the_probe_game_and_back(server):
     ws.send_json({"type": "reset", "mode": "simulate"})
     session, state = ws.receive_json(), ws.receive_json()
     assert session["mode"] == "simulate" and session["grid"]["n"] == 4
+
+
+def until(ws, kind, limit=3000, where=lambda m: True):
+    for _ in range(limit):
+        message = ws.receive_json()
+        if message["type"] == kind and where(message):
+            return message
+    raise AssertionError(f"no {kind} message")
+
+
+def toward_target(ws, frame, targets, speed=0.3):
+    if frame["target"] is None:
+        return
+    gap = np.array(targets[frame["target"]]) - np.array(frame["cursor"])
+    distance = np.hypot(*gap)
+    if distance > 1e-4:
+        ws.send_json({"type": "hand", "move": list(gap / distance * speed * 0.02)})
+
+
+REPORT = {"format": twin.REPORT, "made": "2026-12-31T10:00:00-05:00", "calibration seed": 0,
+          "predictions": {name: {"bits per second": 0.5, "low": 0.0, "high": 3.0} for name in twin.CONDITIONS}}
+
+
+@pytest.fixture
+def testing(tmp_path):
+    app = create_app(make_calibration, mode="test", sessions=tmp_path, test_seconds=0.5,
+                     training=tmp_path / "training")
+    with TestClient(app) as client:
+        with client.websocket_connect("/live") as ws:
+            hello = [ws.receive_json(), ws.receive_json()]
+            yield app, ws, hello, tmp_path
+
+
+def test_test_mode_describes_a_timed_drive_session_for_one_predicted_setup(testing):
+    _, ws, (session, state), _ = testing
+    assert session["mode"] == "test" and session["condition"] == "wiener" and session["faults"] == []
+    assert session["decoder"]["id"] == "wiener" and session["seconds"] == 0.5 and session["prediction"] is None
+    assert session["hand"] == {"meters per pixel": pytest.approx(0.12 / 720), "limit": 0.44}
+    assert session["grid"]["n"] == 4 and len(session["grid"]["targets"]) == 16 and session["units"] == 60
+    assert state["paused"] and state["step"] == 0 and state["saved"] is None and state["save error"] is None
+    ws.send_json({"type": "reset", "condition": "wiener, 30% missed spikes"})
+    session = until(ws, "session")
+    assert session["condition"] == "wiener, 30% missed spikes"
+    assert session["faults"] == [{"id": "missed-spikes", "label": "30% missed spikes"}]
+    ws.send_json({"type": "reset", "condition": "wiener, 8x8 grid"})
+    session = until(ws, "session")
+    assert session["grid"]["n"] == 8 and session["faults"] == []
+
+
+@pytest.mark.parametrize("request_, words", [
+    ({"type": "step"}, "real time"),
+    ({"type": "speed", "value": 2.0}, "real time"),
+    ({"type": "history", "first": 1, "last": 1}, "real time"),
+    ({"type": "rewind", "step": 0}, "real time"),
+    ({"type": "fault", "id": "delay", "on": True}, "only takes hand moves"),
+    ({"type": "decoder", "name": "kalman"}, "only takes hand moves"),
+    ({"type": "driver", "name": "simulated"}, "only takes hand moves"),
+    ({"type": "reset", "race": {"decoder": "wiener"}}, "one player"),
+    ({"type": "reset", "adapting": True}, "no simulated user to adapt"),
+    ({"type": "reset", "condition": "wiener, very fast"}, "condition must be one of"),
+    ({"type": "reset", "report": "probe-9"}, "there's no"),
+    ({"type": "reset", "report": "../probe-1"}, "name a probe game"),
+    ({"type": "reset", "report": 3}, "name a probe game"),
+    ({"type": "reset", "mode": "simulate", "report": "probe-1"}, "only a test checks"),
+    ({"type": "save"}, "only a finished"),
+])
+def test_bad_test_requests_get_an_error(testing, request_, words):
+    _, ws, _, _ = testing
+    ws.send_json(request_)
+    error = ws.receive_json()
+    assert error["type"] == "error" and words in error["message"]
+
+
+@pytest.mark.parametrize("report, words", [
+    ([], "not a twin report"),
+    ("probe", "not a twin report"),
+    ({**REPORT, "predictions": []}, "no prediction"),
+    ({**REPORT, "predictions": "wiener and kalman"}, "no prediction"),
+    ({**REPORT, "predictions": {"wiener": 1.0}}, "broken prediction"),
+    ({**REPORT, "predictions": {"wiener": {"bits per second": 1.0, "low": 0.5}}}, "broken prediction"),
+    ({**REPORT, "predictions": {"wiener": {"bits per second": 1.0, "low": 2.0, "high": 1.0}}}, "broken prediction"),
+    ({**REPORT, "predictions": {"wiener": {"bits per second": "1", "low": 0.0, "high": 2.0}}}, "broken prediction"),
+    ({**REPORT, "calibration seed": True}, "calibration seed"),
+])
+def test_a_broken_twin_report_gets_an_error_and_the_page_stays_connected(testing, report, words):
+    _, ws, _, folder = testing
+    (folder / "probe-1-twin.json").write_text(json.dumps(report))
+    ws.send_json({"type": "reset", "report": "probe-1"})
+    error = until(ws, "error")
+    assert "can't use the twin report probe-1" in error["message"] and words in error["message"]
+    (folder / "probe-1-twin.json").write_bytes(b"\xff\xfe not text")
+    ws.send_json({"type": "reset", "report": "probe-1"})
+    assert "can't use the twin report" in until(ws, "error")["message"]
+    ws.send_json({"type": "twins"})
+    assert until(ws, "twins")["sessions"] == []
+
+
+def test_a_test_checks_a_twin_report_and_saves_whether_it_landed_in_range(testing):
+    _, ws, _, folder = testing
+    (folder / "probe-1-twin.json").write_text(json.dumps({**REPORT, "calibration seed": 1}))
+    ws.send_json({"type": "reset", "report": "probe-1", "seed": 0})
+    assert "made with seed 1" in until(ws, "error")["message"]
+    (folder / "probe-1-twin.json").write_text(json.dumps(REPORT))
+    ws.send_json({"type": "reset", "condition": "kalman", "report": "probe-1"})
+    session = until(ws, "session")
+    assert session["prediction"]["report"] == str(folder / "probe-1-twin.json")
+    assert session["prediction"]["low"] == 0.0 and session["prediction"]["high"] == 3.0
+    targets = session["grid"]["targets"]
+    ws.send_json({"type": "resume"})
+    frames = []
+    while True:
+        message = ws.receive_json()
+        if message["type"] == "state":
+            if message["done"]:
+                break
+            continue
+        frames.append(message)
+        toward_target(ws, message, targets)
+    assert len(frames) == 25 and frames[-1]["done"] and frames[-1]["seconds left"] == 0.0
+    assert frames[-1]["saved"] == str(folder / "test-1.json") and message["saved"] == frames[-1]["saved"]
+    result = json.loads((folder / "test-1.json").read_text())
+    assert result["condition"] == "kalman" and result["steps"] == 25 and result["paused at"] == []
+    assert result["prediction"]["sha256"] == twin.file_hash(folder / "probe-1-twin.json")
+    assert result["inside range"] == (0.0 <= result["score"]["bits per second"] <= 3.0)
+    assert twin.check_test(result, make_calibration(0, 4))
+    ws.send_json({"type": "resume"})
+    assert "test is over" in until(ws, "error")["message"]
+    ws.send_json({"type": "twins"})
+    listing = until(ws, "twins")
+    assert [t["name"] for t in listing["tests"]] == ["test-1"] and listing["tests"][0]["condition"] == "kalman"
+    assert listing["sessions"] == [] and listing["training"] == {"trackpad": False, "mouse": False, "none": False}
+
+
+def test_leaving_the_page_pauses_a_test_and_records_when(testing):
+    app, ws, _, _ = testing
+    ws.send_json({"type": "resume"})
+    while ws.receive_json().get("step", 0) < 3:
+        pass
+    ws.close()
+    live = app.state.live
+    deadline = time.monotonic() + 3.0
+    while not live.paused and time.monotonic() < deadline:
+        time.sleep(0.01)
+    test = live.lanes[0].session
+    assert live.paused and len(test.paused_at) == 1 and test.paused_at[0] >= 3
+
+
+def test_hand_moves_sent_while_drive_mode_is_paused_are_dropped_on_resume(server):
+    client, ws, _ = server
+    ws.send_json({"type": "driver", "name": "human"})
+    step(ws)
+    ws.send_json({"type": "hand", "move": [0.002, 0.0]})
+    frame = step(ws)[0]
+    live = client.app.state.live
+    assert live.lanes[0].session.commands[-1] == (1, {"type": "hand", "move": [0.002, 0.0]})
+    ws.send_json({"type": "hand", "move": [0.01, 0.01]})
+    ws.send_json({"type": "resume"})
+    until(ws, "frame")
+    ws.send_json({"type": "pause"})
+    until(ws, "state", where=lambda m: m["paused"])
+    assert [c for _, c in live.lanes[0].session.commands if c["type"] == "hand"] == [{"type": "hand", "move": [0.002, 0.0]}]
+    assert frame["driver"] == "human"
+
+
+@pytest.fixture
+def blocked(tmp_path):
+    folder = tmp_path / "sessions"
+    folder.write_text("a file where the folder should be")
+    app = create_app(make_calibration, mode="probe", sessions=folder, probe_trials=SHORT_GAME)
+    with TestClient(app) as client:
+        with client.websocket_connect("/live") as ws:
+            ws.receive_json(), ws.receive_json()
+            yield client, ws, folder
+
+
+def play_short_game(ws):
+    ws.send_json({"type": "resume"})
+    frames = []
+    while True:
+        message = ws.receive_json()
+        if message["type"] == "state":
+            if message["done"]:
+                return frames, message
+            continue
+        frames.append(message)
+        if message["target"] is not None:
+            gap = np.array(message["target"]) - np.array(message["cursor"])
+            distance = np.hypot(*gap)
+            if distance > 1e-4:
+                ws.send_json({"type": "hand", "move": list(gap / distance * min(0.2, distance / 0.02) * 0.02)})
+        assert len(frames) < 1000
+
+
+def test_a_failed_save_is_reported_and_can_be_retried_and_a_new_page_learns_where_it_went(blocked):
+    client, ws, folder = blocked
+    frames, state = play_short_game(ws)
+    assert frames[-1]["saved"] is None and "could not save" in frames[-1]["save error"]
+    assert state["saved"] is None and "could not save" in state["save error"]
+    ws.send_json({"type": "save"})
+    assert "could not save" in until(ws, "error")["message"]
+    folder.unlink()
+    ws.send_json({"type": "save"})
+    state = until(ws, "state")
+    assert state["saved"] == str(folder / "probe-1.json") and state["save error"] is None
+    assert probe.load(folder / "probe-1.json")["outcomes"]
+    with client.websocket_connect("/live") as other:
+        _, state = other.receive_json(), other.receive_json()
+        assert state["done"] and state["saved"] == str(folder / "probe-1.json")
+    ws.send_json({"type": "save"})
+    assert until(ws, "state")["saved"] == str(folder / "probe-1.json")
+    assert sorted(p.name for p in folder.iterdir()) == ["probe-1.json"]
+
+
+def test_simulate_mode_refuses_to_save_or_make_a_twin(server):
+    _, ws, _ = server
+    ws.send_json({"type": "save"})
+    assert "only a finished" in until(ws, "error")["message"]
+    ws.send_json({"type": "twin", "session": "probe-1"})
+    assert "can't make twins" in until(ws, "error")["message"]
+
+
+class FakeTwin:
+    def __init__(self, fail=None):
+        self.go, self.calls, self.fail, self.cancelled = threading.Event(), [], fail, False
+
+    def __call__(self, session, training, seed, progress, cancel):
+        self.calls.append((session, training, seed))
+        progress(1, 3)
+        while not self.go.wait(0.01):
+            if cancel.is_set():
+                self.cancelled = True
+                raise twin.Cancelled("stopped")
+        if self.fail:
+            raise ValueError(self.fail)
+        progress(3, 3)
+        out = session.with_name(session.stem + "-twin.json")
+        out.write_text(json.dumps(REPORT))
+        return REPORT, out
+
+
+@pytest.fixture
+def fitting(tmp_path):
+    (tmp_path / "training").mkdir()
+    (tmp_path / "training" / "trackpad.npz").write_text("")
+    (tmp_path / "probe-1.json").write_text("{}")
+    fake = FakeTwin()
+    app = create_app(make_calibration, mode="probe", sessions=tmp_path, probe_trials=SHORT_GAME,
+                     training=tmp_path / "training", make_twin=fake)
+    with TestClient(app) as client:
+        with client.websocket_connect("/live") as ws:
+            ws.receive_json(), ws.receive_json()
+            yield client, ws, fake, tmp_path
+
+
+def test_the_page_can_make_a_twin_and_see_how_far_along_it_is(fitting):
+    client, ws, fake, folder = fitting
+    ws.send_json({"type": "twin", "session": "probe-1"})
+    started = until(ws, "twin")
+    assert started == {"type": "twin", "status": "started", "session": "probe-1", "device": "trackpad", "done": 0,
+                       "total": None}
+    assert until(ws, "state")["fitting"]["session"] == "probe-1"
+    assert until(ws, "twin")["status"] == "running"
+    ws.send_json({"type": "twin", "session": "probe-1"})
+    assert "already being made" in until(ws, "error")["message"]
+    ws.send_json({"type": "resume"})
+    assert "wait until it's done" in until(ws, "error")["message"]
+    ws.send_json({"type": "twins"})
+    assert until(ws, "twins")["fitting"]["session"] == "probe-1"
+    fake.go.set()
+    done = until(ws, "twin", where=lambda m: m["status"] == "done")
+    assert done["report"] == REPORT and done["path"] == str(folder / "probe-1-twin.json")
+    assert until(ws, "state")["fitting"] is None
+    assert fake.calls == [(folder / "probe-1.json", folder / "training" / "trackpad.npz", 0)]
+    ws.send_json({"type": "twins"})
+    listing = until(ws, "twins")
+    assert listing["sessions"][0]["name"] == "probe-1" and listing["sessions"][0]["report"]["predictions"]
+    assert listing["training"] == {"trackpad": True, "mouse": False, "none": False} and listing["fitting"] is None
+
+
+@pytest.mark.parametrize("request_, words", [
+    ({"type": "twin", "session": "probe-9"}, "there's no"),
+    ({"type": "twin", "session": "../probe-1"}, "name a probe game"),
+    ({"type": "twin"}, "name a probe game"),
+    ({"type": "twin", "session": "probe-1", "device": "pen"}, "device must be one of"),
+    ({"type": "twin", "session": "probe-1", "device": "mouse"}, "no trained twin for a mouse"),
+])
+def test_bad_twin_requests_get_an_error(fitting, request_, words):
+    _, ws, fake, _ = fitting
+    ws.send_json(request_)
+    error = until(ws, "error")
+    assert words in error["message"] and fake.calls == []
+
+
+def test_a_twin_can_not_be_made_while_a_game_runs_and_a_failed_fit_says_why(fitting):
+    client, ws, fake, _ = fitting
+    ws.send_json({"type": "resume"})
+    until(ws, "frame")
+    ws.send_json({"type": "twin", "session": "probe-1"})
+    assert "pause the game" in until(ws, "error")["message"]
+    ws.send_json({"type": "pause"})
+    until(ws, "state", where=lambda m: m["paused"])
+    fake.fail = "the session was played on a different probe game"
+    fake.go.set()
+    ws.send_json({"type": "twin", "session": "probe-1"})
+    failed = until(ws, "twin", where=lambda m: m["status"] == "failed")
+    assert failed["message"] == fake.fail and failed["session"] == "probe-1"
+    assert until(ws, "state")["fitting"] is None
+
+
+def test_closing_the_server_stops_a_twin_that_is_being_made(tmp_path):
+    (tmp_path / "training").mkdir()
+    (tmp_path / "training" / "trackpad.npz").write_text("")
+    (tmp_path / "probe-1.json").write_text("{}")
+    fake = FakeTwin()
+    app = create_app(make_calibration, mode="probe", sessions=tmp_path, probe_trials=SHORT_GAME,
+                     training=tmp_path / "training", make_twin=fake)
+    with TestClient(app) as client:
+        with client.websocket_connect("/live") as ws:
+            ws.receive_json(), ws.receive_json()
+            ws.send_json({"type": "twin", "session": "probe-1"})
+            until(ws, "twin", where=lambda m: m["status"] == "running")
+        started = time.monotonic()
+    assert fake.cancelled and time.monotonic() - started < 5
+
+
+def test_workers_that_cannot_start_give_an_error_that_says_so(tmp_path):
+    from test_twin import TYPICAL, small_twin
+
+    from neuromirror.server import mc_rtt_twin
+
+    trials, fit = small_twin(tmp_path)
+    probe.save(probe.play(twin.make_player(TYPICAL, 5), trials), tmp_path / "probe-1.json")
+    make = mc_rtt_twin(tmp_path / "missing.nwb", workers=1)
+    with pytest.raises(RuntimeError, match="worker processes stopped"):
+        make(tmp_path / "probe-1.json", tmp_path / "trackpad.npz", 0, None, threading.Event())
+    assert not (tmp_path / "probe-1-twin.json").exists()
+
+
+def test_the_server_makes_a_real_twin_from_a_saved_game(tmp_path):
+    from test_twin import TYPICAL, small_twin
+
+    twin.use_calibrations({4: make_calibration(0, 4)})
+    (tmp_path / "training").mkdir()
+    trials, fit = small_twin(tmp_path / "training")
+    probe.save(probe.play(twin.make_player(TYPICAL, 5), trials), tmp_path / "probe-1.json")
+
+    def make(session, training, seed, progress, cancel):
+        return twin.fit_session(session, training, calibration_seed=seed, conditions=("wiener",), draws=3,
+                                progress=progress, cancel=cancel)
+
+    app = create_app(make_calibration, mode="probe", sessions=tmp_path, probe_trials=trials,
+                     training=tmp_path / "training", make_twin=make)
+    with TestClient(app) as client:
+        with client.websocket_connect("/live") as ws:
+            ws.receive_json(), ws.receive_json()
+            ws.send_json({"type": "twin", "session": "probe-1"})
+            done = until(ws, "twin", limit=100, where=lambda m: m["status"] in ("done", "failed"))
+    assert done["status"] == "done", done
+    assert done["path"] == str(tmp_path / "probe-1-twin.json")
+    assert json.loads((tmp_path / "probe-1-twin.json").read_text())["predictions"] == done["report"]["predictions"]
+    assert set(done["report"]["settings"]) == set(twin.NAMES) and done["report"]["training"]["players"] == 40

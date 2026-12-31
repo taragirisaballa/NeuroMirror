@@ -280,3 +280,112 @@ def test_a_live_probe_takes_only_hand_moves_and_marks_trials_interrupted_by_a_pa
     assert live.paused_trials == {0} and np.allclose(live.game.log["command"][1], 0.0)
     drive(live)
     assert probe.load(live.saved)["paused trials"] == [0]
+
+
+def test_a_pause_right_as_a_trial_starts_marks_it_since_its_target_is_already_showing(tmp_path):
+    live = probe.LiveProbe(short_game(), tmp_path)
+    while True:
+        frame = drive(live, steps=1)[0]
+        if frame["outcome"]:
+            break
+    assert not frame["done"] and frame["trial"] == 2 and live.game.trial_steps == 0
+    assert frame["target"] == list(short_game()[1]["target"])
+    live.pause()
+    assert live.paused_trials == {1}
+
+
+def test_check_refuses_a_log_that_runs_past_the_game_bad_paused_trials_and_a_broken_file(tmp_path):
+    live = probe.LiveProbe(short_game(), tmp_path)
+    drive(live)
+    session = json.loads(json.dumps(live.session()))
+    assert probe.check(session) and probe.complete(session)
+    longer = json.loads(json.dumps(session))
+    for key in ("cursor", "target", "command", "applied"):
+        longer["steps"][key].append([0.0, 0.0])
+    longer["steps"]["trial"].append(2)
+    longer["steps"]["event"].append(0)
+    with pytest.raises(ValueError, match="goes on after its game ended"):
+        probe.check(longer)
+    for paused in ([2], [-1], [True], ["0"], 0):
+        with pytest.raises(ValueError, match="paused trials"):
+            probe.check({**session, "paused trials": paused})
+    assert probe.check({**session, "paused trials": [1]})
+    broken = {k: v for k, v in session.items() if k != "outcomes"}
+    with pytest.raises(ValueError, match="not a complete probe session file"):
+        probe.check(broken)
+    with pytest.raises(ValueError, match="not a probe session"):
+        probe.check([1, 2])
+    (tmp_path / "bad.json").write_text("{not json")
+    with pytest.raises(ValueError):
+        probe.load(tmp_path / "bad.json")
+    half = {**session, "outcomes": session["outcomes"][:1]}
+    first = half["outcomes"][0]["last"]
+    half["steps"] = {k: v[:first] for k, v in session["steps"].items()}
+    assert probe.check(half) and not probe.complete(half)
+
+
+def test_moves_sent_while_paused_neither_move_the_cursor_nor_count_as_input(tmp_path):
+    live = probe.LiveProbe(short_game(), tmp_path)
+    for _ in range(5):
+        live.command({"type": "hand", "move": [0.002, 0.0]})
+    live.resume()
+    live.step()
+    assert np.allclose(live.game.log["command"][0], 0.0) and live.messages == 0 and live.sizes == []
+    live.command({"type": "hand", "move": [0.001, 0.0]})
+    live.command({"type": "hand", "move": [0.0, 0.0]})
+    live.step()
+    assert np.allclose(live.game.log["command"][1], [0.001 / probe.DT, 0.0])
+    assert live.messages == 2 and live.sizes == [0.001]
+
+
+def test_a_failed_save_is_reported_and_can_be_tried_again(tmp_path):
+    blocked = tmp_path / "blocked"
+    blocked.write_text("a file where the folder should be")
+    live = probe.LiveProbe(short_game(), blocked)
+    with pytest.raises(ValueError, match="isn't over"):
+        live.save()
+    frames = drive(live)
+    assert frames[-1]["done"] and frames[-1]["saved"] is None and "could not save" in frames[-1]["save error"]
+    assert live.save() is None and live.save_error
+    blocked.unlink()
+    assert live.save() == blocked / "probe-1.json" and live.save_error is None
+    assert probe.load(blocked / "probe-1.json") == json.loads(json.dumps(live.session()))
+    assert live.save() == blocked / "probe-1.json" and len(list(blocked.iterdir())) == 1
+
+
+def test_any_failure_while_saving_is_reported_instead_of_stopping_the_game(tmp_path, monkeypatch):
+    def broken(session, path):
+        raise TypeError("not serializable")
+
+    monkeypatch.setattr(probe, "save", broken)
+    live = probe.LiveProbe(short_game(), tmp_path)
+    frames = drive(live)
+    assert frames[-1]["done"] and frames[-1]["saved"] is None and "not serializable" in frames[-1]["save error"]
+
+
+def test_a_save_writes_the_whole_file_or_nothing(tmp_path, monkeypatch):
+    path = tmp_path / "probe-1.json"
+    probe.save({"format": "x"}, path)
+
+    real = type(path).write_text
+
+    def broken(self, text):
+        real(self, text[:len(text) // 2])
+        raise OSError("disk full")
+
+    monkeypatch.setattr(type(path), "write_text", broken)
+    with pytest.raises(OSError, match="disk full"):
+        probe.save({"format": "y"}, path)
+    monkeypatch.undo()
+    assert json.loads(path.read_text()) == {"format": "x"} and sorted(p.name for p in tmp_path.iterdir()) == [path.name]
+
+
+def test_new_sessions_are_numbered_after_the_highest_game_and_ignore_other_files(tmp_path):
+    assert probe.next_path(tmp_path) == tmp_path / "probe-1.json"
+    for name in ("probe-1.json", "probe-7.json", "probe-1-twin.json", "probe-x.json", "probe-12.json.part",
+                 "test-3.json", "other.json"):
+        (tmp_path / name).write_text("{}")
+    assert probe.next_path(tmp_path) == tmp_path / "probe-8.json"
+    assert probe.next_path(tmp_path, "test") == tmp_path / "test-4.json"
+    assert probe.number_of(tmp_path / "probe-7.json", "probe") == 7
+    assert probe.number_of(tmp_path / "probe-7-twin.json", "probe") is None

@@ -1,16 +1,21 @@
 import asyncio
 import json
 import math
+import os
+import re
+import threading
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from neuromirror.playback import GRID, REPLAY_DECODERS, SOURCES, ReplaySession
+from neuromirror import twin
 from neuromirror.probe import HALF_WIDTH, HOLD_S, SESSIONS, TIMEOUT_S, LiveProbe
 from neuromirror.realtime import promote_current_thread
-from neuromirror.simulator import (DECODER_LABELS, DECODERS, DRIVERS, DT, FAULT_LABELS, Calibration, Session, Timeline,
-                                   advance, snapshot)
+from neuromirror.simulator import (DECODER_LABELS, DECODERS, DRIVERS, DT, FAULT_LABELS, MAX_SPEED, Calibration, Session,
+                                   Timeline, advance, snapshot)
 
 PROTOCOL = 1
 PORT = 8770
@@ -20,8 +25,13 @@ GRIDS = (2, 10)
 RESYNC_S = 1.0
 CLIENT_BACKLOG = 500
 SESSION_COMMANDS = ("fault", "decoder", "hardening", "driver", "hand", "source")
-MODES = ("simulate", "replay", "probe")
+MODES = ("simulate", "replay", "probe", "test")
+TIMED = ("probe", "test")
 HISTORY_SLICE = 50
+TRAINING = Path("data/twin")
+TRAINING_DEVICES = ("trackpad", "mouse", "none")
+HAND = {"meters per pixel": twin.DEVICES["trackpad"]["pixel"], "limit": MAX_SPEED}
+GAME_NAME = re.compile(r"probe-[0-9]+")
 
 
 class Pacer:
@@ -65,7 +75,7 @@ def lane_commands(lanes):
             for lane in lanes]
 
 
-class ProbeLane:
+class GameLane:
     def __init__(self, session):
         self.session = session
 
@@ -82,7 +92,22 @@ def describe_probe(lanes):
     return {"type": "session", "protocol": PROTOCOL, "mode": "probe", "dt": game.dt,
             "workspace": {"low": [float(x) for x in low], "high": [float(x) for x in high]},
             "target": {"size": 2 * HALF_WIDTH, "hold": HOLD_S, "timeout": TIMEOUT_S},
-            "trials": len(game.trials), "lanes": lane_commands(lanes)}
+            "trials": len(game.trials), "hand": HAND, "lanes": lane_commands(lanes)}
+
+
+def describe_test(lanes):
+    test = lanes[0].session
+    session = test.session
+    cal, task = session.calibration, session.task
+    low, high = task.bounds
+    return {"type": "session", "protocol": PROTOCOL, "mode": "test", "seed": cal.seed, "dt": DT,
+            "workspace": {"low": [float(x) for x in low], "high": [float(x) for x in high]},
+            "grid": {"n": task.n, "spacing": float(task.spacing), "hold": task.hold_steps * DT,
+                     "timeout": task.timeout_steps * DT, "targets": [[float(x), float(y)] for x, y in task.targets]},
+            "units": cal.n_units, "condition": test.condition,
+            "decoder": {"id": session.decoder, "label": DECODER_LABELS[session.decoder]},
+            "faults": [{"id": key, "label": FAULT_LABELS[key]} for key in session.faults.active],
+            "seconds": test.limit * DT, "hand": HAND, "prediction": test.prediction, "lanes": lane_commands(lanes)}
 
 
 def describe(lanes):
@@ -91,6 +116,8 @@ def describe(lanes):
         return describe_replay(lanes)
     if session.kind == "probe":
         return describe_probe(lanes)
+    if session.kind == "test":
+        return describe_test(lanes)
     cal, task = session.calibration, session.task
     low, high = task.bounds
     decoders = []
@@ -130,13 +157,17 @@ def describe_replay(lanes):
 class Live:
     def __init__(self, make_calibration, seed=0, grid=4, decoder="wiener", hardened=False, speed=1.0, paused=False,
                  realtime=False, clock=time.monotonic, make_recording=None, mode="simulate", adapting=False,
-                 sessions=SESSIONS, probe_trials=None):
-        self.make_calibration, self.make_recording, self.sessions = make_calibration, make_recording, sessions
-        self.probe_trials = probe_trials
+                 sessions=SESSIONS, probe_trials=None, training=TRAINING, make_twin=None, condition="wiener",
+                 test_seconds=twin.SESSION_S):
+        self.make_calibration, self.make_recording, self.sessions = make_calibration, make_recording, Path(sessions)
+        self.probe_trials, self.training, self.make_twin = probe_trials, Path(training), make_twin
+        self.test_seconds = test_seconds
         self.clock, self.realtime = clock, realtime
         self.promoted = False
         self.config = {"mode": mode, "seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened,
-                       "driver": "simulated", "source": "recording", "race": None, "adapting": adapting}
+                       "driver": "simulated", "source": "recording", "race": None, "adapting": adapting,
+                       "condition": condition, "prediction": None}
+        self.fitting, self.fit_task, self.cancel = None, None, threading.Event()
         self.calibrations, self.recording, self.scored = {}, None, set()
         self.lanes = []
         self.paused, self.loading = paused, False
@@ -152,6 +183,9 @@ class Live:
         self.task = asyncio.create_task(self.run())
 
     async def stop(self):
+        self.cancel.set()
+        if self.fit_task:
+            await asyncio.gather(self.fit_task, return_exceptions=True)
         if self.task:
             self.task.cancel()
             try:
@@ -185,7 +219,15 @@ class Live:
 
     async def load(self, config):
         if config["mode"] == "probe":
-            self.lanes, self.config = [ProbeLane(LiveProbe(self.probe_trials, self.sessions))], config
+            self.lanes, self.config = [GameLane(LiveProbe(self.probe_trials, self.sessions))], config
+            self.paused = True
+            self.pacer.reset(self.clock(), 1.0)
+            self.changed.set()
+            return
+        if config["mode"] == "test":
+            cal = await self.calibration(config["seed"], twin.CONDITIONS[config["condition"]][1])
+            test = twin.LiveTest(cal, config["condition"], self.sessions, self.test_seconds, config["prediction"])
+            self.lanes, self.config = [GameLane(test)], config
             self.paused = True
             self.pacer.reset(self.clock(), 1.0)
             self.changed.set()
@@ -207,8 +249,12 @@ class Live:
     def state(self):
         step = self.lanes[0].session.steps if self.lanes else 0
         done = self.lanes[0].session.done if self.lanes else False
-        return {"type": "state", "step": step, "paused": self.paused, "speed": self.pacer.speed,
-                "loading": self.loading, "done": done}
+        state = {"type": "state", "step": step, "paused": self.paused, "speed": self.pacer.speed,
+                 "loading": self.loading, "done": done, "fitting": self.fitting}
+        if self.timed and self.lanes:
+            game = self.lanes[0].session
+            state.update({"saved": None if game.saved is None else str(game.saved), "save error": game.save_error})
+        return state
 
     def broadcast(self, message):
         text = json.dumps(message)
@@ -236,16 +282,18 @@ class Live:
             self.broadcast(self.state())
 
     @property
-    def probing(self):
-        return self.config["mode"] == "probe"
+    def timed(self):
+        return self.config["mode"] in TIMED
 
     def ended(self):
-        if self.probing:
+        if self.config["mode"] == "probe":
             return "the probe game is over; reset to play again"
+        if self.config["mode"] == "test":
+            return "the test is over; reset to play again"
         return "the replay has reached the end of the recording; rewind or reset"
 
     def pause(self):
-        if self.probing and not self.paused:
+        if self.timed and not self.paused:
             self.lanes[0].session.pause()
         self.paused = True
         self.broadcast(self.state())
@@ -291,14 +339,17 @@ class Live:
                     raise RequestError(str(error)) from None
             elif kind == "pause":
                 self.pause()
-            elif kind in ("step", "speed", "history", "rewind") and self.probing:
-                raise RequestError("a probe game runs in real time at normal speed: it can't be stepped, sped up, "
-                                   "replayed or rewound")
+            elif kind in ("step", "speed", "history", "rewind") and self.timed:
+                raise RequestError(f"a {'probe game' if self.config['mode'] == 'probe' else 'test'} runs in real "
+                                   "time at normal speed: it can't be stepped, sped up, replayed or rewound")
             elif kind == "resume":
                 if self.lanes[0].session.done:
                     raise RequestError(self.ended())
-                if self.probing:
-                    self.lanes[0].session.resume()
+                if self.timed and self.fitting:
+                    raise RequestError("a twin is being made, and it would slow the game down; wait until it's done")
+                for lane in self.lanes:
+                    if hasattr(lane.session, "resume"):
+                        lane.session.resume()
                 self.paused = False
                 self.pacer.reset(self.clock())
                 self.changed.set()
@@ -335,11 +386,23 @@ class Live:
                 self.paused = True
                 self.broadcast(describe(self.lanes))
                 self.broadcast(self.state())
+            elif kind == "save":
+                if not self.timed or not self.lanes[0].session.done:
+                    raise RequestError("only a finished probe game or test can be saved")
+                game = self.lanes[0].session
+                if game.save() is None:
+                    self.broadcast(self.state())
+                    raise RequestError(game.save_error)
+                self.broadcast(self.state())
+            elif kind == "twins":
+                self.send(websocket, {"type": "twins", **self.library()})
+            elif kind == "twin":
+                self.start_fit(message)
             elif kind == "reset":
                 config = dict(self.config)
-                for key, choices in (("mode", MODES), ("source", SOURCES)):
+                for key, choices in (("mode", MODES), ("source", SOURCES), ("condition", twin.CONDITIONS)):
                     if key in message:
-                        if message[key] not in choices:
+                        if not isinstance(message[key], str) or message[key] not in choices:
                             raise RequestError(f"{key} must be one of {list(choices)}")
                         config[key] = message[key]
                 if config["mode"] == "replay" and self.make_recording is None:
@@ -381,8 +444,25 @@ class Live:
                     raise RequestError("a replay has no simulated user to adapt: reset with adapting false")
                 if config["race"] and config["driver"] == "human":
                     raise RequestError("a race is between simulated users; reset without race to drive")
-                if config["race"] and config["mode"] == "probe":
-                    raise RequestError("a probe game has one player; reset with race null")
+                if config["race"] and config["mode"] in TIMED:
+                    raise RequestError(f"a {'probe game' if config['mode'] == 'probe' else 'test'} has one player; "
+                                       "reset with race null")
+                config["prediction"] = None
+                if config["mode"] == "test":
+                    if config["adapting"]:
+                        raise RequestError("a test has no simulated user to adapt: reset with adapting false")
+                    if message.get("report") is not None:
+                        report = self.game_file(message["report"], "-twin")
+                        try:
+                            config["prediction"] = twin.prediction_for(report, config["condition"])
+                        except (OSError, ValueError, KeyError) as error:
+                            raise RequestError(f"can't use the twin report {message['report']}: {error}") from None
+                        seed = config["prediction"]["calibration seed"]
+                        if "seed" in message and message["seed"] != seed:
+                            raise RequestError(f"that twin's predictions were made with seed {seed}")
+                        config["seed"] = seed
+                elif message.get("report") is not None:
+                    raise RequestError("only a test checks a twin report")
                 try:
                     await self.load(config)
                 except Exception as error:
@@ -433,8 +513,71 @@ class Live:
         finally:
             self.clients.pop(websocket, None)
             sender.cancel()
-            if self.probing and not self.clients and not self.paused:
+            if self.timed and not self.clients and not self.paused:
                 self.pause()
+
+    def game_file(self, name, suffix=""):
+        if not isinstance(name, str) or not GAME_NAME.fullmatch(name):
+            raise RequestError("name a probe game like \"probe-1\"")
+        path = self.sessions / f"{name}{suffix}.json"
+        if not path.exists():
+            raise RequestError(f"there's no {path}" + ("; make a twin from that game first" if suffix else ""))
+        return path
+
+    def library(self):
+        out = twin.library(self.sessions)
+        out["training"] = {device: (self.training / f"{device}.npz").exists() for device in TRAINING_DEVICES}
+        out["fitting"] = self.fitting
+        return out
+
+    def start_fit(self, message):
+        if self.make_twin is None:
+            raise RequestError("this server can't make twins")
+        if self.fitting:
+            raise RequestError(f"a twin is already being made from {self.fitting['session']}")
+        if self.timed and not self.paused:
+            raise RequestError("pause the game before making a twin: it would slow the game down")
+        path = self.game_file(message.get("session"))
+        device = message.get("device", "trackpad")
+        if device not in TRAINING_DEVICES:
+            raise RequestError(f"device must be one of {list(TRAINING_DEVICES)}")
+        training = self.training / f"{device}.npz"
+        if not training.exists():
+            raise RequestError(f"there's no trained twin for a {device} ({training}); "
+                               f"make one with: neuromirror twin train --device {device}")
+        self.fitting = {"session": message["session"], "device": device, "done": 0, "total": None}
+        self.broadcast({"type": "twin", "status": "started", **self.fitting})
+        self.broadcast(self.state())
+        self.fit_task = asyncio.create_task(self.fit(path, training))
+
+    async def fit(self, path, training):
+        loop = asyncio.get_running_loop()
+        last = [0.0]
+
+        def progress(done, total):
+            now = time.monotonic()
+            if done == total or now - last[0] >= 0.5:
+                last[0] = now
+                loop.call_soon_threadsafe(self.progressed, done, total)
+
+        name = self.fitting["session"]
+        try:
+            result, out = await asyncio.to_thread(self.make_twin, path, training, self.config["seed"], progress,
+                                                  self.cancel)
+        except twin.Cancelled:
+            message = {"type": "twin", "status": "stopped", "session": name}
+        except Exception as error:
+            message = {"type": "twin", "status": "failed", "session": name, "message": str(error)}
+        else:
+            message = {"type": "twin", "status": "done", "session": name, "path": str(out), "report": result}
+        self.fitting = None
+        self.broadcast(message)
+        self.broadcast(self.state())
+
+    def progressed(self, done, total):
+        if self.fitting is not None:
+            self.fitting.update(done=done, total=total)
+            self.broadcast({"type": "twin", "status": "running", **self.fitting})
 
     async def forward(self, websocket, queue):
         try:
@@ -465,6 +608,32 @@ def create_app(make_calibration, **config):
         await live.connect(websocket)
 
     return app
+
+
+def mc_rtt_twin(path=None, workers=None):
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
+
+    from neuromirror import mc_rtt
+
+    workers = workers or max(1, (os.cpu_count() or 2) - 1)
+
+    def make(session, training, calibration_seed, progress, cancel):
+        pool = ProcessPoolExecutor(workers, initializer=twin.start_worker,
+                                   initargs=(path or mc_rtt.PATH, calibration_seed))
+        try:
+            return twin.fit_session(session, training, pool, calibration_seed=calibration_seed, progress=progress,
+                                    cancel=cancel)
+        except BrokenProcessPool:
+            raise RuntimeError("the twin's worker processes stopped; the server's log says why (run the server "
+                               "from the NeuroMirror folder, so they find data/ and results/)") from None
+        finally:
+            if cancel.is_set():
+                twin.stop_workers(pool)
+            else:
+                pool.shutdown()
+
+    return make
 
 
 def mc_rtt_calibrations(path=None):
