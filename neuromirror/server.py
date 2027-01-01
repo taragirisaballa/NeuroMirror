@@ -10,11 +10,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from neuromirror.keyboard import LAYOUT_LABELS, check_typing
+from neuromirror.loop_faults import DT, FAULT_LABELS, FAULTS
 from neuromirror.playback import GRID, REPLAY_DECODERS, SOURCES, ReplaySession
 from neuromirror import twin
 from neuromirror.probe import HALF_WIDTH, HOLD_S, SESSIONS, TIMEOUT_S, LiveProbe
 from neuromirror.realtime import promote_current_thread
-from neuromirror.simulator import (DECODER_LABELS, DECODERS, DRIVERS, DT, FAULT_LABELS, MAX_SPEED, Calibration, Session,
+from neuromirror.simulator import (DECODER_LABELS, DECODERS, DRIVERS, MAX_SPEED, Calibration, Session,
                                    Timeline, advance, snapshot)
 
 PROTOCOL = 1
@@ -102,12 +104,28 @@ def describe_test(lanes):
     low, high = task.bounds
     return {"type": "session", "protocol": PROTOCOL, "mode": "test", "seed": cal.seed, "dt": DT,
             "workspace": {"low": [float(x) for x in low], "high": [float(x) for x in high]},
-            "grid": {"n": task.n, "spacing": float(task.spacing), "hold": task.hold_steps * DT,
-                     "timeout": task.timeout_steps * DT, "targets": [[float(x), float(y)] for x, y in task.targets]},
-            "units": cal.n_units, "condition": test.condition,
+            "grid": describe_grid(session), "keyboard": describe_keyboard(session),
+            "units": cal.n_units, "condition": test.condition, "measure": twin.measure(test.condition),
             "decoder": {"id": session.decoder, "label": DECODER_LABELS[session.decoder]},
             "faults": [{"id": key, "label": FAULT_LABELS[key]} for key in session.faults.active],
             "seconds": test.limit * DT, "hand": HAND, "prediction": test.prediction, "lanes": lane_commands(lanes)}
+
+
+def describe_grid(session):
+    task = session.task
+    if session.typing is not None:
+        return None
+    return {"n": task.n, "spacing": float(task.spacing), "hold": task.hold_steps * DT,
+            "timeout": task.timeout_steps * DT, "targets": [[float(x), float(y)] for x, y in task.targets]}
+
+
+def describe_keyboard(session):
+    task = session.task
+    if session.typing is None:
+        return None
+    return {**session.typing, "hold": task.hold_steps * DT, "repeat": task.repeat_steps * DT, "size": float(task.size),
+            "keys": [{"label": label, "center": [float(x) for x in center], "size": [float(2 * x) for x in half]}
+                     for label, center, half in zip(task.labels, task.targets, task.halves)]}
 
 
 def describe(lanes):
@@ -128,10 +146,10 @@ def describe(lanes):
                                         "hardened": cal.offline_r2(name, True) if hardening else None}})
     return {"type": "session", "protocol": PROTOCOL, "mode": "simulate", "seed": cal.seed, "dt": DT,
             "workspace": {"low": [float(x) for x in low], "high": [float(x) for x in high]},
-            "grid": {"n": task.n, "spacing": float(task.spacing), "hold": task.hold_steps * DT,
-                     "timeout": task.timeout_steps * DT, "targets": [[float(x), float(y)] for x, y in task.targets]},
+            "grid": describe_grid(session), "keyboard": describe_keyboard(session),
+            "layouts": [{"id": key, "label": label} for key, label in LAYOUT_LABELS.items()],
             "units": cal.n_units, "decoders": decoders, "adapting": session.adapting,
-            "faults": [{"id": key, "label": label} for key, label in FAULT_LABELS.items()],
+            "faults": [spec.describe(key) for key, spec in FAULTS.items()],
             "lanes": lane_commands(lanes)}
 
 
@@ -150,13 +168,13 @@ def describe_replay(lanes):
                      "targets": [[float(x), float(y)] for x, y in rec.grid.targets]},
             "recording": {"start": rec.split * DT, "steps": len(rec.counts) - rec.split},
             "units": rec.n_units, "decoders": decoders, "sources": list(SOURCES),
-            "faults": [{"id": key, "label": label} for key, label in FAULT_LABELS.items()],
+            "faults": [spec.describe(key) for key, spec in FAULTS.items() if not spec.needs_user],
             "lanes": lane_commands(lanes)}
 
 
 class Live:
     def __init__(self, make_calibration, seed=0, grid=4, decoder="wiener", hardened=False, speed=1.0, paused=False,
-                 realtime=False, clock=time.monotonic, make_recording=None, mode="simulate", adapting=False,
+                 realtime=False, clock=time.monotonic, make_recording=None, mode="simulate", adapting=False, typing=None,
                  sessions=SESSIONS, probe_trials=None, training=TRAINING, make_twin=None, condition="wiener",
                  test_seconds=twin.SESSION_S):
         self.make_calibration, self.make_recording, self.sessions = make_calibration, make_recording, Path(sessions)
@@ -166,6 +184,7 @@ class Live:
         self.promoted = False
         self.config = {"mode": mode, "seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened,
                        "driver": "simulated", "source": "recording", "race": None, "adapting": adapting,
+                       "typing": None if typing is None else check_typing(typing),
                        "condition": condition, "prediction": None}
         self.fitting, self.fit_task, self.cancel = None, None, threading.Event()
         self.calibrations, self.recording, self.scored = {}, None, set()
@@ -225,7 +244,7 @@ class Live:
             self.changed.set()
             return
         if config["mode"] == "test":
-            cal = await self.calibration(config["seed"], twin.CONDITIONS[config["condition"]][1])
+            cal = await self.calibration(config["seed"], twin.SETUPS[config["condition"]][1])
             test = twin.LiveTest(cal, config["condition"], self.sessions, self.test_seconds, config["prediction"])
             self.lanes, self.config = [GameLane(test)], config
             self.paused = True
@@ -239,8 +258,10 @@ class Live:
             lanes = [Timeline(ReplaySession(rec, cal, lane["decoder"], lane["hardened"], config["source"]))
                      for lane in [config] + race]
         else:
-            lanes = [Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"], config["adapting"]))]
-            lanes += [Timeline(Session(cal, lane["decoder"], lane["hardened"], adapting=config["adapting"]))
+            lanes = [Timeline(Session(cal, config["decoder"], config["hardened"], config["driver"], config["adapting"],
+                                      config["typing"]))]
+            lanes += [Timeline(Session(cal, lane["decoder"], lane["hardened"], adapting=config["adapting"],
+                                       typing=config["typing"]))
                       for lane in race]
         self.lanes, self.config = lanes, config
         self.pacer.reset(self.clock())
@@ -400,7 +421,7 @@ class Live:
                 self.start_fit(message)
             elif kind == "reset":
                 config = dict(self.config)
-                for key, choices in (("mode", MODES), ("source", SOURCES), ("condition", twin.CONDITIONS)):
+                for key, choices in (("mode", MODES), ("source", SOURCES), ("condition", twin.SETUPS)):
                     if key in message:
                         if not isinstance(message[key], str) or message[key] not in choices:
                             raise RequestError(f"{key} must be one of {list(choices)}")
@@ -426,6 +447,13 @@ class Live:
                     if not isinstance(message["adapting"], bool):
                         raise RequestError("adapting must be true or false")
                     config["adapting"] = message["adapting"]
+                if "typing" in message:
+                    try:
+                        config["typing"] = None if message["typing"] is None else check_typing(message["typing"])
+                    except ValueError as error:
+                        raise RequestError(str(error)) from None
+                if config["typing"] is not None and config["mode"] != "simulate":
+                    raise RequestError(f"{config['mode']} mode has no keyboard: reset with typing null")
                 if "race" in message:
                     race = message["race"]
                     if race is not None:

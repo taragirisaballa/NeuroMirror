@@ -142,6 +142,15 @@ class EncodingModel:
         Z = (self.transform(features) - self.mean) / self.scale
         return Z @ self.weights[:-1] + self.weights[-1]
 
+    def turned(self, features, angles):
+        if self.names is None or "vx" not in self.names or "vy" not in self.names:
+            raise ValueError("turning the tuning needs the feature names, including vx and vy")
+        i, j = self.names.index("vx"), self.names.index("vy")
+        x = self.transform(features)[0]
+        c, s = np.cos(angles), np.sin(angles)
+        dx, dy = c * x[i] + s * x[j] - x[i], c * x[j] - s * x[i] - x[j]
+        return dx / self.scale[i] * self.weights[i] + dy / self.scale[j] * self.weights[j]
+
     def rates(self, features):
         return np.exp(self.log_rates(features))
 
@@ -180,9 +189,12 @@ class LiveEncoder:
         self.correction = 0.5 * (model.gains**2).sum(axis=1)
         self.dead = DeadTime(model.dead_bins, len(model.ceiling), rng) if model.dead_bins else None
 
-    def step(self, features):
+    def step(self, features, turn=None):
         m = self.model
-        eta = m.log_rates(np.asarray(features, dtype=float)[None, :])[0]
+        features = np.asarray(features, dtype=float)[None, :]
+        eta = m.log_rates(features)[0]
+        if turn is not None:
+            eta = eta + m.turned(features, turn)
         if self.shared:
             eta = eta + m.gains @ self.z - self.correction
             self.z = m.persistence * self.z + np.sqrt(1 - m.persistence**2) * self.rng.standard_normal(m.factors)

@@ -7,9 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from neuromirror import probe, twin
+from neuromirror.loop_faults import FAULTS
 from neuromirror.playback import Recording, ReplaySession
 from neuromirror.server import Pacer, create_app
-from neuromirror.simulator import DECODERS, FAULTS, Calibration, Session
+from neuromirror.simulator import DECODERS, Calibration, Session
 from test_closed_loop import tuned_encoder
 
 CALIBRATIONS = {}
@@ -79,6 +80,21 @@ def test_the_frames_the_server_sends_are_the_engines_frames(server):
     assert sent[3]["commands"] == [commands[3]] and sent[3]["faults"] == ["random-units"]
 
 
+def test_the_session_describes_every_slider_and_the_frames_follow_it(server):
+    _, ws, (session, _) = server
+    sliders = {f["id"]: f for f in session["faults"]}
+    assert sliders["delay"] == {"id": "delay", "label": "100 ms added delay", "part": "link", "unit": "ms", "low": 0,
+                                "high": 500, "step": 20, "default": 100, "ramp_s": 0.0}
+    assert {f["part"] for f in session["faults"]} == {"implant", "recording", "link", "user", "cursor"}
+    ws.send_json({"type": "fault", "id": "delay", "on": True, "strength": 60})
+    first = step(ws)[0]
+    ws.send_json({"type": "fault", "id": "delay", "on": True, "strength": 200})
+    second = step(ws)[0]
+    assert first["fault_levels"] == {"delay": {"strength": 60, "since": 0, "level": 1.0}}
+    assert second["fault_levels"] == {"delay": {"strength": 200, "since": 0, "level": 1.0}}
+    assert second["commands"] == [{"type": "fault", "id": "delay", "on": True, "strength": 200}]
+
+
 def test_history_is_the_same_frames_again_and_leaves_the_session_alone(server):
     _, ws, _ = server
     ws.send_json({"type": "fault", "id": "delay", "on": True})
@@ -106,6 +122,10 @@ def test_rewinding_pauses_and_replays_from_that_step(server):
     ({"type": "teleport"}, "unknown request"),
     ({"type": "fault", "id": "nope", "on": True}, "fault needs an id"),
     ({"type": "fault", "id": ["top-units"], "on": True}, "fault needs an id"),
+    ({"type": "fault", "id": "delay", "on": True, "strength": 900}, "from 0 to 500 (ms)"),
+    ({"type": "fault", "id": "delay", "on": True, "strength": "100"}, "strength must be a number"),
+    ({"type": "fault", "id": "top-units", "on": True, "strength": 1.5}, "whole number of units"),
+    ({"type": "fault", "id": "delay", "on": False, "strength": 100}, "only goes with on: true"),
     ({"type": "decoder", "name": "kalman refit"}, "no hardened version"),
     ({"type": "history", "first": 1, "last": 99}, "first and last"),
     ({"type": "history", "first": 1.5, "last": 2}, "whole number"),
@@ -346,6 +366,7 @@ def test_replay_mode_describes_the_recording(replay):
     assert session["grid"]["n"] == 8 and len(session["grid"]["targets"]) == 64
     assert [d["id"] for d in session["decoders"]] == ["wiener", "kalman"]
     r2 = session["decoders"][0]["offline_r2"]
+    assert [f["id"] for f in session["faults"]] == [k for k, spec in FAULTS.items() if not spec.needs_user]
     assert set(r2) == {"recording", "simulator"} and all(0 < v["plain"] <= 1 for v in r2.values())
     ws.send_json({"type": "reset", "source": "simulator"})
     assert ws.receive_json()["type"] == "session"
@@ -433,6 +454,50 @@ def test_reset_can_make_the_simulated_user_adapt_in_one_lane_or_a_race(server):
     session, _ = start_race(ws)
     assert session["adapting"] is True
     assert all(f["belief"] is not None for pair in race_step(ws, 3) for f in pair)
+
+
+def test_reset_can_swap_the_grid_for_a_keyboard_and_back(server):
+    _, ws, (session, _) = server
+    assert session["keyboard"] is None and [x["id"] for x in session["layouts"]] == ["qwerty", "opti-ii", "abcdef"]
+    setup = {"layout": "opti-ii", "phrase": "Hi there", "hold": 0.3}
+    ws.send_json({"type": "reset", "typing": setup, "race": {"decoder": "kalman", "hardened": False}})
+    session, _ = ws.receive_json(), ws.receive_json()
+    board = session["keyboard"]
+    assert session["grid"] is None and len(session["lanes"]) == 2
+    assert (board["layout"], board["phrase"], board["hold"], board["repeat"]) == ("opti-ii", "hi there", pytest.approx(0.3), 1.0)
+    assert len(board["keys"]) == 30 and board["keys"][0]["label"] == "q"
+    assert board["keys"][0]["center"] == pytest.approx([-0.05, 0.1]) and board["keys"][0]["size"] == pytest.approx([0.02, 0.02])
+    pairs = race_step(ws, 30)
+    for lane, decoder in enumerate(("wiener", "kalman")):
+        engine = Session(make_calibration(0, 4), decoder, typing=setup)
+        assert [plain(pair[lane]) for pair in pairs] == [engine.step() for _ in range(30)]
+    assert pairs[0][0]["typing"] == {"phrase": "hi there", "typed": "", "wanted": "h", "errors": 0, "phrases": 0,
+                                     "pressed": None}
+    ws.send_json({"type": "history", "first": 5, "last": 9})
+    assert ws.receive_json()["lanes"][0] == [plain(a) for a, _ in pairs[4:9]]
+    ws.send_json({"type": "reset", "typing": None, "race": None})
+    session, _ = ws.receive_json(), ws.receive_json()
+    assert session["keyboard"] is None and session["grid"]["n"] == 4
+
+
+@pytest.mark.parametrize("typing, words", [
+    ("qwerty", "typing is null or an object"), ({"layout": "dvorak"}, "layout must be one of"),
+    ({"phrase": "c3po"}, "letters and spaces"), ({"hold": 10}, "hold must be"), ({"keys": 3}, "typing is null or an object")])
+def test_bad_keyboards_are_refused(server, typing, words):
+    _, ws, _ = server
+    ws.send_json({"type": "reset", "typing": typing})
+    error = ws.receive_json()
+    assert error["type"] == "error" and words in error["message"]
+
+
+def test_only_the_simulator_has_a_keyboard(replay):
+    ws, _ = replay
+    for mode in ("replay", "probe", "test"):
+        ws.send_json({"type": "reset", "mode": mode, "typing": {}})
+        error = ws.receive_json()
+        assert error["type"] == "error" and f"{mode} mode has no keyboard" in error["message"]
+    ws.send_json({"type": "reset", "mode": "simulate", "typing": {}})
+    assert ws.receive_json()["keyboard"]["layout"] == "qwerty"
 
 
 def test_adapting_must_be_true_or_false_and_a_replay_refuses_it(server, replay):

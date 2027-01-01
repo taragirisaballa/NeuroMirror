@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from neuromirror.kinematics import r2
+from neuromirror.loop_faults import FAULTS
 from neuromirror.playback import R2_WINDOW_S, Recording, ReplaySession, RunningR2
 from neuromirror.simulator import Calibration, Timeline
 from test_closed_loop import tuned_encoder
@@ -85,7 +86,7 @@ def test_faults_and_decoder_switches_work_on_the_real_spikes(recording, calibrat
                 70: [{"type": "fault", "id": "packet-loss", "on": True}]}
     session = ReplaySession(recording, calibration)
     frames = play(session, steps=300, commands=commands)
-    dead = session.ranking()[:10]
+    dead = recording.ranking()[:10]
     counts = np.array([f["counts"] for f in frames])
     real = recording.counts[recording.split: recording.split + 300]
     assert counts[:5, dead].tolist() == real[:5, dead].tolist() and counts[5:, dead].sum() == 0 and real[5:, dead].sum() > 0
@@ -107,6 +108,26 @@ def test_a_replay_rewinds_and_replays_like_a_session(recording, calibration):
     assert timeline.frames(0, 350) == frames
     timeline.rewind(200)
     assert timeline.step() == frames[200]
+
+
+def test_sliders_and_new_faults_work_on_the_real_spikes(recording, calibration):
+    ceiling = recording.counts[: recording.split].max(axis=0)
+    session = ReplaySession(recording, calibration)
+    frames = play(session, steps=60, commands={5: [{"type": "fault", "id": "stuck-units", "on": True, "strength": 0.5}],
+                                               30: [{"type": "fault", "id": "cursor-turn", "on": True, "strength": 90}]})
+    stuck = session.faults.active["stuck-units"][0].units
+    counts = np.array([f["counts"] for f in frames])
+    assert len(stuck) == 30 and (counts[5:, stuck] == ceiling[stuck]).all()
+    for f in frames[30:]:
+        np.testing.assert_allclose(f["applied"], [-f["decoded"][1], f["decoded"][0]], atol=1e-12)
+    for key, spec in FAULTS.items():
+        command = {"type": "fault", "id": key, "on": True}
+        if spec.needs_user:
+            with pytest.raises(ValueError, match="already recorded"):
+                session.command(command)
+        else:
+            session.command(command)
+    assert len(session.step()["faults"]) == 16
 
 
 @pytest.mark.parametrize("bad", [{"type": "driver", "name": "human"}, {"type": "hand", "move": [0.0, 0.0]},

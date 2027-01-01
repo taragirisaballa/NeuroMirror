@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .keyboard import LAYOUTS, check_typing
 from .recording import RecordingError
 from .replay import ReplayError
 from .session import SessionError
@@ -230,6 +231,11 @@ def simulate(args):
         raise ValueError("a replay decodes with wiener or kalman")
     if args.replay and args.adapting:
         raise ValueError("a replay has no simulated user to adapt")
+    if args.typing and (args.replay or args.probe):
+        raise ValueError("typing needs the simulator: leave out --replay and --probe")
+    if args.phrase is not None and not args.typing:
+        raise ValueError("--phrase needs --typing")
+    typing = check_typing({"layout": args.typing, "phrase": args.phrase}) if args.typing else None
     if args.replay and args.probe:
         raise ValueError("choose one of --replay and --probe")
     import uvicorn
@@ -238,7 +244,7 @@ def simulate(args):
     app = create_app(mc_rtt_calibrations(path), seed=args.seed, grid=args.grid, decoder=args.decoder,
                      hardened=args.hardened, paused=args.paused, realtime=True, make_recording=mc_rtt_recording(path),
                      mode="replay" if args.replay else "probe" if args.probe else "simulate", adapting=args.adapting,
-                     make_twin=mc_rtt_twin(path))
+                     typing=typing, make_twin=mc_rtt_twin(path))
     print(f"serving ws://127.0.0.1:{args.port}/live (Ctrl+C to stop)", flush=True)
     with quiet_gc():
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
@@ -306,9 +312,12 @@ def twin_lines(result):
         lines += ["", f"model check: you play in a way the twin can't copy (surprise {check['score']:.2f}, "
                       f"limit {check['limit']:.2f}); its predictions may be off. Least like you:"]
         lines += [f"    {name}: {z:+.1f} sd" for name, z in check["worst"]]
-    lines += ["", "predicted bits/s in Drive mode (2 minute sessions):"]
-    for c, r in result["predictions"].items():
-        lines.append(f"  {c:28s} {r['bits per second']:5.2f}   90% range {r['low']:.2f} to {r['high']:.2f}")
+    for what, title in (("bits per second", "predicted bits/s in Drive mode (2 minute sessions):"),
+                        ("characters per minute", "predicted correct characters per minute, typing by brain (2 minutes):")):
+        rows = {c: r for c, r in result["predictions"].items() if what in r}
+        if rows:
+            lines += ["", title]
+        lines += [f"  {c:28s} {r[what]:5.2f}   90% range {r['low']:.2f} to {r['high']:.2f}" for c, r in rows.items()]
     return lines
 
 
@@ -351,6 +360,9 @@ def main(argv=None):
     sim.add_argument("--paused", action="store_true", help="start paused")
     sim.add_argument("--replay", action="store_true", help="start by replaying the last third of the recording")
     sim.add_argument("--adapting", action="store_true", help="the simulated user learns how the decoder behaves")
+    sim.add_argument("--typing", choices=list(LAYOUTS), metavar="LAYOUT",
+                     help=f"type on a keyboard instead of selecting squares: {', '.join(LAYOUTS)}")
+    sim.add_argument("--phrase", help="what to type, with --typing (default: the study's seven sentences)")
     sim.add_argument("--probe", action="store_true", help="start with the probe game for a digital twin")
     sim.add_argument("--port", type=int, default=8770)
     tw = commands.add_parser("twin", help="make a digital twin from a probe game session")

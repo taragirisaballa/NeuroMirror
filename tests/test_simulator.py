@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 
 from neuromirror import mc_rtt
-from neuromirror.simulator import FAULT_LABELS, FAULTS, Calibration, Session, Timeline, advance, rebuild
+from neuromirror.loop_faults import FAULT_LABELS, FAULTS
+from neuromirror.simulator import Calibration, Session, Timeline, advance, rebuild
 from test_closed_loop import tuned_encoder
 
 COMMANDS = {
@@ -201,10 +202,95 @@ def test_the_live_engine_reproduces_the_published_closed_loop_results():
         assert frame["score"]["bits_per_second"] == published["bits per second by seed"][0]
 
 
-def test_every_fault_label_is_the_name_the_fault_reports(calibration):
-    rng = np.random.default_rng(0)
+def test_every_fault_is_named_with_its_strength(calibration):
     assert list(FAULT_LABELS) == list(FAULTS)
-    assert {key: FAULTS[key](calibration, calibration.n_units, rng).name for key in FAULTS} == FAULT_LABELS
+    session = Session(calibration)
+    for key in FAULTS:
+        session.command({"type": "fault", "id": key, "on": True})
+    session.step()
+    assert {key: fault.name for key, (fault, _) in session.faults.active.items()} == FAULT_LABELS
+    assert FAULT_LABELS["missed-spikes"] == "30% missed spikes" and FAULT_LABELS["delay"] == "100 ms added delay"
+    session.command({"type": "fault", "id": "missed-spikes", "on": True, "strength": 0.65})
+    session.step()
+    assert session.faults.active["missed-spikes"][0].name == "65% missed spikes"
+
+
+def test_leaving_the_strength_out_is_the_same_as_giving_the_default(calibration):
+    for key, spec in FAULTS.items():
+        bare = {"type": "fault", "id": key, "on": True}
+        _, a = drive(calibration, steps=120, commands={10: bare})
+        _, b = drive(calibration, steps=120, commands={10: {**bare, "strength": spec.default}})
+        drop = lambda frames: [{k: v for k, v in f.items() if k != "commands"} for f in frames]
+        assert drop(a) == drop(b), key
+
+
+def test_moving_sliders_mid_session_rebuilds_and_rewinds_exactly(calibration):
+    commands, step = {}, 10
+    for key, spec in FAULTS.items():
+        whole = spec.unit in ("units", "pairs")
+        other = spec.low + 0.7 * (spec.high - spec.low)
+        for command in ({"on": True}, {"on": True, "strength": round(other) if whole else other}):
+            commands[step] = {"type": "fault", "id": key, **command}
+            step += 8
+    for key in list(FAULTS)[::2]:
+        commands[step] = {"type": "fault", "id": key, "on": False}
+        step += 5
+    original, frames = drive(calibration, steps=450, commands=commands)
+    assert [s for s, _ in original.commands] == sorted(commands)
+    _, again = drive(calibration, steps=450, commands=dict(original.commands))
+    assert again == frames
+    timeline = Timeline(Session(calibration), every=60)
+    for k in range(450):
+        if k in commands:
+            timeline.command(commands[k])
+        timeline.step()
+    assert timeline.frames(200, 450) == frames[200:]
+    timeline.rewind(155)
+    assert timeline.step() == frames[155]
+    json.dumps(frames)
+
+
+def test_frames_say_how_strong_each_fault_is_and_since_when(calibration):
+    _, frames = drive(calibration, steps=1600, commands={
+        20: {"type": "fault", "id": "tuning-drift", "on": True, "strength": 30},
+        50: {"type": "fault", "id": "delay", "on": True}, 60: {"type": "fault", "id": "tuning-drift", "on": True, "strength": 60},
+        70: {"type": "fault", "id": "delay", "on": False}})
+    assert frames[19]["fault_levels"] == {}
+    assert frames[55]["fault_levels"]["delay"] == {"strength": 100, "since": 50, "level": 1.0}
+    assert frames[55]["fault_levels"]["tuning-drift"]["strength"] == 30
+    drift = frames[1519]["fault_levels"]
+    assert list(drift) == frames[1519]["faults"] == ["tuning-drift"]
+    assert drift["tuning-drift"] == {"strength": 60, "since": 20, "level": pytest.approx(0.5)}
+
+
+def test_cursor_faults_change_what_moves_the_cursor_not_what_was_decoded(calibration):
+    _, frames = drive(calibration, steps=60, commands={
+        20: {"type": "fault", "id": "cursor-gain", "on": True, "strength": 0.5},
+        40: {"type": "fault", "id": "cursor-turn", "on": True, "strength": 90}})
+    for k, f in enumerate(frames):
+        x, y = f["decoded"]
+        expected = [x, y] if k < 20 else [0.5 * x, 0.5 * y] if k < 40 else [-0.5 * y, 0.5 * x]
+        np.testing.assert_allclose(f["applied"], expected, atol=1e-12)
+        if 0 < k and max(abs(frames[k]["cursor"][0]), abs(frames[k]["cursor"][1] - 0.06)) < 0.059:
+            np.testing.assert_allclose(np.subtract(f["cursor"], frames[k - 1]["cursor"]), 0.02 * np.array(f["applied"]),
+                                       atol=1e-12)
+
+
+def test_a_user_fault_leaves_when_it_is_switched_off_and_never_touches_a_person(calibration):
+    session = Session(calibration)
+    fresh = (session.simulated.stiffness, session.simulated.lapse)
+    session.command({"type": "fault", "id": "distracted-user", "on": True, "strength": 0.8})
+    session.command({"type": "fault", "id": "tired-user", "on": True})
+    advance(session, 3000, [])
+    assert session.simulated.lapse == pytest.approx(0.8) and session.simulated.stiffness < 0.8 * fresh[0]
+    session.command({"type": "driver", "name": "human"})
+    session.command({"type": "fault", "id": "tired-user", "on": False})
+    session.command({"type": "fault", "id": "distracted-user", "on": False})
+    frame = session.step()
+    assert frame["driver"] == "human" and frame["faults"] == []
+    session.command({"type": "driver", "name": "simulated"})
+    session.step()
+    assert (session.simulated.stiffness, session.simulated.lapse) == fresh
 
 
 def toward(frame, targets, speed=0.3):

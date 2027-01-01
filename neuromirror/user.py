@@ -23,6 +23,7 @@ class SimulatedUser:
         self.rng = rng if rng is not None else np.random.default_rng()
         self.adapt = adapt
         self.effort = max_speed if effort is None else effort
+        self.fresh, self.impaired = None, (0.0, 0.0)
         if adapt:
             self.span, self.max_lag = int(round(span / dt)), int(round(MAX_LAG_S / dt))
             self.keep = np.exp(-dt / adapt)
@@ -34,6 +35,17 @@ class SimulatedUser:
             self.vz = np.zeros((2, lags, 3))
             self.model, self.lag = self.prior.copy(), 0
         self.reset()
+
+    def impair(self, tired, distracted):
+        if self.fresh is None:
+            self.fresh = (self.stiffness, self.damping, self.tremor, self.max_speed, self.effort, self.lapse)
+        stiffness, damping, tremor, max_speed, effort, lapse = self.fresh
+        left = 1 - tired
+        self.stiffness, self.damping = stiffness * left ** 2, damping * left
+        self.max_speed, self.effort = max_speed * left, effort * left
+        self.tremor = tremor * (1 + tired)
+        self.lapse = lapse + (1 - lapse) * distracted
+        self.impaired = (tired, distracted)
 
     def reset(self):
         self.velocity = np.zeros(2)

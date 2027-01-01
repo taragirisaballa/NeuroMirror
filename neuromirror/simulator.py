@@ -7,15 +7,14 @@ from pathlib import Path
 import numpy as np
 
 from neuromirror.closed_loop import ClosedLoop
+from neuromirror.keyboard import DELETE, TypingTask, characters_per_minute, check_typing, phrase_order
 from neuromirror.kinematics import Chain, KalmanFilter, RunningNormalizer, SilenceGuard, WienerFilter, r2
 from neuromirror.live_decoder import HALFLIFE
-from neuromirror.loop_faults import (AddedDelay, DeadUnits, FalseSpikes, FaultSet, MergedUnits, MissedSpikes,
-                                     PacketLoss, RateDrift, drift_gains, random_pairs, ranked_units)
+from neuromirror.loop_faults import DT, FaultSet, check_fault, ranked_units
 from neuromirror.refit import refit
 from neuromirror.tasks import GridTask, bitrate, grid_sequence
 from neuromirror.user import SimulatedUser
 
-DT = 0.02
 START = (0.0, 0.06)
 WORKSPACE = 0.12
 MAX_SPEED = 0.44
@@ -26,8 +25,6 @@ REFIT_S = 300
 TARGETS = 20000
 WARM_BINS = 50
 WINDOW_S = 60
-HOUR_STEPS = int(3600 / DT)
-DRIFT_RAMP_S = 60
 USER_FILE = Path("results/simulated_user.json")
 
 MODELS = {"wiener": lambda: WienerFilter(history=10, alpha=10.0), "kalman": KalmanFilter}
@@ -36,20 +33,6 @@ VARIANTS = (("wiener", False), ("wiener", True), ("kalman", False), ("kalman", T
 DRIVERS = ("simulated", "human")
 MAX_MOVE = 1.0
 
-FAULTS = {
-    "top-units": lambda cal, n, rng: DeadUnits(cal.ranking()[:10], name="top 10 units die"),
-    "random-units": lambda cal, n, rng: DeadUnits(rng.permutation(n)[: round(0.2 * n)], name="20% of units die"),
-    "missed-spikes": lambda cal, n, rng: MissedSpikes(0.3),
-    "false-spikes": lambda cal, n, rng: FalseSpikes(5.0, DT),
-    "merged-units": lambda cal, n, rng: MergedUnits(random_pairs(n, 10, rng)),
-    "rate-drift": lambda cal, n, rng: RateDrift(drift_gains(n, 0.5, rng), int(DRIFT_RAMP_S / DT), 0.5),
-    "packet-loss": lambda cal, n, rng: PacketLoss(0.1, HOUR_STEPS, dt=DT, seed=int(rng.integers(2**31))),
-    "delay": lambda cal, n, rng: AddedDelay(0.1, DT),
-}
-
-FAULT_LABELS = {"top-units": "top 10 units die", "random-units": "20% of units die", "missed-spikes": "30% missed spikes",
-                "false-spikes": "5 Hz false spikes", "merged-units": "10 merged pairs",
-                "rate-drift": "rate drift, sd 0.5", "packet-loss": "10% packet loss", "delay": "100 ms added delay"}
 DECODER_LABELS = {"wiener": "Wiener filter, 200 ms", "kalman": "Kalman filter", "kalman refit": "ReFIT Kalman filter"}
 
 
@@ -108,6 +91,9 @@ class Calibration:
     def ranking(self):
         return ranked_units(self.model("wiener"), self.log["counts"])
 
+    def ceiling(self):
+        return self.log["counts"].max(axis=0)
+
     def prepare(self):
         return {f"{name}{', hardened' if hardened else ''}": self.offline_r2(name, hardened)
                 for name, hardened in VARIANTS}
@@ -143,8 +129,7 @@ def check(command):
         raise ValueError("a command must be a JSON object")
     kind = command.get("type")
     if kind == "fault":
-        if not isinstance(command.get("id"), str) or command["id"] not in FAULTS or not isinstance(command.get("on"), bool):
-            raise ValueError(f"fault needs an id from {sorted(FAULTS)} and on: true or false")
+        check_fault(command)
     elif kind == "decoder":
         if command.get("name") not in DECODERS:
             raise ValueError(f"decoder name must be one of {list(DECODERS)}")
@@ -167,7 +152,7 @@ def check(command):
 
 
 class Session:
-    def __init__(self, calibration, decoder="wiener", hardened=False, driver="simulated", adapting=False):
+    def __init__(self, calibration, decoder="wiener", hardened=False, driver="simulated", adapting=False, typing=None):
         if decoder not in DECODERS or (hardened and decoder == "kalman refit"):
             raise ValueError(f"no decoder {decoder!r} with hardening {hardened}")
         if driver not in DRIVERS:
@@ -180,8 +165,14 @@ class Session:
         self.simulated = SimulatedUser(dt=DT, rng=rng, adapt=ADAPT_S if adapting else 0.0, **cal.params)
         self.human = HumanUser()
         self.driver = driver
-        self.task = GridTask(grid_sequence(300 + cal.seed, cal.grid, TARGETS), n=cal.grid,
-                             spacing=WORKSPACE / cal.grid, dt=DT)
+        self.typing = None if typing is None else check_typing(typing)
+        if self.typing is None:
+            self.task = GridTask(grid_sequence(300 + cal.seed, cal.grid, TARGETS), n=cal.grid,
+                                 spacing=WORKSPACE / cal.grid, dt=DT)
+        else:
+            phrase = self.typing["phrase"]
+            self.task = TypingTask(phrase_order(300 + cal.seed) if phrase is None else [phrase] * TARGETS,
+                                   self.typing["layout"], self.typing["hold"], self.typing["repeat"], dt=DT, start=START)
         self.faults = FaultSet()
         self.loop = ClosedLoop(self.user, cal.encoder.live(rng), self.task, START, fault=self.faults,
                                fault_rng=np.random.default_rng([cal.seed, 9]), keep_log=False)
@@ -226,15 +217,7 @@ class Session:
     def _apply(self, command):
         kind = command["type"]
         if kind == "fault":
-            key, on = command["id"], command["on"]
-            if on == (key in self.faults.active):
-                return False
-            if on:
-                rng = np.random.default_rng([self.calibration.seed, 7, self.steps, list(FAULTS).index(key)])
-                self.faults.add(key, FAULTS[key](self.calibration, self.calibration.n_units, rng), self.steps)
-            else:
-                self.faults.remove(key)
-            return True
+            return self.faults.switch(command, self.calibration, self.calibration.seed, self.steps)
         if kind == "driver":
             if command["name"] == self.driver:
                 return False
@@ -285,34 +268,45 @@ class Session:
                 outcome, self.correct = "correct", self.correct + 1
             else:
                 outcome, self.wrong = "wrong", self.wrong + 1
-            self.outcomes.append((self.steps, outcome))
+            self.outcomes.append((self.steps, outcome, trial.get("label")))
         window = int(WINDOW_S / DT)
         while self.outcomes and self.outcomes[0][0] <= self.steps - window:
             self.outcomes.popleft()
         return self.frame(record, outcome, ended, applied)
 
     def score(self):
-        n = len(self.task.targets)
-        recent_correct = sum(o == "correct" for _, o in self.outcomes)
-        recent_wrong = sum(o == "wrong" for _, o in self.outcomes)
+        n = self.task.choices
+        recent_correct = sum(o == "correct" for _, o, _ in self.outcomes)
+        recent_wrong = sum(o == "wrong" for _, o, _ in self.outcomes)
         window = min(self.steps, int(WINDOW_S / DT)) * DT
-        return {"correct": self.correct, "wrong": self.wrong, "timed_out": self.timeouts,
-                "bits_per_second": bitrate(n, self.correct, self.wrong, self.steps * DT),
-                "recent_bits_per_second": bitrate(n, recent_correct, recent_wrong, window)}
+        score = {"correct": self.correct, "wrong": self.wrong, "timed_out": self.timeouts,
+                 "bits_per_second": bitrate(n, self.correct, self.wrong, self.steps * DT),
+                 "recent_bits_per_second": bitrate(n, recent_correct, recent_wrong, window)}
+        if self.typing is not None:
+            deletes = sum(label == DELETE for _, _, label in self.outcomes)
+            score["characters_per_minute"] = self.task.score()["characters per minute"]
+            score["recent_characters_per_minute"] = characters_per_minute(len(self.outcomes), deletes, window)
+        return score
 
     def frame(self, record, outcome, ended, commands=()):
         vector = lambda v: None if v is None else [float(v[0]), float(v[1])]
+        extra = {}
+        if self.typing is not None:
+            task = self.task
+            extra["typing"] = {"phrase": task.phrase, "typed": task.typed, "wanted": task.wanted, "errors": task.errors,
+                               "phrases": task.index, "pressed": task.trials[-1]["label"] if outcome else None}
         return {"step": self.steps, "time": self.steps * DT, "driver": self.driver,
                 "cursor": vector(self.loop.cursor), "believed": vector(self.user.last_estimate),
                 "aim": vector(self.user.last_aim), "intended": vector(record["intended"]),
                 "decoded": vector(record["decoded"]), "applied": vector(record["applied"]),
                 "target": None if self.task.done else self.task.target_index,
-                "held": self.task.cell, "hold": self.task.held / self.task.hold_steps,
+                "held": self.task.cell, "hold": self.task.progress,
                 "ended": ended, "outcome": outcome,
                 "counts": [int(c) for c in record["counts"]], "lost": bool(record["lost"]),
-                "faults": list(self.faults.active), "decoder": self.decoder, "hardened": self.hardened,
+                "faults": list(self.faults.active),
+                "fault_levels": self.faults.levels(self.steps), "decoder": self.decoder, "hardened": self.hardened,
                 "belief": self.simulated.belief() if self.driver == "simulated" else None,
-                "commands": [dict(c) for c in commands], "score": self.score()}
+                "commands": [dict(c) for c in commands], "score": self.score(), **extra}
 
 
 def advance(session, until, commands):
@@ -325,8 +319,8 @@ def advance(session, until, commands):
     return frames
 
 
-def rebuild(calibration, decoder, hardened, commands, until, adapting=False):
-    session = Session(calibration, decoder, hardened, adapting=adapting)
+def rebuild(calibration, decoder, hardened, commands, until, adapting=False, typing=None):
+    session = Session(calibration, decoder, hardened, adapting=adapting, typing=typing)
     advance(session, until, commands)
     return session
 

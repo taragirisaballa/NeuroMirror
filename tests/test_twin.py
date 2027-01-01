@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from neuromirror import probe, twin
-from neuromirror.loop_faults import Fault
-from neuromirror.simulator import FAULT_LABELS, MAX_SPEED, Calibration, HumanUser
+from neuromirror.loop_faults import FAULT_LABELS, FAULTS, Fault
+from neuromirror.simulator import MAX_SPEED, Calibration, HumanUser
 from test_closed_loop import tuned_encoder
 
 TYPICAL = {"reaction": 0.3, "reaction_sd": 0.05, "correction": 0.15, "delay": 0.12, "omega": 8.2, "zeta": 1.03,
@@ -455,6 +455,7 @@ def test_a_test_plays_exactly_the_setup_the_twin_predicted(tmp_path):
         else:
             (key, (active, start)), = session.faults.active.items()
             assert FAULT_LABELS[key] == made.name and start == 0 and type(active) is type(made)
+            assert session.faults.strengths == {key: FAULTS[key].default}
     dead = twin.LiveTest(calibration(), "wiener, 20% of units die", tmp_path).session.faults.active["random-units"][0]
     assert np.array_equal(dead.units, twin.dead_units(calibration().n_units).units)
     assert twin.LiveTest(calibration(), "kalman, 30% missed spikes", tmp_path).session.faults.active["missed-spikes"][0].fraction == 0.3
@@ -565,3 +566,47 @@ def test_the_library_lists_games_with_their_reports_and_tests_and_flags_unreadab
     assert out["tests"][0]["paused"] == 2 and out["tests"][0]["score"] == {"bits per second": 0.4}
     assert "not a" in out["tests"][1]["error"]
     assert twin.library(tmp_path / "nothing here") == {"sessions": [], "tests": []}
+
+
+def test_a_typing_test_plays_on_the_twins_keyboard_and_is_scored_in_characters(tmp_path):
+    name = "wiener, typing on OPTI-II"
+    with pytest.raises(ValueError, match="characters per minute, low and high"):
+        twin.LiveTest(calibration(), name, tmp_path,
+                      prediction={"calibration seed": 0, "bits per second": 0.5, "low": 0, "high": 1})
+    test = twin.LiveTest(calibration(), name, tmp_path, seconds=20,
+                         prediction={"calibration seed": 0, "characters per minute": 20, "low": 0, "high": 500})
+    assert test.session.typing["layout"] == "opti-ii" and test.session.faults.active == {}
+    while not test.done:
+        push(test)
+        frame = test.step()
+    assert set(frame["typing"]) >= {"phrase", "typed"}
+    result = json.loads((tmp_path / "test-1.json").read_text())
+    assert result["inside range"] is True and result["score"]["selections"] > 0
+    assert twin.check_test(result, calibration())
+    with pytest.raises(ValueError, match="typed with"):
+        twin.check_test({**result, "typing": {**result["typing"], "hold": 0.9}}, calibration())
+    assert twin.library(tmp_path)["tests"][0]["score"]["characters per minute"] >= 0
+
+
+def test_the_twin_predicts_typing_with_the_same_keyboard_the_test_uses():
+    twin.use_calibrations({4: calibration()})
+    person = {n: (twin.PRIOR[n][0] + twin.PRIOR[n][1]) / 2 for n in twin.NAMES}
+    for name, (decoder, grid, typing) in twin.TYPING.items():
+        cpm = twin.condition_session((person, name, 5, None, 60, twin.SimulatedUser, 0.44))
+        direct = twin.bci_session(person, calibration(), decoder, 5, 60, limit=0.44, typing=typing)
+        assert cpm == direct["characters per minute"] and direct["selections"] > 0
+        assert twin.measure(name) == "characters per minute" and name not in twin.CONDITIONS
+    assert twin.measure("wiener") == "bits per second" and set(twin.SETUPS) == {*twin.CONDITIONS, *twin.TYPING}
+
+
+def test_the_printed_report_lists_typing_separately():
+    from neuromirror.cli import twin_lines
+
+    result = {"training": {"players": 5}, "training device": None, "settings": {}, "push limit": None,
+              "model check": {"fits the model": True, "score": 1.0, "limit": 2.0},
+              "predictions": {"wiener": {"bits per second": 1.5, "low": 1.0, "high": 2.0},
+                              "wiener, typing on QWERTY": {"characters per minute": 21.0, "low": 9.0, "high": 30.0}}}
+    lines = twin_lines(result)
+    grid = lines.index("predicted bits/s in Drive mode (2 minute sessions):")
+    typing = lines.index("predicted correct characters per minute, typing by brain (2 minutes):")
+    assert "1.50" in lines[grid + 1] and "21.00" in lines[typing + 1] and grid < typing

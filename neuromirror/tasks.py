@@ -66,6 +66,14 @@ class GridTask:
         return self.index >= len(self.sequence)
 
     @property
+    def choices(self):
+        return len(self.targets)
+
+    @property
+    def progress(self):
+        return self.held / self.hold_steps
+
+    @property
     def target_index(self):
         return self.sequence[min(self.index, len(self.sequence) - 1)]
 

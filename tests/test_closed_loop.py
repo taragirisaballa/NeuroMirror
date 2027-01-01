@@ -11,7 +11,7 @@ START = (0.0, 0.06)
 
 def tuned_encoder(units=60, seed=0):
     rng = np.random.default_rng(seed)
-    model = EncodingModel()
+    model = EncodingModel(names=("vx", "vy", "speed", "px", "py"))
     model.mean = np.array([0.0, 0.0, 0.1, 0.0, 0.06])
     model.scale = np.array([0.1, 0.1, 0.1, 0.04, 0.04])
     angle = rng.uniform(0, 2 * np.pi, units)

@@ -11,9 +11,9 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 
 from neuromirror import probe
 from neuromirror.closed_loop import ClosedLoop
-from neuromirror.loop_faults import AddedDelay, DeadUnits, Fault, MissedSpikes
-from neuromirror.simulator import (FAULT_LABELS, MAX_SPEED, START, TARGETS, WORKSPACE, Calibration, Session,
-                                   advance)
+from neuromirror.keyboard import TypingTask, check_typing, phrase_order
+from neuromirror.loop_faults import FAULT_LABELS, FAULTS, AddedDelay, DeadUnits, Fault, MissedSpikes
+from neuromirror.simulator import MAX_SPEED, START, TARGETS, WORKSPACE, Calibration, Session, advance
 from neuromirror.simulator import check as check_command
 from neuromirror.tasks import GridTask, grid_sequence
 from neuromirror.user import SimulatedUser
@@ -401,16 +401,20 @@ class TwinFit:
 
 
 def bci_session(person, calibration, decoder, seed, seconds, fault=None, hardened=False, cls=SimulatedUser,
-                device=None, limit=MAX_SPEED, **extra):
+                device=None, limit=MAX_SPEED, typing=None, **extra):
     player = make_player(person, seed, cls, device, **extra)
-    return run_session(player, calibration, decoder, seed, seconds, fault, hardened, limit)
+    return run_session(player, calibration, decoder, seed, seconds, fault, hardened, limit, typing)
 
 
-def run_session(player, calibration, decoder, seed, seconds, fault=None, hardened=False, limit=MAX_SPEED):
+def run_session(player, calibration, decoder, seed, seconds, fault=None, hardened=False, limit=MAX_SPEED, typing=None):
     grid = calibration.grid
+    if typing is None:
+        task = GridTask(grid_sequence(seed, grid, TARGETS), n=grid, spacing=WORKSPACE / grid, dt=DT)
+    else:
+        typing = check_typing(typing)
+        task = TypingTask(phrase_order(seed), typing["layout"], typing["hold"], typing["repeat"], dt=DT, start=START)
     loop = ClosedLoop(player if limit is None else HandLimit(player, limit),
-                      calibration.encoder.live(np.random.default_rng([seed, 1])),
-                      GridTask(grid_sequence(seed, grid, TARGETS), n=grid, spacing=WORKSPACE / grid, dt=DT), START,
+                      calibration.encoder.live(np.random.default_rng([seed, 1])), task, START,
                       decoder=calibration.chain(decoder, hardened).live(), fault=fault or Fault(),
                       fault_rng=np.random.default_rng([seed, 9]), keep_log=False)
     loop.run(int(round(seconds / DT)))
@@ -445,6 +449,11 @@ CONDITIONS = {
     "wiener, 20% of units die": ("wiener", 4, dead_units),
     "wiener, 8x8 grid": ("wiener", 8, lambda n: Fault()),
 }
+TYPING = {
+    "wiener, typing on QWERTY": ("wiener", 4, {"layout": "qwerty"}),
+    "wiener, typing on OPTI-II": ("wiener", 4, {"layout": "opti-ii"}),
+}
+SETUPS = {**CONDITIONS, **TYPING}
 WORKER = {}
 
 
@@ -468,8 +477,16 @@ def start_worker(path=None, seed=0, grids=(4, 8)):
     use_calibrations(calibrations)
 
 
+def measure(condition):
+    return "characters per minute" if condition in TYPING else "bits per second"
+
+
 def condition_session(job):
     person, condition, seed, device, seconds, cls, limit = job
+    if condition in TYPING:
+        decoder, grid, typing = TYPING[condition]
+        return bci_session(person, WORKER[grid], decoder, seed, seconds, cls=cls, device=device, limit=limit,
+                           typing=typing)[measure(condition)]
     decoder, grid, fault = CONDITIONS[condition]
     cal = WORKER[grid]
     return bci_session(person, cal, decoder, seed, seconds, fault=fault(cal.n_units), cls=cls, device=device,
@@ -522,7 +539,7 @@ def run_jobs(jobs, pool=None, progress=None, cancel=None):
     return out
 
 
-def predict(fit, summary, pool=None, conditions=tuple(CONDITIONS), draws=DRAWS, sessions=SESSIONS,
+def predict(fit, summary, pool=None, conditions=tuple(SETUPS), draws=DRAWS, sessions=SESSIONS,
             seconds=SESSION_S, seed=0, progress=None, cancel=None):
     point, spread = fit.person(summary), fit.draws(summary, draws, seed) if draws else []
     jobs = [(point, c, seed_of(seed, 1, i, k), fit.device, seconds, SimulatedUser, MAX_SPEED)
@@ -533,7 +550,7 @@ def predict(fit, summary, pool=None, conditions=tuple(CONDITIONS), draws=DRAWS, 
     n = len(conditions) * sessions
     point_bits = np.array(bits[:n]).reshape(len(conditions), sessions)
     spread_bits = np.array(bits[n:]).reshape(len(conditions), len(spread))
-    return {c: {"bits per second": float(point_bits[i].mean()),
+    return {c: {measure(c): float(point_bits[i].mean()),
                 "low": float(np.quantile(spread_bits[i], QUANTILES[0])) if len(spread) else None,
                 "high": float(np.quantile(spread_bits[i], QUANTILES[-1])) if len(spread) else None,
                 "sessions": point_bits[i].tolist(), "draws": spread_bits[i].tolist()}
@@ -560,7 +577,7 @@ def push_limit(fit, summary):
             "high": float(np.quantile(values, QUANTILES[-1]))}
 
 
-def report(fit, session, pool=None, conditions=tuple(CONDITIONS), draws=DRAWS, seed=0, progress=None, cancel=None):
+def report(fit, session, pool=None, conditions=tuple(SETUPS), draws=DRAWS, seed=0, progress=None, cancel=None):
     if session["trials"] != fit.trials:
         raise ValueError("this session was played on a different probe game than the twin was trained on")
     if not probe.complete(session):
@@ -574,7 +591,7 @@ def report(fit, session, pool=None, conditions=tuple(CONDITIONS), draws=DRAWS, s
             "paused trials": len(session.get("paused trials", [])), "trials": len(session["trials"]),
             "settings": fit.estimate(summary), "push limit": push_limit(fit, summary),
             "model check": fit.check(summary, seed=seed, pool=pool),
-            "predictions": {c: {k: r[k] for k in ("bits per second", "low", "high")} for c, r in predictions.items()}}
+            "predictions": {c: {k: r[k] for k in (measure(c), "low", "high")} for c, r in predictions.items()}}
 
 
 def file_hash(path):
@@ -587,7 +604,7 @@ def report_path(session_path):
 
 
 def fit_session(session_path, training_path, pool=None, out=None, draws=DRAWS, seed=0, calibration_seed=0,
-                conditions=tuple(CONDITIONS), progress=None, cancel=None):
+                conditions=tuple(SETUPS), progress=None, cancel=None):
     if draws < 2:
         raise ValueError("draws must be at least 2 to give a range")
     training_path = Path(training_path)
@@ -620,16 +637,20 @@ def write_json(data, path, indent=1):
 
 
 def test_session(calibration, condition):
-    if condition not in CONDITIONS:
-        raise ValueError(f"condition must be one of {list(CONDITIONS)}")
-    decoder, grid, fault = CONDITIONS[condition]
+    if condition not in SETUPS:
+        raise ValueError(f"condition must be one of {list(SETUPS)}")
+    decoder, grid, rest = SETUPS[condition]
     if calibration.grid != grid:
-        raise ValueError(f"{condition!r} is played on the {grid}x{grid} grid, not {calibration.grid}x{calibration.grid}")
+        raise ValueError(f"{condition!r} is calibrated on the {grid}x{grid} grid, "
+                         f"not {calibration.grid}x{calibration.grid}")
+    if condition in TYPING:
+        return Session(calibration, decoder, driver="human", typing=rest)
+    fault = rest
     session = Session(calibration, decoder, driver="human")
     made = fault(calibration.n_units)
     if type(made) is not Fault:
         key = next(k for k, label in FAULT_LABELS.items() if label == made.name)
-        session.faults.add(key, made, 0)
+        session.faults.add(key, made, 0, FAULTS[key].default)
     return session
 
 
@@ -637,10 +658,11 @@ def number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and np.isfinite(x)
 
 
-def check_prediction(prediction):
-    if not (isinstance(prediction, dict) and all(number(prediction.get(k)) for k in ("bits per second", "low", "high"))
+def check_prediction(prediction, condition):
+    what = measure(condition)
+    if not (isinstance(prediction, dict) and all(number(prediction.get(k)) for k in (what, "low", "high"))
             and prediction["low"] <= prediction["high"]):
-        raise ValueError("a prediction needs numbers for bits per second, low and high, with low <= high")
+        raise ValueError(f"a prediction needs numbers for {what}, low and high, with low <= high")
     if not isinstance(prediction.get("calibration seed"), int) or isinstance(prediction["calibration seed"], bool):
         raise ValueError("a prediction needs the calibration seed it was made with")
 
@@ -660,9 +682,9 @@ def prediction_for(report_file, condition):
         raise ValueError(f"the twin in {report_file} has a broken prediction for {condition!r}")
     found = {"report": str(report_file), "sha256": file_hash(report_file), "made": result.get("made"),
              "calibration seed": result["calibration seed"],
-             **{k: found.get(k) for k in ("bits per second", "low", "high")}}
+             **{k: found.get(k) for k in (measure(condition), "low", "high")}}
     try:
-        check_prediction(found)
+        check_prediction(found, condition)
     except ValueError as error:
         raise ValueError(f"the twin in {report_file} has a broken prediction for {condition!r}: {error}") from None
     return found
@@ -673,7 +695,7 @@ class LiveTest:
 
     def __init__(self, calibration, condition, folder=probe.SESSIONS, seconds=SESSION_S, prediction=None):
         if prediction is not None:
-            check_prediction(prediction)
+            check_prediction(prediction, condition)
         if prediction is not None and prediction["calibration seed"] != calibration.seed:
             raise ValueError(f"the prediction was made with calibration seed {prediction['calibration seed']}, "
                              f"not {calibration.seed}")
@@ -716,14 +738,15 @@ class LiveTest:
         cal = self.session.calibration
         out = {"format": TEST, "made": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                "condition": self.condition, "decoder": self.session.decoder, "grid": cal.grid,
-               "calibration seed": cal.seed, "seconds": self.limit * DT, "steps": self.steps,
+               "typing": self.session.typing, "calibration seed": cal.seed, "seconds": self.limit * DT,
+               "steps": self.steps,
                "score": score, "paused at": list(self.paused_at),
                "device": {"input": "live", "hand messages per second":
                           self.messages / (self.steps * DT) if self.steps else None},
                "hand": [[step, c["move"]] for step, c in self.session.commands if c["type"] == "hand"],
                "prediction": self.prediction, "inside range": None}
         if self.prediction is not None:
-            out["inside range"] = bool(self.prediction["low"] <= score["bits per second"] <= self.prediction["high"])
+            out["inside range"] = bool(self.prediction["low"] <= score[measure(self.condition)] <= self.prediction["high"])
         return out
 
     def save(self):
@@ -758,6 +781,8 @@ def check_test(result, calibration):
     if calibration.seed != result["calibration seed"]:
         raise ValueError(f"this test was played with calibration seed {result['calibration seed']}")
     session = test_session(calibration, result["condition"])
+    if session.typing != result.get("typing"):
+        raise ValueError(f"this test was typed with {result.get('typing')}, not {session.typing}")
     advance(session, result["steps"], [(step, {"type": "hand", "move": move}) for step, move in result["hand"]])
     if session.task.score() != result["score"]:
         raise ValueError("the test's score does not match its hand moves")

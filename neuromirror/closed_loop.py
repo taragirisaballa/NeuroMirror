@@ -32,10 +32,14 @@ class ClosedLoop:
         task, user = self.task, self.user
         t0 = time.perf_counter()
         target = task.target.copy()
+        state = self.fault.user(self.steps)
+        if hasattr(user, "impaired") and state != user.impaired:
+            user.impair(*state)
         intended = user.step(self.cursor, target, bounds=getattr(task, "bounds", None))
         features = kinematic_features(intended[None, :], user.last_estimate[None, :], NAMES)[0]
         t1 = time.perf_counter()
-        raw = self.encoder.step(features)
+        turn = self.fault.turn(self.steps)
+        raw = self.encoder.step(features) if turn is None else self.encoder.step(features, turn)
         t2 = time.perf_counter()
         counts = self.fault.counts(self.steps, raw, self.fault_rng)
         lost = self.fault.lost(self.steps)
@@ -46,6 +50,7 @@ class ClosedLoop:
         while len(self.pending) > self.fault.delay_steps + 1:
             self.pending.popleft()
         applied = self.pending.popleft() if len(self.pending) > self.fault.delay_steps else np.zeros(2)
+        applied = self.fault.motion(self.steps, applied)
         record = {"cursor": self.cursor.copy(), "intended": intended, "decoded": decoded, "target": target,
                   "counts": counts, "lost": lost}
         if self.keep_log:

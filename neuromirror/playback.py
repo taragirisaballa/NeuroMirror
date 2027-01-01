@@ -6,8 +6,8 @@ import numpy as np
 from neuromirror import mc_rtt
 from neuromirror.kinematics import Chain, RunningNormalizer, SilenceGuard, r2
 from neuromirror.live_decoder import HALFLIFE
-from neuromirror.loop_faults import DeadUnits, FaultSet, ranked_units
-from neuromirror.simulator import DT, FAULT_LABELS, FAULTS, MODELS, WARM_BINS, check
+from neuromirror.loop_faults import DT, FAULTS, FaultSet, ranked_units
+from neuromirror.simulator import MODELS, WARM_BINS, check
 from neuromirror.tasks import GridTask
 
 FIT_FRACTION = 2 / 3
@@ -68,6 +68,12 @@ class Recording:
             held, valid = slice(self.split, None), self.valid[self.split:]
             self._offline[chain] = r2(self.velocity[held][valid], chain.predict(self.counts[held])[valid])
         return self._offline[chain]
+
+    def ranking(self):
+        return ranked_units(self.chain("wiener").model, self.counts[: self.split])
+
+    def ceiling(self):
+        return self.counts[: self.split].max(axis=0)
 
     def prepare(self):
         for name in REPLAY_DECODERS:
@@ -142,6 +148,8 @@ class ReplaySession:
             command = check(command)
             if command["type"] in ("driver", "hand"):
                 raise ValueError("a replay has no driver: the recording's hand is fixed")
+            if command["type"] == "fault" and FAULTS[command["id"]].needs_user:
+                raise ValueError(f"a replay can't have {command['id']}: its spikes and its hand are already recorded")
             if command["type"] == "decoder" and command["name"] not in REPLAY_DECODERS:
                 raise ValueError(f"replay decodes with {list(REPLAY_DECODERS)}")
         self.queue.append(command)
@@ -149,19 +157,7 @@ class ReplaySession:
     def _apply(self, command):
         kind = command["type"]
         if kind == "fault":
-            key, on = command["id"], command["on"]
-            if on == (key in self.faults.active):
-                return False
-            if on:
-                rng = np.random.default_rng([self.calibration.seed, 7, self.steps, list(FAULTS).index(key)])
-                if key == "top-units":
-                    fault = DeadUnits(self.ranking()[:10], name=FAULT_LABELS[key])
-                else:
-                    fault = FAULTS[key](self.calibration, self.recording.n_units, rng)
-                self.faults.add(key, fault, self.steps)
-            else:
-                self.faults.remove(key)
-            return True
+            return self.faults.switch(command, self.recording, self.calibration.seed, self.steps)
         decoder = command["name"] if kind == "decoder" else self.decoder
         hardened = command["on"] if kind == "hardening" else self.hardened
         source = command["name"] if kind == "source" else self.source
@@ -175,10 +171,6 @@ class ReplaySession:
                 live.step(counts)
         self.live, self.decoder, self.hardened, self.source = live, decoder, hardened, source
         return True
-
-    def ranking(self):
-        rec = self.recording
-        return ranked_units(rec.chain("wiener").model, rec.counts[: rec.split])
 
     def step(self):
         if self.done:
@@ -200,6 +192,7 @@ class ReplaySession:
         while len(self.pending) > self.faults.delay_steps + 1:
             self.pending.popleft()
         shown = self.pending.popleft() if len(self.pending) > self.faults.delay_steps else np.zeros(2)
+        shown = self.faults.motion(self.steps, shown)
         self.recent.append((counts, lost))
         if rec.valid[t]:
             self.r2.add(rec.velocity[t], shown)
@@ -210,5 +203,6 @@ class ReplaySession:
                 "hand": vector(rec.position[t]), "velocity": vector(rec.velocity[t]), "cursor": vector(rec.cursor[t]),
                 "target": rec.targets[t], "decoded": vector(decoded), "applied": vector(shown),
                 "counts": [int(c) for c in counts], "lost": bool(lost), "faults": list(self.faults.active),
+                "fault_levels": self.faults.levels(self.steps),
                 "decoder": self.decoder, "hardened": self.hardened, "source": self.source,
                 "commands": [dict(c) for c in applied], "r2": self.r2.value(), "done": self.done}
