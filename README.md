@@ -1089,9 +1089,13 @@ The server runs one session in real time and talks to the browser over a WebSock
  "decoders": [{"id": "wiener", "label": "Wiener filter, 200 ms", "hardening": true,
                "offline_r2": {"plain": 0.400, "hardened": 0.400}}, "..."],
  "adapting": false,
- "faults": [{"id": "top-units", "label": "top 10 units die"}, "..."],
+ "keyboard": null, "layouts": [{"id": "qwerty", "label": "QWERTY"}, "..."],
+ "faults": [{"id": "top-units", "label": "top 10 units die", "part": "implant", "unit": "units",
+             "low": 0, "high": 60, "step": 1, "default": 10, "ramp_s": 0}, "..."],
  "lanes": [{"commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}]}
 ```
+
+Each fault comes with everything its slider needs (step 40). In a typing session `grid` is null and `keyboard` says where every key is (step 41).
 
 That's the simulator's; a replay's is a little different (step 30). There's one lane, or two in a race (step 29). Each lane's `commands` is its log so far: each command that changed something, with the step it took effect on. Hand moves are logged too but left out here, since there's one per step while someone drives.
 
@@ -1122,9 +1126,11 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 | `counts` | spikes per unit in this 20 ms bin, after faults |
 | `lost` | this bin never reached the decoder (packet loss) |
 | `faults`, `decoder`, `hardened` | what's active, faults in the order they were switched on |
+| `fault_levels` | for each active fault: its `strength`, the step it was switched on (`since`), and how far along it is (`level`, 0 to 1, for the ones that build up; 1 for the rest) |
 | `belief` | what an adapting simulated user (step 34) thinks the decoder does: `gain` (2x2, cursor velocity per intended velocity), `bias` (m/s) and `lag_s`; null if the user doesn't adapt or a human drives |
 | `commands` | commands that took effect at the start of this step, usually none |
 | `score` | `correct`, `wrong`, `timed_out`, `bits_per_second` for the whole session and `recent_bits_per_second` for the last 60 s |
+| `typing` | typing sessions only (step 41): the `phrase`, what's `typed`, the key it `wanted` next, `errors` on screen, `phrases` finished, and the key `pressed` this step or null. `score` also gets `characters_per_minute` and `recent_characters_per_minute` |
 | `timing` | ms this step spent in each stage: `user`, `encoder`, `faults`, `decoder`, `task`, and `late`, how far behind schedule the step started |
 
 **`history`**, the answer to a history request: `{"type": "history", "lanes": [[...frames...]]}`, one list per lane. These frames are recomputed from the timeline, so they have no `timing`.
@@ -1139,7 +1145,7 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 
 | Message | What it does |
 |---|---|
-| `{"type": "fault", "id": "top-units", "on": true}` | switch a fault on or off, in every lane unless it says `"lane": 0` or `1` |
+| `{"type": "fault", "id": "top-units", "on": true, "strength": 20}` | switch a fault on or off, in every lane unless it says `"lane": 0` or `1`; `strength` is optional, and sending a new one while it's on moves the slider (step 40) |
 | `{"type": "decoder", "name": "kalman"}` | `wiener`, `kalman` or `kalman refit`, for lane 0 unless it says `"lane": 1` |
 | `{"type": "hardening", "on": true}` | hardening for that lane's decoder (ReFIT has none) |
 | `{"type": "driver", "name": "human"}` | `human` or `simulated`: who supplies the intention |
@@ -1153,12 +1159,12 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 | `{"type": "twin", "session": "probe-1", "device": "trackpad"}` | make a twin from a saved game (`device` is `trackpad`, `mouse` or `none` and needs that trained twin); one at a time, and not while a probe game or test is running |
 | `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
 | `{"type": "rewind", "step": 2000}` | go back to step 2000 (every lane) and pause; whatever happens next is a new history |
-| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate`, `replay`, `probe` (step 38) or `test` (step 39, with `condition` and optionally `report`, the probe game whose twin it checks, like `"probe-1"`); `adapting` makes the simulated user learn how the decoder behaves (step 34; every lane; a replay refuses it); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
+| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate`, `replay`, `probe` (step 38) or `test` (step 39, with `condition` and optionally `report`, the probe game whose twin it checks, like `"probe-1"`); `adapting` makes the simulated user learn how the decoder behaves (step 34; every lane; a replay refuses it); `typing` swaps the grid for a keyboard, like `{"layout": "opti-ii", "phrase": "hello there", "hold": 0.44}`, everything in it optional, or `null` for the grid (step 41; simulator only); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
 
 The first six are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
 
 ```bash
-neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --adapting, --paused, --replay, --probe, --port
+neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --adapting, --typing, --phrase, --paused, --replay, --probe, --port
 ```
 
 ### Checks
@@ -1915,6 +1921,81 @@ So the order for a real person is: play the probe game, make the twin (its repor
 - **Code review**, then a deliberate break of every fix, one at a time. All 36 breaks fail a test. Four didn't at first: two because the test checked too little (a fake disk failure that wrote nothing, and no report whose predictions were a string), and two because I'd pointed them at the wrong test.
 - **The same probe sessions and twin predictions** as the commit before this, byte for byte.
 
+## Faults with sliders, and 11 new ones (step 40)
+
+Step 25's eight faults were switches with one fixed strength each. That says whether 30% missed spikes breaks a decoder, not how many it takes. Now every fault has a strength you can change while it's on, and there are 19 of them.
+
+- **Moving a slider changes the same fault.** Going from 20% to 30% dead units kills more of the same list, it doesn't draw a new one, and a fault that builds up keeps its clock. So what you see when you drag it is the strength, not luck.
+- **Every frame says** how strong each fault is, when it started and how far along it is, and the command log has every slider move, so a session still rebuilds and rewinds exactly.
+- **Leave the strength out and nothing changed.** 38 sessions (every old fault, live and in replay, plain, hardened and with the learning user) come out identical to the code before this.
+
+The new ones:
+
+| Fault | Where | What it does |
+|---|---|---|
+| units die one by one | implant | the share that will be gone after 2 minutes, in a random order |
+| tuning drift | implant | each unit's preferred direction turns toward its own random angle over 60 s |
+| shuffled units | recording | a share of the units trade places, like a connector put back wrong |
+| noise bursts | recording | 0.2 s bursts where every channel fires an extra 100 Hz at once |
+| saturated units | recording | stuck at the highest count they reached in calibration |
+| spike jitter | recording | each spike arrives late by a random amount |
+| outages | link | like packet loss, but the link is gone for about a second at a time |
+| tired user | user | moves slower and shakier, building up over 2 minutes |
+| distracted user | user | on some targets, notices 0.5-1.5 s late |
+| cursor speed, cursor direction | cursor | the decoder's output gets scaled or turned |
+
+A replay can't have the tuning drift or the two user faults, since its spikes and its hand are already recorded, and it says so. If a person is driving, the user faults do nothing.
+
+### How much does it take?
+
+4x4 grid, 6 seeds. The fault is on from the start, 2 minutes for it to build up, then 5 minutes scored. This is the strength where bits/s falls to half of that decoder's own clean score, read off a line between the five strengths I ran:
+
+| Fault | Wiener | Wiener, hardened | Kalman | Wiener, learning user |
+|---|---|---|---|---|
+| *no fault, bits/s* | *1.75* | *1.24* | *1.38* | *2.49* |
+| busiest units die | 1.0 units | 3.7 units | 4.0 units | 1.6 units |
+| random units die | 14% | 33% | 24% | 23% |
+| missed spikes | 16% | 19% | 37% | 29% |
+| false spikes | 3.2 Hz | 1.4 Hz | 3.6 Hz | 4.2 Hz |
+| merged pairs | 11 pairs | 18 pairs | 15 pairs | 20 pairs |
+| rate drift | sd 0.64 | sd 0.36 | sd 0.42 | sd 0.70 |
+| packet loss | 16% | 25% | 30% | 26% |
+| added delay | 106 ms | 113 ms | 30 ms | 184 ms |
+| units die one by one | 9% | 24% | 16% | 17% |
+| tuning drift | 39° | 33° | 44° | 50° |
+| shuffled units | 6% | 6% | 9% | 8% |
+| noise bursts | 23 a minute | 1.6 a minute | 20 a minute | 27 a minute |
+| saturated units | 1.2% | 1.7% | 1.6% | 1.4% |
+| spike jitter | 135 ms | 76 ms | 38 ms | 240 ms |
+| 1 s outages | 21% | 25% | 21% | 24% |
+| tired user | 32% | 29% | 41% | 37% |
+| distracted user | 50% | 72% | 44% | 59% |
+| cursor turned | 30° | 26° | 17° | never |
+
+- **Two units out of 130 stop the plain Wiener filter** (1.75 to 0.04 bits/s). I didn't believe that, so I ran those sessions again and measured the decoder itself. Losing them cuts how strongly it answers the user by half (0.32 to 0.17 cm/s per cm/s meant) and adds a steady 1.7 cm/s push to one side. Holding the two units at their average instead of zero removes the push, and it still fails (0.21), so for Wiener it's the lost strength. The Kalman filter is the other way round: without the push it's nearly back to normal (1.31 of 1.38).
+- **Saturated units are far worse than dead ones.** About 1.5% of units stuck high (2 of 130) does what it takes 14-33% of them dying to do. A dead unit says nothing. A stuck one keeps saying something wrong.
+- **Hardening has a hole: noise bursts.** Three a minute take it from 1.24 to 0.05, when the plain filter barely notices (1.52 of 1.75). The running normalization sees the bursts, decides every unit got noisier, and turns everything down (0.28 to 0.19), which puts the cursor under step 33's speed line. It's still the better choice when units die.
+- **A learning user rides out a turned cursor completely**, 2.32 bits/s at 90 degrees against 2.49 with no turn. The plain user is stuck by 45. It also handles delay and jitter better. It barely helps with losing the busiest units.
+- **Kalman is the one to have for missed spikes and packet loss, and the worst for delay** (halved by 30 ms).
+
+The cursor's speed doesn't fit in that table because more isn't worse:
+
+| Cursor speed | 0.4x | 0.6x | 0.8x | **1x** | 1.5x | 2.5x |
+|---|---|---|---|---|---|---|
+| Wiener | 0.00 | 0.01 | 0.64 | 1.75 | 2.29 | 0.79 |
+| Wiener, hardened | 0.00 | 0.00 | 0.00 | 1.24 | 2.39 | 1.20 |
+| Kalman | 0.00 | 0.89 | 1.27 | 1.38 | 0.87 | 0.13 |
+| Wiener, learning user | 0.00 | 0.31 | 1.80 | 2.49 | 2.37 | 0.60 |
+
+**Every Wiener setup has been running too slow.** Turning the output up 1.5x takes plain Wiener from 1.75 to 2.29 and the hardened one from 1.24 to 2.39, past it. The decoders are fit to predict velocity with the least error, which makes them timid, and on a hold-to-select grid a slow cursor picks squares on the way. So much of what hardening costs (29% here on 6 seeds; step 25 said 13% on 3) is really that it makes the cursor slower. Real BCIs tune this gain for each person. I haven't changed any decoder, because that would change all those results, but it's the cheapest improvement I've found.
+
+The strengths aren't comparable across rows (30% missed spikes and 30% dead units aren't equally likely to happen), the 2-minute build-up means the slow faults are scored at full strength, and "halved at" comes from five points per fault, so read it as roughly where, not exactly.
+
+```bash
+python experiments/fault_strengths.py           # 39 minutes on 5 cores
+python experiments/fault_strengths.py causes    # just the two-unit and noise-burst check, 2 minutes
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -1958,6 +2039,7 @@ The closed-loop simulator (steps 26-30) is its own server, for the browser:
 
 ```bash
 neuromirror simulate             # simulated user on the grid
+neuromirror simulate --typing qwerty --phrase "hello there"    # typing (step 41); leave out --phrase for the study's sentences
 neuromirror simulate --replay    # the real MC_RTT recording's last third instead
 neuromirror simulate --probe     # the probe game for a digital twin; each finished game goes in data/twin/sessions/
 ```
@@ -2042,7 +2124,8 @@ neuromirror/
   tasks.py          target and grid selection tasks with a hold, achieved bitrate, reach measurements
   closed_loop.py    the loop: simulated user -> encoding model -> decoder -> cursor -> task, every 20 ms
   refit.py          ReFIT: retrain a decoder on closed-loop data with intentions pointed at the target
-  loop_faults.py    implant faults applied bin by bin inside the closed loop, plus added delay
+  loop_faults.py    19 faults with adjustable strengths, in the implant, the recording, the link, the user and the cursor
+  keyboard.py       on-screen keyboards (QWERTY, OPTI-II, ABCDEF) and the copy-typing task
   mc_rtt.py         MC_RTT loading and the fitted encoding model the simulator uses
   simulator.py      live sessions: calibration, commands at any step, snapshots, rewind and replay
   playback.py       replaying the real recording through the same session machinery
