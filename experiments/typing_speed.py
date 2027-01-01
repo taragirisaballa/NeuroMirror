@@ -20,6 +20,8 @@ SETUPS = {"by hand": (None, False, False), "Wiener": ("wiener", False, False), "
 CHOOSING = ("Wiener", "Kalman", "Wiener, learning user")
 BOARDS = {"QWERTY": ("qwerty", None), "ABCDEF": ("abcdef", None), "OPTI-II": ("opti-ii", None),
           "OPTI-II, QWERTY-size keys": ("opti-ii", 0.012)}
+GAINS = (0.6, 0.8, 1.0, 1.25, 1.5)
+RESULTS = Path("results/typing_speed.json")
 ENCODER, CALIBRATIONS = None, {}
 
 
@@ -57,12 +59,56 @@ def play(job):
     return {**task.score(), "accidental doubles": doubled, "cursor speed m/s": moved / SESSION_S}
 
 
+def visits(job):
+    setup, board, gain, seed = job
+    decoder, hardened, adapting = SETUPS[setup]
+    session = Session(calibration(seed, False), decoder, hardened, adapting=adapting, typing={"layout": BOARDS[board][0]})
+    if gain != 1:
+        session.command({"type": "fault", "id": "cursor-gain", "on": True, "strength": gain})
+    task, entered, on_target, moved, before = session.task, 0, 0, 0.0, None
+    steps = int(SESSION_S / DT)
+    for _ in range(steps):
+        target, cursor = task.target_index, session.loop.cursor
+        session.step()
+        moved += np.hypot(*(session.loop.cursor - cursor))
+        here = task.locate(session.loop.cursor)
+        entered += here == target and before != (target, target)
+        on_target += here == target
+        before = target, here
+    score = task.score()
+    return {"characters per minute": score["characters per minute"], "wrong": score["wrong"],
+            "selections": score["selections"], "visits to the wanted key per press": entered / max(score["selections"], 1),
+            "share of time on the wanted key": on_target / steps, "cursor speed m/s": moved / SESSION_S}
+
+
+def speeds(pool):
+    setups, boards = ("Wiener", "Wiener, learning user"), ("QWERTY", "OPTI-II")
+    jobs = [(s, b, g, seed) for s in setups for b in boards for g in GAINS for seed in SEEDS]
+    done = dict(zip(jobs, pool.map(visits, jobs)))
+    out = {}
+    for s in setups:
+        for b in boards:
+            for g in GAINS:
+                runs = [done[s, b, g, seed] for seed in SEEDS]
+                mean = out.setdefault(f"{s}, {b}", {})[str(g)] = {k: float(np.mean([r[k] for r in runs])) for k in runs[0]}
+                print(f"{s:22s} {b:8s} cursor {g:4}x  {mean['characters per minute']:5.1f} a minute, "
+                      f"{mean['wrong']:.0f} wrong of {mean['selections']:.0f}, "
+                      f"{mean['visits to the wanted key per press']:.1f} visits a press, "
+                      f"{100 * mean['share of time on the wanted key']:.0f}% of the time on it, "
+                      f"{100 * mean['cursor speed m/s']:.1f} cm/s", flush=True)
+    return out
+
+
 def average(runs):
     return {**{k: float(np.mean([r[k] for r in runs])) for k in runs[0]},
             "characters per minute by seed": [r["characters per minute"] for r in runs]}
 
 
 def main():
+    if sys.argv[1:] == ["speeds"]:
+        with ProcessPoolExecutor(5, initializer=start, initargs=(mc_rtt.fit_encoder(),)) as pool:
+            RESULTS.write_text(json.dumps({**json.loads(RESULTS.read_text()), "cursor speed": speeds(pool)}, indent=1))
+        return
     began = time.time()
     results = {"session s": SESSION_S, "choosing seeds": list(CHOOSING_SEEDS), "seeds": list(SEEDS)}
     with ProcessPoolExecutor(5, initializer=start, initargs=(mc_rtt.fit_encoder(),)) as pool:
@@ -99,9 +145,10 @@ def main():
                 print(f"  {s:22s} " + "  ".join(
                     f"{b}: {c['characters per minute']:5.1f} ({c['wrong']:.0f} wrong of {c['selections']:.0f}, "
                     f"{100 * c['cursor speed m/s']:.1f} cm/s)" for b, c in results[name][s].items()), flush=True)
+        results["cursor speed"] = speeds(pool)
     results["key size m"] = {b: float(key_grid(*BOARDS[b])[3]) for b in BOARDS}
-    Path("results").mkdir(exist_ok=True)
-    Path("results/typing_speed.json").write_text(json.dumps(results, indent=1))
+    RESULTS.parent.mkdir(exist_ok=True)
+    RESULTS.write_text(json.dumps(results, indent=1))
     print(f"{(time.time() - began) / 60:.1f} min")
 
 

@@ -22,7 +22,7 @@ PHRASES = ("the quick brown fox jumps over the lazy dog", "imagine all the peopl
 def key_grid(layout, size=None, center=(0.0, 0.06)):
     rows = [(offset, [key if isinstance(key, tuple) else (key, 1) for key in keys]) for offset, keys in LAYOUTS[layout]]
     width = max(offset + sum(w for _, w in keys) for offset, keys in rows)
-    size = min(WORKSPACE / width, WORKSPACE / len(rows)) if size is None else size
+    size = WORKSPACE / width if size is None else size
     labels, centers, halves = [], [], []
     for r, (offset, keys) in enumerate(rows):
         x = offset
@@ -98,7 +98,7 @@ class TypingTask:
     def wanted(self):
         if not self.phrase.startswith(self.typed):
             return DELETE
-        letter = self.phrase[len(self.typed)] if len(self.typed) < len(self.phrase) else DELETE
+        letter = self.phrase[len(self.typed)]
         return SPACE if letter == " " else letter
 
     @property
@@ -138,7 +138,7 @@ class TypingTask:
             self.typed += " " if label == SPACE else label
         if self.typed == self.phrase:
             self.index, self.typed = self.index + 1, ""
-        if not self.done and self.labels[self.target_index] != self.wanted:
+        if not self.done:
             self.target_index = self.nearest(self.wanted, cursor)
 
     def step(self, cursor):

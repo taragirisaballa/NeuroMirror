@@ -4,6 +4,7 @@ import pytest
 from neuromirror.keyboard import (DELETE, LAYOUTS, PHRASES, SPACE, TypingTask, characters_per_minute, check_typing,
                                   clean_phrase, key_grid, phrase_order)
 from neuromirror.simulator import START, Calibration, Session, Timeline, rebuild
+from neuromirror.tasks import bitrate
 from test_closed_loop import tuned_encoder
 
 
@@ -118,6 +119,43 @@ def test_either_of_two_space_keys_counts_and_the_nearer_one_is_the_target():
     for _ in range(22):
         t.step(t.targets[other])
     assert t.typed == "a " and t.trials[-1]["selected"] == t.trials[-1]["target"] == other
+
+
+def test_after_the_other_delete_key_the_next_delete_is_the_one_under_the_cursor():
+    t = task("a", layout="opti-ii")
+    write(t, "x", "y")
+    first = t.target_index
+    other = next(i for i, label in enumerate(t.labels) if label == DELETE and i != first)
+    leave(t)
+    for _ in range(22):
+        t.step(t.targets[other])
+    assert t.typed == "x" and t.wanted == DELETE and t.target_index == other
+
+
+def test_after_the_last_phrase_nothing_more_is_typed():
+    t = task("hi")
+    write(t, "h", "i")
+    assert t.done and t.trials[1]["steps"] == 23
+    write(t, "a")
+    assert len(t.trials) == 2 and t.typed == "" and t.held == 0
+
+
+def test_bits_per_second_counts_the_different_keys_not_the_copies(calibration):
+    session = Session(calibration, typing={"layout": "opti-ii", "phrase": "hi"})
+    for _ in range(9000):
+        frame = session.step()
+    score = frame["score"]
+    assert score["correct"] > score["wrong"]
+    assert score["bits_per_second"] == bitrate(28, score["correct"], score["wrong"], session.steps * 0.02)
+
+
+def test_a_session_uses_its_hold_and_repeat_and_scores_the_last_minute(calibration):
+    session = Session(calibration, typing={"layout": "opti-ii", "hold": 0.3, "repeat": 0.9})
+    assert (session.task.hold_steps, session.task.repeat_steps) == (15, 45)
+    for _ in range(3000):
+        frame = session.step()
+    assert session.task.deletes > 0
+    assert frame["score"]["recent_characters_per_minute"] == frame["score"]["characters_per_minute"]
 
 
 def test_the_score_is_the_published_formula():

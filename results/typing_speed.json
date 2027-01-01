@@ -1,0 +1,4134 @@
+{
+ "session s": 300,
+ "choosing seeds": [
+  100,
+  101,
+  102,
+  103,
+  104,
+  105
+ ],
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7
+ ],
+ "choosing": {
+  "hold 0.2, repeat same": {
+   "hold": 0.2,
+   "repeat": "same",
+   "mean": 0.0,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 635.0,
+     "correct": 265.1666666666667,
+     "wrong": 369.8333333333333,
+     "deletes": 369.5,
+     "phrases": 0.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 186.33333333333334,
+     "cursor speed m/s": 0.07224978755739413,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 1080.8333333333333,
+     "correct": 449.1666666666667,
+     "wrong": 631.6666666666666,
+     "deletes": 629.3333333333334,
+     "phrases": 0.0,
+     "errors left": 2.3333333333333335,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 377.6666666666667,
+     "cursor speed m/s": 0.06641941166455888,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 379.5,
+     "correct": 152.5,
+     "wrong": 227.0,
+     "deletes": 226.33333333333334,
+     "phrases": 0.0,
+     "errors left": 0.6666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 106.5,
+     "cursor speed m/s": 0.0778832943863761,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 1024.6666666666667,
+     "correct": 444.3333333333333,
+     "wrong": 580.3333333333334,
+     "deletes": 578.1666666666666,
+     "phrases": 0.0,
+     "errors left": 2.1666666666666665,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 285.1666666666667,
+     "cursor speed m/s": 0.06899348831445005,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 505.3333333333333,
+     "correct": 227.5,
+     "wrong": 277.8333333333333,
+     "deletes": 277.5,
+     "phrases": 0.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 144.66666666666666,
+     "cursor speed m/s": 0.09080587236587662,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 943.1666666666666,
+     "correct": 401.6666666666667,
+     "wrong": 541.5,
+     "deletes": 540.6666666666666,
+     "phrases": 0.0,
+     "errors left": 0.8333333333333334,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 326.1666666666667,
+     "cursor speed m/s": 0.08643094178116656,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "hold 0.2, repeat 0.7": {
+   "hold": 0.2,
+   "repeat": 0.7,
+   "mean": 3.3833333333333333,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 422.8333333333333,
+     "correct": 216.5,
+     "wrong": 206.33333333333334,
+     "deletes": 205.16666666666666,
+     "phrases": 0.0,
+     "errors left": 1.1666666666666667,
+     "seconds": 300.0,
+     "characters per minute": 2.5,
+     "accidental doubles": 29.833333333333332,
+     "cursor speed m/s": 0.07113888026560035,
+     "characters per minute by seed": [
+      1.4,
+      1.2,
+      3.2,
+      3.8,
+      3.2,
+      2.2
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 558.0,
+     "correct": 284.6666666666667,
+     "wrong": 273.3333333333333,
+     "deletes": 271.3333333333333,
+     "phrases": 0.0,
+     "errors left": 2.0,
+     "seconds": 300.0,
+     "characters per minute": 3.066666666666667,
+     "accidental doubles": 27.166666666666668,
+     "cursor speed m/s": 0.06582221695086017,
+     "characters per minute by seed": [
+      4.4,
+      5.2,
+      4.4,
+      1.4,
+      2.2,
+      0.8
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 261.8333333333333,
+     "correct": 127.33333333333333,
+     "wrong": 134.5,
+     "deletes": 133.33333333333334,
+     "phrases": 0.0,
+     "errors left": 1.1666666666666667,
+     "seconds": 300.0,
+     "characters per minute": 0.09999999999999999,
+     "accidental doubles": 19.333333333333332,
+     "cursor speed m/s": 0.07732682337208506,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.6,
+      0.0,
+      0.0
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 572.0,
+     "correct": 287.3333333333333,
+     "wrong": 284.6666666666667,
+     "deletes": 283.5,
+     "phrases": 0.0,
+     "errors left": 1.1666666666666667,
+     "seconds": 300.0,
+     "characters per minute": 1.0333333333333334,
+     "accidental doubles": 16.0,
+     "cursor speed m/s": 0.06589169972711002,
+     "characters per minute by seed": [
+      0.0,
+      1.8,
+      2.4,
+      1.8,
+      0.2,
+      0.0
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 359.1666666666667,
+     "correct": 195.16666666666666,
+     "wrong": 164.0,
+     "deletes": 163.16666666666666,
+     "phrases": 0.16666666666666666,
+     "errors left": 0.8333333333333334,
+     "seconds": 300.0,
+     "characters per minute": 6.566666666666666,
+     "accidental doubles": 29.333333333333332,
+     "cursor speed m/s": 0.0909996004441904,
+     "characters per minute by seed": [
+      5.8,
+      3.8,
+      7.4,
+      7.0,
+      9.8,
+      5.6
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 537.8333333333334,
+     "correct": 284.8333333333333,
+     "wrong": 253.0,
+     "deletes": 251.33333333333334,
+     "phrases": 0.16666666666666666,
+     "errors left": 1.6666666666666667,
+     "seconds": 300.0,
+     "characters per minute": 7.033333333333334,
+     "accidental doubles": 33.666666666666664,
+     "cursor speed m/s": 0.0860176355988523,
+     "characters per minute by seed": [
+      7.0,
+      5.2,
+      6.6,
+      6.2,
+      8.4,
+      8.8
+     ]
+    }
+   }
+  },
+  "hold 0.2, repeat 1.0": {
+   "hold": 0.2,
+   "repeat": 1.0,
+   "mean": 3.8166666666666664,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 405.5,
+     "correct": 207.66666666666666,
+     "wrong": 197.83333333333334,
+     "deletes": 196.66666666666666,
+     "phrases": 0.0,
+     "errors left": 1.1666666666666667,
+     "seconds": 300.0,
+     "characters per minute": 2.433333333333333,
+     "accidental doubles": 27.166666666666668,
+     "cursor speed m/s": 0.0706493198798717,
+     "characters per minute by seed": [
+      2.4,
+      2.6,
+      2.6,
+      3.6,
+      0.8,
+      2.6
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 499.6666666666667,
+     "correct": 258.1666666666667,
+     "wrong": 241.5,
+     "deletes": 240.5,
+     "phrases": 0.0,
+     "errors left": 1.0,
+     "seconds": 300.0,
+     "characters per minute": 3.733333333333334,
+     "accidental doubles": 18.333333333333332,
+     "cursor speed m/s": 0.06475986904605731,
+     "characters per minute by seed": [
+      5.4,
+      4.4,
+      5.2,
+      2.0,
+      2.8,
+      2.6
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 263.1666666666667,
+     "correct": 130.5,
+     "wrong": 132.66666666666666,
+     "deletes": 132.5,
+     "phrases": 0.0,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 0.13333333333333333,
+     "accidental doubles": 19.833333333333332,
+     "cursor speed m/s": 0.07624907632102064,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.8,
+      0.0
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 535.3333333333334,
+     "correct": 269.3333333333333,
+     "wrong": 266.0,
+     "deletes": 264.3333333333333,
+     "phrases": 0.0,
+     "errors left": 1.6666666666666667,
+     "seconds": 300.0,
+     "characters per minute": 1.3333333333333333,
+     "accidental doubles": 9.5,
+     "cursor speed m/s": 0.06404213216417716,
+     "characters per minute by seed": [
+      0.8,
+      1.0,
+      1.8,
+      2.4,
+      1.0,
+      1.0
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 359.5,
+     "correct": 197.16666666666666,
+     "wrong": 162.33333333333334,
+     "deletes": 161.83333333333334,
+     "phrases": 0.16666666666666666,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 7.166666666666667,
+     "accidental doubles": 28.666666666666668,
+     "cursor speed m/s": 0.08984229270895228,
+     "characters per minute by seed": [
+      5.4,
+      8.0,
+      9.8,
+      6.4,
+      8.6,
+      4.8
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 503.5,
+     "correct": 270.6666666666667,
+     "wrong": 232.83333333333334,
+     "deletes": 231.5,
+     "phrases": 0.16666666666666666,
+     "errors left": 1.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 8.1,
+     "accidental doubles": 27.333333333333332,
+     "cursor speed m/s": 0.08536855092673735,
+     "characters per minute by seed": [
+      7.8,
+      6.8,
+      8.8,
+      8.4,
+      6.8,
+      10.0
+     ]
+    }
+   }
+  },
+  "hold 0.2, repeat 1.5": {
+   "hold": 0.2,
+   "repeat": 1.5,
+   "mean": 3.538888888888889,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 388.6666666666667,
+     "correct": 199.5,
+     "wrong": 189.16666666666666,
+     "deletes": 187.83333333333334,
+     "phrases": 0.0,
+     "errors left": 1.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 2.6,
+     "accidental doubles": 26.166666666666668,
+     "cursor speed m/s": 0.07075888812195791,
+     "characters per minute by seed": [
+      2.6,
+      0.4,
+      3.8,
+      3.2,
+      1.8,
+      3.8
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 444.8333333333333,
+     "correct": 228.33333333333334,
+     "wrong": 216.5,
+     "deletes": 215.33333333333334,
+     "phrases": 0.0,
+     "errors left": 1.1666666666666667,
+     "seconds": 300.0,
+     "characters per minute": 2.8333333333333326,
+     "accidental doubles": 16.333333333333332,
+     "cursor speed m/s": 0.06269756275200676,
+     "characters per minute by seed": [
+      1.6,
+      5.0,
+      2.6,
+      2.2,
+      3.2,
+      2.4
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 260.0,
+     "correct": 127.83333333333333,
+     "wrong": 132.16666666666666,
+     "deletes": 131.66666666666666,
+     "phrases": 0.0,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 0.19999999999999998,
+     "accidental doubles": 20.5,
+     "cursor speed m/s": 0.07763057799725857,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      1.2,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 497.1666666666667,
+     "correct": 249.0,
+     "wrong": 248.16666666666666,
+     "deletes": 245.33333333333334,
+     "phrases": 0.0,
+     "errors left": 2.8333333333333335,
+     "seconds": 300.0,
+     "characters per minute": 1.2999999999999998,
+     "accidental doubles": 8.5,
+     "cursor speed m/s": 0.0607042341903934,
+     "characters per minute by seed": [
+      1.4,
+      1.2,
+      0.8,
+      2.4,
+      1.0,
+      1.0
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 356.8333333333333,
+     "correct": 196.66666666666666,
+     "wrong": 160.16666666666666,
+     "deletes": 159.33333333333334,
+     "phrases": 0.3333333333333333,
+     "errors left": 0.8333333333333334,
+     "seconds": 300.0,
+     "characters per minute": 7.633333333333333,
+     "accidental doubles": 25.333333333333332,
+     "cursor speed m/s": 0.09037173786630621,
+     "characters per minute by seed": [
+      6.2,
+      9.8,
+      10.2,
+      6.6,
+      5.2,
+      7.8
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 464.3333333333333,
+     "correct": 248.16666666666666,
+     "wrong": 216.16666666666666,
+     "deletes": 215.5,
+     "phrases": 0.0,
+     "errors left": 0.6666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 6.666666666666667,
+     "accidental doubles": 27.166666666666668,
+     "cursor speed m/s": 0.08296442184958398,
+     "characters per minute by seed": [
+      6.0,
+      8.0,
+      9.0,
+      4.0,
+      6.4,
+      6.6
+     ]
+    }
+   }
+  },
+  "hold 0.3, repeat same": {
+   "hold": 0.3,
+   "repeat": "same",
+   "mean": 2.488888888888889,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 298.3333333333333,
+     "correct": 160.0,
+     "wrong": 138.33333333333334,
+     "deletes": 137.83333333333334,
+     "phrases": 0.0,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 4.533333333333334,
+     "accidental doubles": 75.83333333333333,
+     "cursor speed m/s": 0.07062550890655918,
+     "characters per minute by seed": [
+      1.6,
+      5.4,
+      5.2,
+      4.4,
+      5.8,
+      4.8
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 549.6666666666666,
+     "correct": 257.8333333333333,
+     "wrong": 291.8333333333333,
+     "deletes": 291.3333333333333,
+     "phrases": 0.0,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 162.16666666666666,
+     "cursor speed m/s": 0.07010577653982956,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 165.5,
+     "correct": 73.66666666666667,
+     "wrong": 91.83333333333333,
+     "deletes": 91.16666666666667,
+     "phrases": 0.0,
+     "errors left": 0.6666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 40.0,
+     "cursor speed m/s": 0.07650093150744951,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 488.6666666666667,
+     "correct": 221.33333333333334,
+     "wrong": 267.3333333333333,
+     "deletes": 266.6666666666667,
+     "phrases": 0.0,
+     "errors left": 0.6666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 0.0,
+     "accidental doubles": 112.16666666666667,
+     "cursor speed m/s": 0.07248992123918054,
+     "characters per minute by seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 211.5,
+     "correct": 127.0,
+     "wrong": 84.5,
+     "deletes": 84.0,
+     "phrases": 0.6666666666666666,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 8.700000000000001,
+     "accidental doubles": 46.0,
+     "cursor speed m/s": 0.08867935934934096,
+     "characters per minute by seed": [
+      6.2,
+      8.6,
+      9.4,
+      10.8,
+      8.2,
+      9.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 469.0,
+     "correct": 237.83333333333334,
+     "wrong": 231.16666666666666,
+     "deletes": 230.5,
+     "phrases": 0.0,
+     "errors left": 0.6666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 1.7,
+     "accidental doubles": 142.33333333333334,
+     "cursor speed m/s": 0.08701047659148452,
+     "characters per minute by seed": [
+      0.0,
+      0.6,
+      5.0,
+      2.6,
+      2.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "hold 0.3, repeat 0.7": {
+   "hold": 0.3,
+   "repeat": 0.7,
+   "mean": 12.472222222222221,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 219.33333333333334,
+     "correct": 141.66666666666666,
+     "wrong": 77.66666666666667,
+     "deletes": 77.33333333333333,
+     "phrases": 1.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 12.933333333333335,
+     "accidental doubles": 10.666666666666666,
+     "cursor speed m/s": 0.06921392080625077,
+     "characters per minute by seed": [
+      13.0,
+      13.2,
+      11.4,
+      14.6,
+      13.0,
+      12.4
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 369.6666666666667,
+     "correct": 227.16666666666666,
+     "wrong": 142.5,
+     "deletes": 141.83333333333334,
+     "phrases": 1.3333333333333333,
+     "errors left": 0.6666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 17.2,
+     "accidental doubles": 21.333333333333332,
+     "cursor speed m/s": 0.06893221359623093,
+     "characters per minute by seed": [
+      18.4,
+      14.6,
+      19.0,
+      13.0,
+      20.6,
+      17.6
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 136.5,
+     "correct": 70.16666666666667,
+     "wrong": 66.33333333333333,
+     "deletes": 65.5,
+     "phrases": 0.0,
+     "errors left": 0.8333333333333334,
+     "seconds": 300.0,
+     "characters per minute": 1.133333333333333,
+     "accidental doubles": 8.5,
+     "cursor speed m/s": 0.07638455079702297,
+     "characters per minute by seed": [
+      1.2,
+      0.0,
+      1.4,
+      1.6,
+      1.0,
+      1.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 353.8333333333333,
+     "correct": 187.5,
+     "wrong": 166.33333333333334,
+     "deletes": 165.5,
+     "phrases": 0.0,
+     "errors left": 0.8333333333333334,
+     "seconds": 300.0,
+     "characters per minute": 4.566666666666666,
+     "accidental doubles": 15.5,
+     "cursor speed m/s": 0.07065949709017652,
+     "characters per minute by seed": [
+      1.8,
+      5.0,
+      6.8,
+      5.6,
+      4.2,
+      4.0
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 169.83333333333334,
+     "correct": 119.83333333333333,
+     "wrong": 50.0,
+     "deletes": 49.666666666666664,
+     "phrases": 1.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 14.100000000000001,
+     "accidental doubles": 8.833333333333334,
+     "cursor speed m/s": 0.08764352765300353,
+     "characters per minute by seed": [
+      14.6,
+      15.0,
+      12.4,
+      13.2,
+      12.2,
+      17.2
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 325.8333333333333,
+     "correct": 224.66666666666666,
+     "wrong": 101.16666666666667,
+     "deletes": 100.66666666666667,
+     "phrases": 2.1666666666666665,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 24.900000000000002,
+     "accidental doubles": 19.5,
+     "cursor speed m/s": 0.08871041228562164,
+     "characters per minute by seed": [
+      24.6,
+      24.8,
+      23.0,
+      22.4,
+      27.4,
+      27.2
+     ]
+    }
+   }
+  },
+  "hold 0.3, repeat 1.0": {
+   "hold": 0.3,
+   "repeat": 1.0,
+   "mean": 12.388888888888888,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 222.83333333333334,
+     "correct": 141.5,
+     "wrong": 81.33333333333333,
+     "deletes": 81.16666666666667,
+     "phrases": 0.8333333333333334,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 12.1,
+     "accidental doubles": 9.833333333333334,
+     "cursor speed m/s": 0.06945316349239682,
+     "characters per minute by seed": [
+      8.8,
+      14.8,
+      11.4,
+      9.8,
+      12.8,
+      15.0
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 342.5,
+     "correct": 215.33333333333334,
+     "wrong": 127.16666666666667,
+     "deletes": 126.66666666666667,
+     "phrases": 1.3333333333333333,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 17.833333333333332,
+     "accidental doubles": 15.166666666666666,
+     "cursor speed m/s": 0.06796735029614064,
+     "characters per minute by seed": [
+      18.6,
+      18.8,
+      18.0,
+      15.8,
+      18.0,
+      17.8
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 143.83333333333334,
+     "correct": 74.66666666666667,
+     "wrong": 69.16666666666667,
+     "deletes": 68.66666666666667,
+     "phrases": 0.0,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 1.3333333333333333,
+     "accidental doubles": 7.833333333333333,
+     "cursor speed m/s": 0.07505806568408646,
+     "characters per minute by seed": [
+      1.4,
+      2.6,
+      1.2,
+      1.2,
+      0.0,
+      1.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 338.3333333333333,
+     "correct": 178.33333333333334,
+     "wrong": 160.0,
+     "deletes": 158.16666666666666,
+     "phrases": 0.0,
+     "errors left": 1.8333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 4.3999999999999995,
+     "accidental doubles": 14.666666666666666,
+     "cursor speed m/s": 0.0682695193892119,
+     "characters per minute by seed": [
+      4.6,
+      3.8,
+      5.4,
+      7.4,
+      2.4,
+      2.8
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 162.16666666666666,
+     "correct": 116.16666666666667,
+     "wrong": 46.0,
+     "deletes": 46.0,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 14.033333333333333,
+     "accidental doubles": 6.166666666666667,
+     "cursor speed m/s": 0.08825660555051747,
+     "characters per minute by seed": [
+      14.6,
+      14.8,
+      12.2,
+      13.2,
+      12.4,
+      17.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 314.5,
+     "correct": 218.33333333333334,
+     "wrong": 96.16666666666667,
+     "deletes": 95.66666666666667,
+     "phrases": 2.1666666666666665,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 24.633333333333336,
+     "accidental doubles": 15.833333333333334,
+     "cursor speed m/s": 0.08790297458397921,
+     "characters per minute by seed": [
+      23.2,
+      22.0,
+      27.0,
+      25.6,
+      25.4,
+      24.6
+     ]
+    }
+   }
+  },
+  "hold 0.3, repeat 1.5": {
+   "hold": 0.3,
+   "repeat": 1.5,
+   "mean": 12.394444444444446,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 218.5,
+     "correct": 141.5,
+     "wrong": 77.0,
+     "deletes": 76.5,
+     "phrases": 1.0,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 13.100000000000001,
+     "accidental doubles": 10.5,
+     "cursor speed m/s": 0.0694213087854688,
+     "characters per minute by seed": [
+      12.8,
+      13.2,
+      13.0,
+      15.4,
+      12.8,
+      11.4
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 328.0,
+     "correct": 203.33333333333334,
+     "wrong": 124.66666666666667,
+     "deletes": 123.5,
+     "phrases": 1.0,
+     "errors left": 1.1666666666666667,
+     "seconds": 300.0,
+     "characters per minute": 16.2,
+     "accidental doubles": 13.0,
+     "cursor speed m/s": 0.06684346745340895,
+     "characters per minute by seed": [
+      14.8,
+      15.2,
+      17.8,
+      15.2,
+      16.0,
+      18.2
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 140.16666666666666,
+     "correct": 73.16666666666667,
+     "wrong": 67.0,
+     "deletes": 66.5,
+     "phrases": 0.0,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 1.4666666666666668,
+     "accidental doubles": 8.166666666666666,
+     "cursor speed m/s": 0.07428519900034546,
+     "characters per minute by seed": [
+      1.4,
+      1.4,
+      2.6,
+      2.2,
+      0.0,
+      1.2
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 326.6666666666667,
+     "correct": 171.66666666666666,
+     "wrong": 155.0,
+     "deletes": 154.33333333333334,
+     "phrases": 0.0,
+     "errors left": 0.6666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 3.5999999999999996,
+     "accidental doubles": 13.833333333333334,
+     "cursor speed m/s": 0.06558917759680828,
+     "characters per minute by seed": [
+      1.4,
+      4.4,
+      4.2,
+      4.2,
+      3.2,
+      4.2
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 164.5,
+     "correct": 117.5,
+     "wrong": 47.0,
+     "deletes": 47.0,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 14.100000000000001,
+     "accidental doubles": 6.666666666666667,
+     "cursor speed m/s": 0.08820244205830763,
+     "characters per minute by seed": [
+      14.6,
+      15.2,
+      12.2,
+      13.2,
+      12.4,
+      17.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 303.8333333333333,
+     "correct": 216.16666666666666,
+     "wrong": 87.66666666666667,
+     "deletes": 87.16666666666667,
+     "phrases": 2.3333333333333335,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 25.900000000000002,
+     "accidental doubles": 14.0,
+     "cursor speed m/s": 0.08746136313805974,
+     "characters per minute by seed": [
+      27.2,
+      24.6,
+      24.6,
+      25.0,
+      26.2,
+      27.8
+     ]
+    }
+   }
+  },
+  "hold 0.44, repeat same": {
+   "hold": 0.44,
+   "repeat": "same",
+   "mean": 11.061111111111112,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 132.5,
+     "correct": 100.66666666666667,
+     "wrong": 31.833333333333332,
+     "deletes": 31.666666666666668,
+     "phrases": 1.0,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 13.833333333333334,
+     "accidental doubles": 19.333333333333332,
+     "cursor speed m/s": 0.06462250283760415,
+     "characters per minute by seed": [
+      11.4,
+      14.4,
+      12.2,
+      15.8,
+      13.2,
+      16.0
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 295.6666666666667,
+     "correct": 182.5,
+     "wrong": 113.16666666666667,
+     "deletes": 112.66666666666667,
+     "phrases": 1.0,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 14.066666666666668,
+     "accidental doubles": 71.66666666666667,
+     "cursor speed m/s": 0.06736630527596423,
+     "characters per minute by seed": [
+      16.2,
+      11.4,
+      15.8,
+      12.8,
+      15.0,
+      13.2
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 73.16666666666667,
+     "correct": 40.333333333333336,
+     "wrong": 32.833333333333336,
+     "deletes": 32.666666666666664,
+     "phrases": 0.0,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 1.6333333333333335,
+     "accidental doubles": 15.166666666666666,
+     "cursor speed m/s": 0.07109831884316165,
+     "characters per minute by seed": [
+      2.0,
+      0.0,
+      1.6,
+      2.2,
+      2.4,
+      1.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 222.0,
+     "correct": 123.33333333333333,
+     "wrong": 98.66666666666667,
+     "deletes": 98.33333333333333,
+     "phrases": 0.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 5.066666666666667,
+     "accidental doubles": 45.0,
+     "cursor speed m/s": 0.07141989385622775,
+     "characters per minute by seed": [
+      3.0,
+      5.0,
+      7.2,
+      4.4,
+      5.8,
+      5.0
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 76.66666666666667,
+     "correct": 62.0,
+     "wrong": 14.666666666666666,
+     "deletes": 14.666666666666666,
+     "phrases": 0.5,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 9.466666666666667,
+     "accidental doubles": 5.0,
+     "cursor speed m/s": 0.08621940848018884,
+     "characters per minute by seed": [
+      7.8,
+      8.4,
+      7.8,
+      9.8,
+      11.6,
+      11.4
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 240.5,
+     "correct": 175.33333333333334,
+     "wrong": 65.16666666666667,
+     "deletes": 64.5,
+     "phrases": 2.0,
+     "errors left": 0.6666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 22.3,
+     "accidental doubles": 46.166666666666664,
+     "cursor speed m/s": 0.08672978579272295,
+     "characters per minute by seed": [
+      20.2,
+      22.0,
+      19.8,
+      23.4,
+      23.0,
+      25.4
+     ]
+    }
+   }
+  },
+  "hold 0.44, repeat 0.7": {
+   "hold": 0.44,
+   "repeat": 0.7,
+   "mean": 16.477777777777778,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 114.83333333333333,
+     "correct": 95.66666666666667,
+     "wrong": 19.166666666666668,
+     "deletes": 19.166666666666668,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 15.299999999999997,
+     "accidental doubles": 1.8333333333333333,
+     "cursor speed m/s": 0.06493989900478754,
+     "characters per minute by seed": [
+      13.6,
+      17.2,
+      11.8,
+      17.0,
+      14.8,
+      17.4
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 231.66666666666666,
+     "correct": 191.66666666666666,
+     "wrong": 40.0,
+     "deletes": 39.833333333333336,
+     "phrases": 2.8333333333333335,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 30.400000000000002,
+     "accidental doubles": 12.166666666666666,
+     "cursor speed m/s": 0.068082565890495,
+     "characters per minute by seed": [
+      33.2,
+      31.6,
+      31.2,
+      25.8,
+      30.4,
+      30.2
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 65.66666666666667,
+     "correct": 41.5,
+     "wrong": 24.166666666666668,
+     "deletes": 24.166666666666668,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 3.4666666666666663,
+     "accidental doubles": 4.0,
+     "cursor speed m/s": 0.07056286307590949,
+     "characters per minute by seed": [
+      3.8,
+      2.4,
+      2.2,
+      5.6,
+      2.2,
+      4.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 179.66666666666666,
+     "correct": 114.83333333333333,
+     "wrong": 64.83333333333333,
+     "deletes": 64.66666666666667,
+     "phrases": 0.6666666666666666,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 10.066666666666668,
+     "accidental doubles": 10.833333333333334,
+     "cursor speed m/s": 0.07191764394367246,
+     "characters per minute by seed": [
+      9.8,
+      7.8,
+      10.6,
+      11.8,
+      10.2,
+      10.2
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 65.83333333333333,
+     "correct": 54.166666666666664,
+     "wrong": 11.666666666666666,
+     "deletes": 11.666666666666666,
+     "phrases": 0.3333333333333333,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 8.499999999999998,
+     "accidental doubles": 0.6666666666666666,
+     "cursor speed m/s": 0.08705058562285084,
+     "characters per minute by seed": [
+      7.0,
+      8.4,
+      7.8,
+      9.6,
+      6.8,
+      11.4
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 203.0,
+     "correct": 179.33333333333334,
+     "wrong": 23.666666666666668,
+     "deletes": 23.666666666666668,
+     "phrases": 3.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 31.133333333333336,
+     "accidental doubles": 9.0,
+     "cursor speed m/s": 0.0875608704898087,
+     "characters per minute by seed": [
+      30.6,
+      31.6,
+      27.6,
+      30.4,
+      33.4,
+      33.2
+     ]
+    }
+   }
+  },
+  "hold 0.44, repeat 1.0": {
+   "hold": 0.44,
+   "repeat": 1.0,
+   "mean": 17.127777777777776,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 116.66666666666667,
+     "correct": 98.0,
+     "wrong": 18.666666666666668,
+     "deletes": 18.5,
+     "phrases": 1.1666666666666667,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 15.933333333333332,
+     "accidental doubles": 1.6666666666666667,
+     "cursor speed m/s": 0.06468362682929325,
+     "characters per minute by seed": [
+      13.8,
+      17.6,
+      13.0,
+      17.0,
+      16.8,
+      17.4
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 216.5,
+     "correct": 187.33333333333334,
+     "wrong": 29.166666666666668,
+     "deletes": 29.0,
+     "phrases": 3.0,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 31.700000000000003,
+     "accidental doubles": 3.6666666666666665,
+     "cursor speed m/s": 0.06748785124592567,
+     "characters per minute by seed": [
+      31.8,
+      34.6,
+      29.0,
+      32.6,
+      32.8,
+      29.4
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 64.16666666666667,
+     "correct": 39.166666666666664,
+     "wrong": 25.0,
+     "deletes": 24.666666666666668,
+     "phrases": 0.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 2.9666666666666663,
+     "accidental doubles": 1.8333333333333333,
+     "cursor speed m/s": 0.07095547026089265,
+     "characters per minute by seed": [
+      4.0,
+      0.2,
+      1.2,
+      4.0,
+      2.8,
+      5.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 174.5,
+     "correct": 115.0,
+     "wrong": 59.5,
+     "deletes": 59.0,
+     "phrases": 0.8333333333333334,
+     "errors left": 0.5,
+     "seconds": 300.0,
+     "characters per minute": 11.300000000000002,
+     "accidental doubles": 6.5,
+     "cursor speed m/s": 0.070242025361379,
+     "characters per minute by seed": [
+      12.4,
+      13.2,
+      9.6,
+      10.2,
+      9.0,
+      13.4
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 64.33333333333333,
+     "correct": 53.666666666666664,
+     "wrong": 10.666666666666666,
+     "deletes": 10.666666666666666,
+     "phrases": 0.3333333333333333,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 8.6,
+     "accidental doubles": 0.3333333333333333,
+     "cursor speed m/s": 0.08679923948437125,
+     "characters per minute by seed": [
+      7.8,
+      8.4,
+      7.8,
+      9.6,
+      6.6,
+      11.4
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 200.66666666666666,
+     "correct": 181.0,
+     "wrong": 19.666666666666668,
+     "deletes": 19.666666666666668,
+     "phrases": 3.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 32.266666666666666,
+     "accidental doubles": 4.5,
+     "cursor speed m/s": 0.0865188644160112,
+     "characters per minute by seed": [
+      31.2,
+      34.4,
+      32.4,
+      29.8,
+      30.2,
+      35.6
+     ]
+    }
+   }
+  },
+  "hold 0.44, repeat 1.5": {
+   "hold": 0.44,
+   "repeat": 1.5,
+   "mean": 16.977777777777778,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 115.66666666666667,
+     "correct": 96.33333333333333,
+     "wrong": 19.333333333333332,
+     "deletes": 19.333333333333332,
+     "phrases": 1.1666666666666667,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 15.4,
+     "accidental doubles": 1.8333333333333333,
+     "cursor speed m/s": 0.06489470358383714,
+     "characters per minute by seed": [
+      13.8,
+      16.4,
+      11.2,
+      17.0,
+      16.6,
+      17.4
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 219.83333333333334,
+     "correct": 188.5,
+     "wrong": 31.333333333333332,
+     "deletes": 31.0,
+     "phrases": 3.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 31.566666666666663,
+     "accidental doubles": 3.5,
+     "cursor speed m/s": 0.0674876510694503,
+     "characters per minute by seed": [
+      31.8,
+      30.0,
+      32.0,
+      32.2,
+      30.6,
+      32.8
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 64.0,
+     "correct": 39.0,
+     "wrong": 25.0,
+     "deletes": 24.666666666666668,
+     "phrases": 0.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 2.9333333333333336,
+     "accidental doubles": 1.8333333333333333,
+     "cursor speed m/s": 0.07085043534432131,
+     "characters per minute by seed": [
+      3.8,
+      0.2,
+      1.2,
+      4.0,
+      2.8,
+      5.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 168.33333333333334,
+     "correct": 111.66666666666667,
+     "wrong": 56.666666666666664,
+     "deletes": 55.166666666666664,
+     "phrases": 0.8333333333333334,
+     "errors left": 1.5,
+     "seconds": 300.0,
+     "characters per minute": 11.6,
+     "accidental doubles": 5.5,
+     "cursor speed m/s": 0.06873154926660609,
+     "characters per minute by seed": [
+      7.6,
+      11.4,
+      12.4,
+      12.4,
+      11.8,
+      14.0
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 64.33333333333333,
+     "correct": 53.666666666666664,
+     "wrong": 10.666666666666666,
+     "deletes": 10.666666666666666,
+     "phrases": 0.3333333333333333,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 8.6,
+     "accidental doubles": 0.3333333333333333,
+     "cursor speed m/s": 0.08679923948437125,
+     "characters per minute by seed": [
+      7.8,
+      8.4,
+      7.8,
+      9.6,
+      6.6,
+      11.4
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 198.83333333333334,
+     "correct": 178.83333333333334,
+     "wrong": 20.0,
+     "deletes": 20.0,
+     "phrases": 3.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 31.76666666666667,
+     "accidental doubles": 3.3333333333333335,
+     "cursor speed m/s": 0.08658901573892319,
+     "characters per minute by seed": [
+      28.4,
+      33.4,
+      32.2,
+      32.4,
+      30.8,
+      33.4
+     ]
+    }
+   }
+  },
+  "hold 0.6, repeat same": {
+   "hold": 0.6,
+   "repeat": "same",
+   "mean": 14.155555555555553,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 70.16666666666667,
+     "correct": 65.5,
+     "wrong": 4.666666666666667,
+     "deletes": 4.5,
+     "phrases": 0.8333333333333334,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 12.233333333333334,
+     "accidental doubles": 1.8333333333333333,
+     "cursor speed m/s": 0.06042012651231263,
+     "characters per minute by seed": [
+      12.6,
+      13.4,
+      9.6,
+      10.0,
+      12.6,
+      15.2
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 179.5,
+     "correct": 157.16666666666666,
+     "wrong": 22.333333333333332,
+     "deletes": 22.166666666666668,
+     "phrases": 2.3333333333333335,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 27.033333333333335,
+     "accidental doubles": 16.833333333333332,
+     "cursor speed m/s": 0.06651837424727323,
+     "characters per minute by seed": [
+      25.2,
+      28.0,
+      25.6,
+      26.2,
+      29.4,
+      27.8
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 26.0,
+     "correct": 19.333333333333332,
+     "wrong": 6.666666666666667,
+     "deletes": 6.666666666666667,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 2.533333333333333,
+     "accidental doubles": 2.0,
+     "cursor speed m/s": 0.06751030471943707,
+     "characters per minute by seed": [
+      2.4,
+      1.0,
+      1.8,
+      2.4,
+      4.0,
+      3.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 109.33333333333333,
+     "correct": 90.5,
+     "wrong": 18.833333333333332,
+     "deletes": 18.833333333333332,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 14.33333333333333,
+     "accidental doubles": 10.666666666666666,
+     "cursor speed m/s": 0.06957944354562819,
+     "characters per minute by seed": [
+      13.4,
+      13.0,
+      15.2,
+      13.0,
+      14.6,
+      16.8
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 18.833333333333332,
+     "correct": 17.666666666666668,
+     "wrong": 1.1666666666666667,
+     "deletes": 1.1666666666666667,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 3.3000000000000003,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.08692001960985145,
+     "characters per minute by seed": [
+      2.4,
+      4.0,
+      2.2,
+      4.2,
+      3.6,
+      3.4
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 147.83333333333334,
+     "correct": 137.66666666666666,
+     "wrong": 10.166666666666666,
+     "deletes": 10.166666666666666,
+     "phrases": 2.1666666666666665,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 25.5,
+     "accidental doubles": 6.5,
+     "cursor speed m/s": 0.08606482686339861,
+     "characters per minute by seed": [
+      25.4,
+      25.4,
+      25.2,
+      25.0,
+      25.8,
+      26.2
+     ]
+    }
+   }
+  },
+  "hold 0.6, repeat 0.7": {
+   "hold": 0.6,
+   "repeat": 0.7,
+   "mean": 14.655555555555557,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 69.5,
+     "correct": 66.33333333333333,
+     "wrong": 3.1666666666666665,
+     "deletes": 3.0,
+     "phrases": 0.8333333333333334,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 12.700000000000001,
+     "accidental doubles": 0.5,
+     "cursor speed m/s": 0.060319987519860764,
+     "characters per minute by seed": [
+      12.8,
+      15.0,
+      9.6,
+      12.8,
+      13.4,
+      12.6
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 173.16666666666666,
+     "correct": 161.16666666666666,
+     "wrong": 12.0,
+     "deletes": 12.0,
+     "phrases": 2.8333333333333335,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 29.833333333333332,
+     "accidental doubles": 8.333333333333334,
+     "cursor speed m/s": 0.06563463078070816,
+     "characters per minute by seed": [
+      30.0,
+      28.8,
+      26.8,
+      29.2,
+      31.8,
+      32.4
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 26.166666666666668,
+     "correct": 19.666666666666668,
+     "wrong": 6.5,
+     "deletes": 6.5,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 2.6333333333333333,
+     "accidental doubles": 0.8333333333333334,
+     "cursor speed m/s": 0.06802380938323939,
+     "characters per minute by seed": [
+      3.2,
+      1.0,
+      0.8,
+      3.2,
+      4.0,
+      3.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 97.33333333333333,
+     "correct": 84.83333333333333,
+     "wrong": 12.5,
+     "deletes": 12.5,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 14.466666666666667,
+     "accidental doubles": 3.5,
+     "cursor speed m/s": 0.06909768893441236,
+     "characters per minute by seed": [
+      14.6,
+      11.8,
+      17.4,
+      15.2,
+      12.2,
+      15.6
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 18.666666666666668,
+     "correct": 18.0,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 3.466666666666667,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08650289482711604,
+     "characters per minute by seed": [
+      2.4,
+      4.0,
+      2.2,
+      5.2,
+      3.6,
+      3.4
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 138.83333333333334,
+     "correct": 131.5,
+     "wrong": 7.333333333333333,
+     "deletes": 7.333333333333333,
+     "phrases": 2.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 24.833333333333332,
+     "accidental doubles": 3.0,
+     "cursor speed m/s": 0.08570942990349183,
+     "characters per minute by seed": [
+      23.4,
+      25.6,
+      23.0,
+      24.6,
+      24.6,
+      27.8
+     ]
+    }
+   }
+  },
+  "hold 0.6, repeat 1.0": {
+   "hold": 0.6,
+   "repeat": 1.0,
+   "mean": 14.994444444444447,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 67.66666666666667,
+     "correct": 65.16666666666667,
+     "wrong": 2.5,
+     "deletes": 2.5,
+     "phrases": 0.8333333333333334,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 12.533333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.060165975856097155,
+     "characters per minute by seed": [
+      12.6,
+      14.4,
+      9.6,
+      12.8,
+      13.2,
+      12.6
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 171.0,
+     "correct": 166.0,
+     "wrong": 5.0,
+     "deletes": 4.666666666666667,
+     "phrases": 3.0,
+     "errors left": 0.3333333333333333,
+     "seconds": 300.0,
+     "characters per minute": 32.333333333333336,
+     "accidental doubles": 1.0,
+     "cursor speed m/s": 0.06523042373329464,
+     "characters per minute by seed": [
+      30.8,
+      33.8,
+      30.2,
+      32.0,
+      32.6,
+      34.6
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 25.5,
+     "correct": 19.5,
+     "wrong": 6.0,
+     "deletes": 6.0,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 2.7000000000000006,
+     "accidental doubles": 0.5,
+     "cursor speed m/s": 0.06807176961067121,
+     "characters per minute by seed": [
+      3.6,
+      0.8,
+      1.0,
+      3.2,
+      4.0,
+      3.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 94.5,
+     "correct": 82.16666666666667,
+     "wrong": 12.333333333333334,
+     "deletes": 12.166666666666666,
+     "phrases": 1.0,
+     "errors left": 0.16666666666666666,
+     "seconds": 300.0,
+     "characters per minute": 14.033333333333337,
+     "accidental doubles": 0.5,
+     "cursor speed m/s": 0.06946766209406126,
+     "characters per minute by seed": [
+      13.8,
+      12.4,
+      15.0,
+      16.6,
+      13.0,
+      13.4
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 18.666666666666668,
+     "correct": 18.0,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 3.466666666666667,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08650289482711604,
+     "characters per minute by seed": [
+      2.4,
+      4.0,
+      2.2,
+      5.2,
+      3.6,
+      3.4
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 133.83333333333334,
+     "correct": 129.16666666666666,
+     "wrong": 4.666666666666667,
+     "deletes": 4.666666666666667,
+     "phrases": 2.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 24.900000000000002,
+     "accidental doubles": 0.6666666666666666,
+     "cursor speed m/s": 0.08670663264536475,
+     "characters per minute by seed": [
+      24.4,
+      26.2,
+      22.4,
+      24.6,
+      24.2,
+      27.6
+     ]
+    }
+   }
+  },
+  "hold 0.6, repeat 1.5": {
+   "hold": 0.6,
+   "repeat": 1.5,
+   "mean": 15.066666666666665,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 67.66666666666667,
+     "correct": 65.16666666666667,
+     "wrong": 2.5,
+     "deletes": 2.5,
+     "phrases": 0.8333333333333334,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 12.533333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.060165975856097155,
+     "characters per minute by seed": [
+      12.6,
+      14.4,
+      9.6,
+      12.8,
+      13.2,
+      12.6
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 169.66666666666666,
+     "correct": 165.16666666666666,
+     "wrong": 4.5,
+     "deletes": 4.5,
+     "phrases": 3.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 32.13333333333333,
+     "accidental doubles": 1.0,
+     "cursor speed m/s": 0.06500965966048326,
+     "characters per minute by seed": [
+      30.8,
+      33.8,
+      30.2,
+      32.6,
+      32.6,
+      32.8
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 25.5,
+     "correct": 19.5,
+     "wrong": 6.0,
+     "deletes": 6.0,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 2.7000000000000006,
+     "accidental doubles": 0.5,
+     "cursor speed m/s": 0.06807176961067121,
+     "characters per minute by seed": [
+      3.6,
+      0.8,
+      1.0,
+      3.2,
+      4.0,
+      3.6
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 95.5,
+     "correct": 84.16666666666667,
+     "wrong": 11.333333333333334,
+     "deletes": 11.333333333333334,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 14.566666666666665,
+     "accidental doubles": 0.8333333333333334,
+     "cursor speed m/s": 0.06932985457955816,
+     "characters per minute by seed": [
+      13.8,
+      12.4,
+      15.8,
+      16.6,
+      13.2,
+      15.6
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 18.666666666666668,
+     "correct": 18.0,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 3.466666666666667,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08650289482711604,
+     "characters per minute by seed": [
+      2.4,
+      4.0,
+      2.2,
+      5.2,
+      3.6,
+      3.4
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 134.0,
+     "correct": 129.5,
+     "wrong": 4.5,
+     "deletes": 4.5,
+     "phrases": 2.1666666666666665,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 25.0,
+     "accidental doubles": 0.6666666666666666,
+     "cursor speed m/s": 0.08666575999727122,
+     "characters per minute by seed": [
+      24.4,
+      26.8,
+      22.4,
+      24.6,
+      24.2,
+      27.6
+     ]
+    }
+   }
+  },
+  "hold 0.8, repeat same": {
+   "hold": 0.8,
+   "repeat": "same",
+   "mean": 10.483333333333334,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 29.833333333333332,
+     "correct": 29.166666666666668,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 5.7,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.05899595197321474,
+     "characters per minute by seed": [
+      4.8,
+      7.0,
+      5.6,
+      4.6,
+      5.6,
+      6.6
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 132.16666666666666,
+     "correct": 130.66666666666666,
+     "wrong": 1.5,
+     "deletes": 1.5,
+     "phrases": 2.3333333333333335,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 25.833333333333332,
+     "accidental doubles": 1.0,
+     "cursor speed m/s": 0.06333121776733833,
+     "characters per minute by seed": [
+      26.2,
+      26.0,
+      23.0,
+      23.8,
+      27.4,
+      28.6
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 9.0,
+     "correct": 7.833333333333333,
+     "wrong": 1.1666666666666667,
+     "deletes": 1.1666666666666667,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 1.3333333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.0657580569210962,
+     "characters per minute by seed": [
+      1.0,
+      1.8,
+      1.0,
+      1.6,
+      0.8,
+      1.8
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 55.0,
+     "correct": 54.333333333333336,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 10.733333333333334,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.06805813548565665,
+     "characters per minute by seed": [
+      10.8,
+      11.0,
+      10.2,
+      11.6,
+      8.4,
+      12.4
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 7.333333333333333,
+     "correct": 7.166666666666667,
+     "wrong": 0.16666666666666666,
+     "deletes": 0.16666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 1.3999999999999997,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08602864057029201,
+     "characters per minute by seed": [
+      1.0,
+      1.8,
+      0.4,
+      1.2,
+      2.0,
+      2.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 93.5,
+     "correct": 91.5,
+     "wrong": 2.0,
+     "deletes": 2.0,
+     "phrases": 1.5,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 17.900000000000002,
+     "accidental doubles": 1.0,
+     "cursor speed m/s": 0.08536004747234179,
+     "characters per minute by seed": [
+      15.6,
+      16.4,
+      16.4,
+      19.4,
+      18.2,
+      21.4
+     ]
+    }
+   }
+  },
+  "hold 0.8, repeat 1.0": {
+   "hold": 0.8,
+   "repeat": 1.0,
+   "mean": 10.66111111111111,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 29.833333333333332,
+     "correct": 29.166666666666668,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 5.7,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.05899595197321474,
+     "characters per minute by seed": [
+      4.8,
+      7.0,
+      5.6,
+      4.6,
+      5.6,
+      6.6
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 135.16666666666666,
+     "correct": 134.16666666666666,
+     "wrong": 1.0,
+     "deletes": 1.0,
+     "phrases": 2.5,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 26.63333333333333,
+     "accidental doubles": 0.3333333333333333,
+     "cursor speed m/s": 0.06303832296652002,
+     "characters per minute by seed": [
+      26.6,
+      27.2,
+      23.4,
+      25.6,
+      27.4,
+      29.6
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 9.0,
+     "correct": 7.833333333333333,
+     "wrong": 1.1666666666666667,
+     "deletes": 1.1666666666666667,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 1.3333333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.0657580569210962,
+     "characters per minute by seed": [
+      1.0,
+      1.8,
+      1.0,
+      1.6,
+      0.8,
+      1.8
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 55.5,
+     "correct": 55.0,
+     "wrong": 0.5,
+     "deletes": 0.5,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 10.9,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.06799848866386478,
+     "characters per minute by seed": [
+      10.8,
+      11.0,
+      10.2,
+      11.6,
+      9.4,
+      12.4
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 7.333333333333333,
+     "correct": 7.166666666666667,
+     "wrong": 0.16666666666666666,
+     "deletes": 0.16666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 1.3999999999999997,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08602864057029201,
+     "characters per minute by seed": [
+      1.0,
+      1.8,
+      0.4,
+      1.2,
+      2.0,
+      2.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 92.0,
+     "correct": 91.0,
+     "wrong": 1.0,
+     "deletes": 1.0,
+     "phrases": 1.5,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 17.999999999999996,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.0865843616570523,
+     "characters per minute by seed": [
+      17.2,
+      19.2,
+      14.6,
+      17.6,
+      19.6,
+      19.8
+     ]
+    }
+   }
+  },
+  "hold 0.8, repeat 1.5": {
+   "hold": 0.8,
+   "repeat": 1.5,
+   "mean": 10.666666666666666,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 29.833333333333332,
+     "correct": 29.166666666666668,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 5.7,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.05899595197321474,
+     "characters per minute by seed": [
+      4.8,
+      7.0,
+      5.6,
+      4.6,
+      5.6,
+      6.6
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 133.83333333333334,
+     "correct": 133.16666666666666,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 2.5,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 26.5,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.06294402557634697,
+     "characters per minute by seed": [
+      25.8,
+      27.2,
+      23.4,
+      25.6,
+      27.4,
+      29.6
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 9.0,
+     "correct": 7.833333333333333,
+     "wrong": 1.1666666666666667,
+     "deletes": 1.1666666666666667,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 1.3333333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.0657580569210962,
+     "characters per minute by seed": [
+      1.0,
+      1.8,
+      1.0,
+      1.6,
+      0.8,
+      1.8
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 55.5,
+     "correct": 55.0,
+     "wrong": 0.5,
+     "deletes": 0.5,
+     "phrases": 1.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 10.9,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.06799848866386478,
+     "characters per minute by seed": [
+      10.8,
+      11.0,
+      10.2,
+      11.6,
+      9.4,
+      12.4
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 7.333333333333333,
+     "correct": 7.166666666666667,
+     "wrong": 0.16666666666666666,
+     "deletes": 0.16666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 1.3999999999999997,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08602864057029201,
+     "characters per minute by seed": [
+      1.0,
+      1.8,
+      0.4,
+      1.2,
+      2.0,
+      2.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 92.5,
+     "correct": 91.66666666666667,
+     "wrong": 0.8333333333333334,
+     "deletes": 0.8333333333333334,
+     "phrases": 1.5,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 18.166666666666664,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08642464443084885,
+     "characters per minute by seed": [
+      18.2,
+      19.2,
+      14.6,
+      17.6,
+      19.6,
+      19.8
+     ]
+    }
+   }
+  },
+  "hold 1.0, repeat same": {
+   "hold": 1.0,
+   "repeat": "same",
+   "mean": 7.755555555555556,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 14.333333333333334,
+     "correct": 14.333333333333334,
+     "wrong": 0.0,
+     "deletes": 0.0,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 2.8666666666666667,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.05983088015976306,
+     "characters per minute by seed": [
+      0.2,
+      4.2,
+      2.0,
+      4.0,
+      2.8,
+      4.0
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 106.16666666666667,
+     "correct": 106.0,
+     "wrong": 0.16666666666666666,
+     "deletes": 0.16666666666666666,
+     "phrases": 1.8333333333333333,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 21.166666666666668,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.061861203031630195,
+     "characters per minute by seed": [
+      20.2,
+      22.6,
+      18.0,
+      21.8,
+      21.2,
+      23.2
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 4.5,
+     "correct": 4.333333333333333,
+     "wrong": 0.16666666666666666,
+     "deletes": 0.16666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 0.8333333333333334,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.06350184087180291,
+     "characters per minute by seed": [
+      0.4,
+      0.8,
+      0.8,
+      1.2,
+      1.0,
+      0.8
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 43.666666666666664,
+     "correct": 43.666666666666664,
+     "wrong": 0.0,
+     "deletes": 0.0,
+     "phrases": 0.5,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 8.733333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.06562209083708656,
+     "characters per minute by seed": [
+      7.8,
+      5.4,
+      9.6,
+      9.8,
+      9.2,
+      10.6
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 1.6666666666666667,
+     "correct": 1.6666666666666667,
+     "wrong": 0.0,
+     "deletes": 0.0,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 0.3333333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08654823803592249,
+     "characters per minute by seed": [
+      0.2,
+      0.2,
+      0.0,
+      1.0,
+      0.6,
+      0.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 64.33333333333333,
+     "correct": 63.666666666666664,
+     "wrong": 0.6666666666666666,
+     "deletes": 0.6666666666666666,
+     "phrases": 0.8333333333333334,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 12.600000000000001,
+     "accidental doubles": 0.5,
+     "cursor speed m/s": 0.08460907235624508,
+     "characters per minute by seed": [
+      11.2,
+      12.6,
+      9.6,
+      13.8,
+      13.0,
+      15.4
+     ]
+    }
+   }
+  },
+  "hold 1.0, repeat 1.5": {
+   "hold": 1.0,
+   "repeat": 1.5,
+   "mean": 7.677777777777778,
+   "cells": {
+    "Wiener, QWERTY": {
+     "selections": 14.333333333333334,
+     "correct": 14.333333333333334,
+     "wrong": 0.0,
+     "deletes": 0.0,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 2.8666666666666667,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.05983088015976306,
+     "characters per minute by seed": [
+      0.2,
+      4.2,
+      2.0,
+      4.0,
+      2.8,
+      4.0
+     ]
+    },
+    "Wiener, OPTI-II": {
+     "selections": 105.83333333333333,
+     "correct": 105.83333333333333,
+     "wrong": 0.0,
+     "deletes": 0.0,
+     "phrases": 1.8333333333333333,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 21.166666666666668,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.061816088027993175,
+     "characters per minute by seed": [
+      20.2,
+      22.8,
+      18.0,
+      21.8,
+      21.0,
+      23.2
+     ]
+    },
+    "Kalman, QWERTY": {
+     "selections": 4.5,
+     "correct": 4.333333333333333,
+     "wrong": 0.16666666666666666,
+     "deletes": 0.16666666666666666,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 0.8333333333333334,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.06350184087180291,
+     "characters per minute by seed": [
+      0.4,
+      0.8,
+      0.8,
+      1.2,
+      1.0,
+      0.8
+     ]
+    },
+    "Kalman, OPTI-II": {
+     "selections": 43.666666666666664,
+     "correct": 43.666666666666664,
+     "wrong": 0.0,
+     "deletes": 0.0,
+     "phrases": 0.5,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 8.733333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.06562209083708656,
+     "characters per minute by seed": [
+      7.8,
+      5.4,
+      9.6,
+      9.8,
+      9.2,
+      10.6
+     ]
+    },
+    "Wiener, learning user, QWERTY": {
+     "selections": 1.6666666666666667,
+     "correct": 1.6666666666666667,
+     "wrong": 0.0,
+     "deletes": 0.0,
+     "phrases": 0.0,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 0.3333333333333333,
+     "accidental doubles": 0.0,
+     "cursor speed m/s": 0.08654823803592249,
+     "characters per minute by seed": [
+      0.2,
+      0.2,
+      0.0,
+      1.0,
+      0.6,
+      0.0
+     ]
+    },
+    "Wiener, learning user, OPTI-II": {
+     "selections": 61.0,
+     "correct": 60.833333333333336,
+     "wrong": 0.16666666666666666,
+     "deletes": 0.16666666666666666,
+     "phrases": 0.8333333333333334,
+     "errors left": 0.0,
+     "seconds": 300.0,
+     "characters per minute": 12.133333333333335,
+     "accidental doubles": 0.16666666666666666,
+     "cursor speed m/s": 0.0849124990647226,
+     "characters per minute by seed": [
+      10.4,
+      12.6,
+      9.6,
+      13.8,
+      13.0,
+      13.4
+     ]
+    }
+   }
+  }
+ },
+ "chosen": {
+  "hold": 0.44,
+  "repeat": 1.0
+ },
+ "typing": {
+  "by hand": {
+   "QWERTY": {
+    "selections": 280.0,
+    "correct": 279.5,
+    "wrong": 0.5,
+    "deletes": 0.5,
+    "phrases": 6.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 55.8,
+    "accidental doubles": 0.0,
+    "cursor speed m/s": 0.0435337851777166,
+    "characters per minute by seed": [
+     56.0,
+     55.6,
+     56.2,
+     56.6,
+     55.2,
+     55.6,
+     55.2,
+     56.0
+    ]
+   },
+   "ABCDEF": {
+    "selections": 282.75,
+    "correct": 282.375,
+    "wrong": 0.375,
+    "deletes": 0.375,
+    "phrases": 6.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 56.400000000000006,
+    "accidental doubles": 0.0,
+    "cursor speed m/s": 0.043268525558359854,
+    "characters per minute by seed": [
+     56.0,
+     56.6,
+     56.0,
+     57.2,
+     56.0,
+     56.4,
+     56.2,
+     56.8
+    ]
+   },
+   "OPTI-II": {
+    "selections": 307.25,
+    "correct": 307.25,
+    "wrong": 0.0,
+    "deletes": 0.0,
+    "phrases": 6.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 61.45,
+    "accidental doubles": 0.0,
+    "cursor speed m/s": 0.04628653044754643,
+    "characters per minute by seed": [
+     61.6,
+     61.6,
+     61.0,
+     61.0,
+     61.2,
+     61.8,
+     61.4,
+     62.0
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 306.75,
+    "correct": 306.75,
+    "wrong": 0.0,
+    "deletes": 0.0,
+    "phrases": 6.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 61.349999999999994,
+    "accidental doubles": 0.0,
+    "cursor speed m/s": 0.029607882582414438,
+    "characters per minute by seed": [
+     61.2,
+     61.4,
+     62.2,
+     60.8,
+     61.0,
+     61.4,
+     61.4,
+     61.4
+    ]
+   }
+  },
+  "Wiener": {
+   "QWERTY": {
+    "selections": 116.5,
+    "correct": 101.375,
+    "wrong": 15.125,
+    "deletes": 15.125,
+    "phrases": 1.5,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 17.25,
+    "accidental doubles": 1.25,
+    "cursor speed m/s": 0.06291304414671214,
+    "characters per minute by seed": [
+     18.2,
+     18.6,
+     17.2,
+     18.6,
+     17.8,
+     17.6,
+     14.4,
+     15.6
+    ]
+   },
+   "ABCDEF": {
+    "selections": 122.125,
+    "correct": 104.5,
+    "wrong": 17.625,
+    "deletes": 17.625,
+    "phrases": 1.375,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 17.375,
+    "accidental doubles": 2.125,
+    "cursor speed m/s": 0.06255788974674178,
+    "characters per minute by seed": [
+     18.2,
+     17.2,
+     16.6,
+     17.4,
+     19.6,
+     17.8,
+     16.4,
+     15.8
+    ]
+   },
+   "OPTI-II": {
+    "selections": 218.625,
+    "correct": 193.25,
+    "wrong": 25.375,
+    "deletes": 25.25,
+    "phrases": 3.125,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 33.625,
+    "accidental doubles": 4.625,
+    "cursor speed m/s": 0.06669745812592856,
+    "characters per minute by seed": [
+     32.2,
+     36.0,
+     34.0,
+     34.0,
+     32.4,
+     36.2,
+     33.2,
+     31.0
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 119.25,
+    "correct": 98.5,
+    "wrong": 20.75,
+    "deletes": 20.75,
+    "phrases": 1.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 15.549999999999999,
+    "accidental doubles": 3.375,
+    "cursor speed m/s": 0.057373302459830876,
+    "characters per minute by seed": [
+     15.6,
+     15.2,
+     15.0,
+     15.0,
+     16.2,
+     16.2,
+     16.2,
+     15.0
+    ]
+   }
+  },
+  "Wiener, hardened": {
+   "QWERTY": {
+    "selections": 121.625,
+    "correct": 106.0,
+    "wrong": 15.625,
+    "deletes": 15.5,
+    "phrases": 1.625,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 18.125,
+    "accidental doubles": 1.5,
+    "cursor speed m/s": 0.06140091624296584,
+    "characters per minute by seed": [
+     17.6,
+     16.8,
+     19.6,
+     18.6,
+     20.2,
+     16.4,
+     17.4,
+     18.4
+    ]
+   },
+   "ABCDEF": {
+    "selections": 131.5,
+    "correct": 112.625,
+    "wrong": 18.875,
+    "deletes": 18.625,
+    "phrases": 1.875,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 18.85,
+    "accidental doubles": 2.0,
+    "cursor speed m/s": 0.06122592304248485,
+    "characters per minute by seed": [
+     18.4,
+     18.8,
+     19.0,
+     18.2,
+     19.6,
+     18.8,
+     18.2,
+     19.8
+    ]
+   },
+   "OPTI-II": {
+    "selections": 226.375,
+    "correct": 195.0,
+    "wrong": 31.375,
+    "deletes": 31.375,
+    "phrases": 3.125,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 32.724999999999994,
+    "accidental doubles": 4.625,
+    "cursor speed m/s": 0.06406483616655423,
+    "characters per minute by seed": [
+     30.2,
+     34.8,
+     30.4,
+     35.2,
+     32.6,
+     32.4,
+     32.8,
+     33.4
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 111.5,
+    "correct": 91.375,
+    "wrong": 20.125,
+    "deletes": 19.75,
+    "phrases": 1.0,
+    "errors left": 0.375,
+    "seconds": 300.0,
+    "characters per minute": 14.4,
+    "accidental doubles": 2.375,
+    "cursor speed m/s": 0.057603012713207453,
+    "characters per minute by seed": [
+     14.6,
+     13.0,
+     13.8,
+     14.0,
+     15.4,
+     14.0,
+     14.6,
+     15.8
+    ]
+   }
+  },
+  "Kalman": {
+   "QWERTY": {
+    "selections": 65.625,
+    "correct": 40.875,
+    "wrong": 24.75,
+    "deletes": 24.5,
+    "phrases": 0.0,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 3.325,
+    "accidental doubles": 2.0,
+    "cursor speed m/s": 0.06880337753087747,
+    "characters per minute by seed": [
+     3.0,
+     2.4,
+     3.8,
+     3.6,
+     4.4,
+     4.2,
+     2.6,
+     2.6
+    ]
+   },
+   "ABCDEF": {
+    "selections": 64.375,
+    "correct": 40.5,
+    "wrong": 23.875,
+    "deletes": 23.625,
+    "phrases": 0.0,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 3.425,
+    "accidental doubles": 1.25,
+    "cursor speed m/s": 0.06915778377114326,
+    "characters per minute by seed": [
+     3.8,
+     4.2,
+     1.8,
+     3.0,
+     5.0,
+     2.4,
+     3.8,
+     3.4
+    ]
+   },
+   "OPTI-II": {
+    "selections": 172.375,
+    "correct": 110.875,
+    "wrong": 61.5,
+    "deletes": 60.75,
+    "phrases": 0.875,
+    "errors left": 0.75,
+    "seconds": 300.0,
+    "characters per minute": 10.175,
+    "accidental doubles": 5.625,
+    "cursor speed m/s": 0.07077384140222495,
+    "characters per minute by seed": [
+     11.4,
+     10.8,
+     8.4,
+     9.2,
+     10.0,
+     9.6,
+     11.0,
+     11.0
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 47.875,
+    "correct": 29.75,
+    "wrong": 18.125,
+    "deletes": 17.25,
+    "phrases": 0.0,
+    "errors left": 0.875,
+    "seconds": 300.0,
+    "characters per minute": 2.675,
+    "accidental doubles": 1.375,
+    "cursor speed m/s": 0.06224544640050045,
+    "characters per minute by seed": [
+     4.0,
+     2.6,
+     2.6,
+     2.6,
+     3.0,
+     2.6,
+     1.6,
+     2.4
+    ]
+   }
+  },
+  "ReFIT Kalman": {
+   "QWERTY": {
+    "selections": 123.5,
+    "correct": 96.125,
+    "wrong": 27.375,
+    "deletes": 27.375,
+    "phrases": 1.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 13.75,
+    "accidental doubles": 2.0,
+    "cursor speed m/s": 0.05506488602165763,
+    "characters per minute by seed": [
+     16.6,
+     17.0,
+     13.0,
+     11.6,
+     9.8,
+     11.8,
+     14.6,
+     15.6
+    ]
+   },
+   "ABCDEF": {
+    "selections": 130.625,
+    "correct": 105.625,
+    "wrong": 25.0,
+    "deletes": 25.0,
+    "phrases": 1.25,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 16.125,
+    "accidental doubles": 2.25,
+    "cursor speed m/s": 0.05463559436818781,
+    "characters per minute by seed": [
+     16.4,
+     16.2,
+     13.2,
+     15.0,
+     17.4,
+     15.8,
+     17.4,
+     17.6
+    ]
+   },
+   "OPTI-II": {
+    "selections": 215.875,
+    "correct": 177.625,
+    "wrong": 38.25,
+    "deletes": 38.0,
+    "phrases": 2.75,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 27.974999999999998,
+    "accidental doubles": 4.125,
+    "cursor speed m/s": 0.05731592204439814,
+    "characters per minute by seed": [
+     30.8,
+     31.8,
+     23.2,
+     26.4,
+     26.6,
+     24.4,
+     31.2,
+     29.4
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 134.0,
+    "correct": 102.75,
+    "wrong": 31.25,
+    "deletes": 30.875,
+    "phrases": 1.0,
+    "errors left": 0.375,
+    "seconds": 300.0,
+    "characters per minute": 14.450000000000001,
+    "accidental doubles": 3.125,
+    "cursor speed m/s": 0.04651322883003692,
+    "characters per minute by seed": [
+     14.6,
+     17.6,
+     12.2,
+     15.0,
+     12.2,
+     13.0,
+     14.6,
+     16.4
+    ]
+   }
+  },
+  "Wiener, learning user": {
+   "QWERTY": {
+    "selections": 61.75,
+    "correct": 52.0,
+    "wrong": 9.75,
+    "deletes": 9.75,
+    "phrases": 0.375,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 8.45,
+    "accidental doubles": 0.375,
+    "cursor speed m/s": 0.08561423003632351,
+    "characters per minute by seed": [
+     8.2,
+     7.2,
+     8.8,
+     9.4,
+     9.0,
+     7.2,
+     8.2,
+     9.6
+    ]
+   },
+   "ABCDEF": {
+    "selections": 74.125,
+    "correct": 61.875,
+    "wrong": 12.25,
+    "deletes": 12.25,
+    "phrases": 0.625,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 9.925,
+    "accidental doubles": 1.0,
+    "cursor speed m/s": 0.08403104348528825,
+    "characters per minute by seed": [
+     8.2,
+     8.2,
+     11.0,
+     8.6,
+     12.8,
+     8.2,
+     11.2,
+     11.2
+    ]
+   },
+   "OPTI-II": {
+    "selections": 202.375,
+    "correct": 183.5,
+    "wrong": 18.875,
+    "deletes": 18.75,
+    "phrases": 3.25,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 32.975,
+    "accidental doubles": 3.5,
+    "cursor speed m/s": 0.085502211332397,
+    "characters per minute by seed": [
+     35.0,
+     37.0,
+     28.4,
+     32.0,
+     34.6,
+     32.6,
+     34.0,
+     30.2
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 57.125,
+    "correct": 47.75,
+    "wrong": 9.375,
+    "deletes": 9.125,
+    "phrases": 0.375,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 7.775,
+    "accidental doubles": 1.75,
+    "cursor speed m/s": 0.08206572544580568,
+    "characters per minute by seed": [
+     9.2,
+     10.4,
+     5.8,
+     10.4,
+     7.0,
+     8.8,
+     5.2,
+     5.4
+    ]
+   }
+  },
+  "Kalman, learning user": {
+   "QWERTY": {
+    "selections": 80.5,
+    "correct": 54.75,
+    "wrong": 25.75,
+    "deletes": 25.5,
+    "phrases": 0.0,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 5.9,
+    "accidental doubles": 2.25,
+    "cursor speed m/s": 0.07276795598428976,
+    "characters per minute by seed": [
+     7.8,
+     5.6,
+     7.0,
+     6.6,
+     4.2,
+     3.8,
+     7.2,
+     5.0
+    ]
+   },
+   "ABCDEF": {
+    "selections": 78.0,
+    "correct": 50.75,
+    "wrong": 27.25,
+    "deletes": 27.0,
+    "phrases": 0.0,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 4.8,
+    "accidental doubles": 1.875,
+    "cursor speed m/s": 0.072675542355673,
+    "characters per minute by seed": [
+     4.0,
+     5.6,
+     4.0,
+     3.8,
+     4.0,
+     5.4,
+     5.4,
+     6.2
+    ]
+   },
+   "OPTI-II": {
+    "selections": 203.75,
+    "correct": 154.375,
+    "wrong": 49.375,
+    "deletes": 49.125,
+    "phrases": 2.0,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 21.1,
+    "accidental doubles": 8.375,
+    "cursor speed m/s": 0.07283826343814068,
+    "characters per minute by seed": [
+     21.6,
+     20.6,
+     22.8,
+     19.8,
+     21.8,
+     19.8,
+     20.4,
+     22.0
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 67.625,
+    "correct": 44.5,
+    "wrong": 23.125,
+    "deletes": 22.5,
+    "phrases": 0.0,
+    "errors left": 0.625,
+    "seconds": 300.0,
+    "characters per minute": 4.5249999999999995,
+    "accidental doubles": 1.875,
+    "cursor speed m/s": 0.06661520514661928,
+    "characters per minute by seed": [
+     4.6,
+     5.2,
+     6.8,
+     2.8,
+     3.8,
+     4.6,
+     4.0,
+     4.4
+    ]
+   }
+  }
+ },
+ "typing, half the reaction time": {
+  "by hand": {
+   "QWERTY": {
+    "selections": 314.625,
+    "correct": 314.375,
+    "wrong": 0.25,
+    "deletes": 0.25,
+    "phrases": 7.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 62.825,
+    "accidental doubles": 0.125,
+    "cursor speed m/s": 0.047721700587592245,
+    "characters per minute by seed": [
+     63.4,
+     62.6,
+     63.0,
+     62.8,
+     62.4,
+     62.6,
+     62.6,
+     63.2
+    ]
+   },
+   "ABCDEF": {
+    "selections": 318.375,
+    "correct": 318.0,
+    "wrong": 0.375,
+    "deletes": 0.375,
+    "phrases": 7.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 63.525000000000006,
+    "accidental doubles": 0.0,
+    "cursor speed m/s": 0.04702894906113761,
+    "characters per minute by seed": [
+     63.8,
+     63.0,
+     63.4,
+     63.8,
+     63.6,
+     63.8,
+     63.2,
+     63.6
+    ]
+   },
+   "OPTI-II": {
+    "selections": 349.25,
+    "correct": 349.25,
+    "wrong": 0.0,
+    "deletes": 0.0,
+    "phrases": 7.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 69.85,
+    "accidental doubles": 0.0,
+    "cursor speed m/s": 0.05109345815163275,
+    "characters per minute by seed": [
+     69.2,
+     69.8,
+     70.0,
+     70.2,
+     69.2,
+     69.8,
+     70.4,
+     70.2
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 348.75,
+    "correct": 348.75,
+    "wrong": 0.0,
+    "deletes": 0.0,
+    "phrases": 7.0,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 69.75,
+    "accidental doubles": 0.0,
+    "cursor speed m/s": 0.032255006098695166,
+    "characters per minute by seed": [
+     69.2,
+     69.8,
+     69.6,
+     70.2,
+     70.2,
+     69.8,
+     69.8,
+     69.4
+    ]
+   }
+  },
+  "Wiener": {
+   "QWERTY": {
+    "selections": 115.75,
+    "correct": 102.125,
+    "wrong": 13.625,
+    "deletes": 13.5,
+    "phrases": 1.375,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 17.75,
+    "accidental doubles": 1.125,
+    "cursor speed m/s": 0.06543897549777694,
+    "characters per minute by seed": [
+     21.6,
+     19.0,
+     19.8,
+     14.8,
+     15.2,
+     19.0,
+     16.0,
+     16.6
+    ]
+   },
+   "ABCDEF": {
+    "selections": 117.75,
+    "correct": 99.75,
+    "wrong": 18.0,
+    "deletes": 18.0,
+    "phrases": 1.125,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 16.35,
+    "accidental doubles": 1.0,
+    "cursor speed m/s": 0.06593400287658084,
+    "characters per minute by seed": [
+     15.8,
+     16.0,
+     16.4,
+     16.2,
+     16.6,
+     18.2,
+     16.2,
+     15.4
+    ]
+   },
+   "OPTI-II": {
+    "selections": 229.875,
+    "correct": 202.75,
+    "wrong": 27.125,
+    "deletes": 26.875,
+    "phrases": 3.625,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 35.224999999999994,
+    "accidental doubles": 2.0,
+    "cursor speed m/s": 0.06956203185276835,
+    "characters per minute by seed": [
+     32.6,
+     37.2,
+     35.2,
+     34.4,
+     35.0,
+     36.8,
+     34.6,
+     36.0
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 112.625,
+    "correct": 96.625,
+    "wrong": 16.0,
+    "deletes": 15.625,
+    "phrases": 1.25,
+    "errors left": 0.375,
+    "seconds": 300.0,
+    "characters per minute": 16.275,
+    "accidental doubles": 1.75,
+    "cursor speed m/s": 0.0596585812295431,
+    "characters per minute by seed": [
+     18.8,
+     17.6,
+     17.8,
+     11.4,
+     15.6,
+     17.2,
+     17.4,
+     14.4
+    ]
+   }
+  },
+  "Wiener, hardened": {
+   "QWERTY": {
+    "selections": 114.875,
+    "correct": 100.625,
+    "wrong": 14.25,
+    "deletes": 14.125,
+    "phrases": 1.375,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 17.325,
+    "accidental doubles": 0.75,
+    "cursor speed m/s": 0.06416672221156727,
+    "characters per minute by seed": [
+     19.6,
+     15.8,
+     16.4,
+     16.6,
+     18.4,
+     19.2,
+     16.8,
+     15.8
+    ]
+   },
+   "ABCDEF": {
+    "selections": 119.5,
+    "correct": 102.75,
+    "wrong": 16.75,
+    "deletes": 16.75,
+    "phrases": 1.375,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 17.2,
+    "accidental doubles": 1.0,
+    "cursor speed m/s": 0.06469381045106506,
+    "characters per minute by seed": [
+     18.0,
+     17.6,
+     16.2,
+     16.8,
+     18.8,
+     18.2,
+     15.2,
+     16.8
+    ]
+   },
+   "OPTI-II": {
+    "selections": 237.5,
+    "correct": 208.875,
+    "wrong": 28.625,
+    "deletes": 28.625,
+    "phrases": 3.75,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 36.05,
+    "accidental doubles": 3.0,
+    "cursor speed m/s": 0.06790363760733248,
+    "characters per minute by seed": [
+     36.8,
+     40.0,
+     29.2,
+     37.0,
+     34.6,
+     37.0,
+     34.2,
+     39.6
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 110.25,
+    "correct": 93.25,
+    "wrong": 17.0,
+    "deletes": 16.875,
+    "phrases": 1.25,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 15.3,
+    "accidental doubles": 1.25,
+    "cursor speed m/s": 0.060331667959396,
+    "characters per minute by seed": [
+     18.8,
+     12.6,
+     18.2,
+     13.4,
+     14.4,
+     15.2,
+     13.4,
+     16.4
+    ]
+   }
+  },
+  "Kalman": {
+   "QWERTY": {
+    "selections": 62.375,
+    "correct": 40.5,
+    "wrong": 21.875,
+    "deletes": 21.75,
+    "phrases": 0.0,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 3.775,
+    "accidental doubles": 1.5,
+    "cursor speed m/s": 0.07142261764898696,
+    "characters per minute by seed": [
+     2.4,
+     4.2,
+     4.8,
+     2.8,
+     4.6,
+     3.6,
+     4.8,
+     3.0
+    ]
+   },
+   "ABCDEF": {
+    "selections": 59.875,
+    "correct": 39.25,
+    "wrong": 20.625,
+    "deletes": 20.375,
+    "phrases": 0.0,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 3.825,
+    "accidental doubles": 0.5,
+    "cursor speed m/s": 0.07051896200315594,
+    "characters per minute by seed": [
+     3.0,
+     4.8,
+     4.0,
+     3.0,
+     3.2,
+     3.6,
+     3.6,
+     5.4
+    ]
+   },
+   "OPTI-II": {
+    "selections": 169.5,
+    "correct": 116.25,
+    "wrong": 53.25,
+    "deletes": 53.125,
+    "phrases": 1.0,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 12.649999999999999,
+    "accidental doubles": 4.75,
+    "cursor speed m/s": 0.07213590309061171,
+    "characters per minute by seed": [
+     10.4,
+     13.2,
+     11.6,
+     13.2,
+     13.2,
+     14.2,
+     13.6,
+     11.8
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 44.5,
+    "correct": 28.5,
+    "wrong": 16.0,
+    "deletes": 15.625,
+    "phrases": 0.0,
+    "errors left": 0.375,
+    "seconds": 300.0,
+    "characters per minute": 2.65,
+    "accidental doubles": 1.0,
+    "cursor speed m/s": 0.06480561011912478,
+    "characters per minute by seed": [
+     3.0,
+     1.8,
+     2.4,
+     3.8,
+     2.8,
+     1.8,
+     2.4,
+     3.2
+    ]
+   }
+  },
+  "ReFIT Kalman": {
+   "QWERTY": {
+    "selections": 130.75,
+    "correct": 102.375,
+    "wrong": 28.375,
+    "deletes": 28.25,
+    "phrases": 1.125,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 14.85,
+    "accidental doubles": 1.125,
+    "cursor speed m/s": 0.05716144997502741,
+    "characters per minute by seed": [
+     14.6,
+     12.0,
+     12.6,
+     19.8,
+     16.4,
+     14.8,
+     12.8,
+     15.8
+    ]
+   },
+   "ABCDEF": {
+    "selections": 133.375,
+    "correct": 108.0,
+    "wrong": 25.375,
+    "deletes": 25.0,
+    "phrases": 1.25,
+    "errors left": 0.375,
+    "seconds": 300.0,
+    "characters per minute": 16.674999999999997,
+    "accidental doubles": 1.125,
+    "cursor speed m/s": 0.05616607960982967,
+    "characters per minute by seed": [
+     13.0,
+     18.0,
+     14.0,
+     20.2,
+     20.6,
+     16.2,
+     14.6,
+     16.8
+    ]
+   },
+   "OPTI-II": {
+    "selections": 228.375,
+    "correct": 198.0,
+    "wrong": 30.375,
+    "deletes": 30.25,
+    "phrases": 3.25,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 33.575,
+    "accidental doubles": 2.125,
+    "cursor speed m/s": 0.059557233801995346,
+    "characters per minute by seed": [
+     27.6,
+     33.2,
+     33.8,
+     34.4,
+     36.0,
+     34.6,
+     34.2,
+     34.8
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 141.25,
+    "correct": 113.125,
+    "wrong": 28.125,
+    "deletes": 28.125,
+    "phrases": 1.375,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 17.0,
+    "accidental doubles": 2.0,
+    "cursor speed m/s": 0.04634522185905576,
+    "characters per minute by seed": [
+     13.6,
+     17.2,
+     16.4,
+     18.6,
+     18.6,
+     20.4,
+     14.6,
+     16.6
+    ]
+   }
+  },
+  "Wiener, learning user": {
+   "QWERTY": {
+    "selections": 59.0,
+    "correct": 50.875,
+    "wrong": 8.125,
+    "deletes": 8.125,
+    "phrases": 0.5,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 8.55,
+    "accidental doubles": 0.375,
+    "cursor speed m/s": 0.08901829853081251,
+    "characters per minute by seed": [
+     10.4,
+     8.6,
+     10.2,
+     8.0,
+     9.8,
+     5.8,
+     5.8,
+     9.8
+    ]
+   },
+   "ABCDEF": {
+    "selections": 63.875,
+    "correct": 53.625,
+    "wrong": 10.25,
+    "deletes": 10.25,
+    "phrases": 0.5,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 8.675,
+    "accidental doubles": 0.375,
+    "cursor speed m/s": 0.0887434918764396,
+    "characters per minute by seed": [
+     12.4,
+     8.6,
+     6.6,
+     6.6,
+     8.8,
+     9.0,
+     7.8,
+     9.6
+    ]
+   },
+   "OPTI-II": {
+    "selections": 200.5,
+    "correct": 185.5,
+    "wrong": 15.0,
+    "deletes": 15.0,
+    "phrases": 3.25,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 34.099999999999994,
+    "accidental doubles": 2.5,
+    "cursor speed m/s": 0.08987611049479277,
+    "characters per minute by seed": [
+     37.0,
+     36.8,
+     34.4,
+     34.4,
+     32.0,
+     33.2,
+     32.2,
+     32.8
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 53.625,
+    "correct": 42.875,
+    "wrong": 10.75,
+    "deletes": 10.5,
+    "phrases": 0.0,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 6.525,
+    "accidental doubles": 0.75,
+    "cursor speed m/s": 0.08644724079939572,
+    "characters per minute by seed": [
+     7.4,
+     7.2,
+     6.4,
+     7.8,
+     6.8,
+     5.4,
+     5.8,
+     5.4
+    ]
+   }
+  },
+  "Kalman, learning user": {
+   "QWERTY": {
+    "selections": 73.75,
+    "correct": 51.125,
+    "wrong": 22.625,
+    "deletes": 22.5,
+    "phrases": 0.0,
+    "errors left": 0.125,
+    "seconds": 300.0,
+    "characters per minute": 5.75,
+    "accidental doubles": 0.875,
+    "cursor speed m/s": 0.07491256930975676,
+    "characters per minute by seed": [
+     6.4,
+     6.4,
+     8.8,
+     4.2,
+     5.4,
+     5.8,
+     5.8,
+     3.2
+    ]
+   },
+   "ABCDEF": {
+    "selections": 78.75,
+    "correct": 54.625,
+    "wrong": 24.125,
+    "deletes": 23.875,
+    "phrases": 0.0,
+    "errors left": 0.25,
+    "seconds": 300.0,
+    "characters per minute": 6.199999999999999,
+    "accidental doubles": 1.25,
+    "cursor speed m/s": 0.074547231998679,
+    "characters per minute by seed": [
+     6.6,
+     5.8,
+     9.0,
+     5.2,
+     7.8,
+     4.4,
+     7.2,
+     3.6
+    ]
+   },
+   "OPTI-II": {
+    "selections": 205.875,
+    "correct": 166.125,
+    "wrong": 39.75,
+    "deletes": 39.75,
+    "phrases": 2.375,
+    "errors left": 0.0,
+    "seconds": 300.0,
+    "characters per minute": 25.275,
+    "accidental doubles": 4.0,
+    "cursor speed m/s": 0.07514812078527736,
+    "characters per minute by seed": [
+     24.6,
+     24.8,
+     26.0,
+     26.6,
+     29.6,
+     22.0,
+     22.8,
+     25.8
+    ]
+   },
+   "OPTI-II, QWERTY-size keys": {
+    "selections": 63.625,
+    "correct": 40.75,
+    "wrong": 22.875,
+    "deletes": 22.25,
+    "phrases": 0.0,
+    "errors left": 0.625,
+    "seconds": 300.0,
+    "characters per minute": 3.825,
+    "accidental doubles": 2.375,
+    "cursor speed m/s": 0.06985684400506668,
+    "characters per minute by seed": [
+     4.8,
+     3.6,
+     3.0,
+     1.4,
+     4.6,
+     4.6,
+     4.4,
+     4.2
+    ]
+   }
+  }
+ },
+ "key size m": {
+  "QWERTY": 0.012,
+  "ABCDEF": 0.012,
+  "OPTI-II": 0.02,
+  "OPTI-II, QWERTY-size keys": 0.012
+ },
+ "cursor speed": {
+  "Wiener, QWERTY": {
+   "0.6": {
+    "characters per minute": 20.4,
+    "wrong": 43.875,
+    "selections": 188.75,
+    "visits to the wanted key per press": 1.1748221560051366,
+    "share of time on the wanted key": 0.286825,
+    "cursor speed m/s": 0.04343283307197544
+   },
+   "0.8": {
+    "characters per minute": 21.6,
+    "wrong": 26.875,
+    "selections": 161.25,
+    "visits to the wanted key per press": 2.089775976776646,
+    "share of time on the wanted key": 0.333225,
+    "cursor speed m/s": 0.05282160643317317
+   },
+   "1.0": {
+    "characters per minute": 17.25,
+    "wrong": 15.125,
+    "selections": 116.5,
+    "visits to the wanted key per press": 3.978726361413816,
+    "share of time on the wanted key": 0.35410833333333336,
+    "cursor speed m/s": 0.06291304414671214
+   },
+   "1.25": {
+    "characters per minute": 8.475,
+    "wrong": 8.875,
+    "selections": 60.125,
+    "visits to the wanted key per press": 9.656413038045095,
+    "share of time on the wanted key": 0.3151083333333333,
+    "cursor speed m/s": 0.07910337483294472
+   },
+   "1.5": {
+    "characters per minute": 3.875,
+    "wrong": 6.375,
+    "selections": 31.875,
+    "visits to the wanted key per press": 19.133842556627485,
+    "share of time on the wanted key": 0.2597583333333333,
+    "cursor speed m/s": 0.09709396476877297
+   }
+  },
+  "Wiener, OPTI-II": {
+   "0.6": {
+    "characters per minute": 19.075,
+    "wrong": 86.875,
+    "selections": 267.625,
+    "visits to the wanted key per press": 0.6119721635303785,
+    "share of time on the wanted key": 0.3380916666666667,
+    "cursor speed m/s": 0.042106673984608364
+   },
+   "0.8": {
+    "characters per minute": 28.175,
+    "wrong": 54.375,
+    "selections": 248.625,
+    "visits to the wanted key per press": 0.9446619578587823,
+    "share of time on the wanted key": 0.3519333333333333,
+    "cursor speed m/s": 0.054604978768940854
+   },
+   "1.0": {
+    "characters per minute": 33.625,
+    "wrong": 25.375,
+    "selections": 218.625,
+    "visits to the wanted key per press": 1.443139988638019,
+    "share of time on the wanted key": 0.3772916666666667,
+    "cursor speed m/s": 0.06669745812592856
+   },
+   "1.25": {
+    "characters per minute": 29.0,
+    "wrong": 19.125,
+    "selections": 183.25,
+    "visits to the wanted key per press": 2.254455509090512,
+    "share of time on the wanted key": 0.4033833333333333,
+    "cursor speed m/s": 0.08194426829921675
+   },
+   "1.5": {
+    "characters per minute": 21.2,
+    "wrong": 16.625,
+    "selections": 139.0,
+    "visits to the wanted key per press": 3.6696924931579025,
+    "share of time on the wanted key": 0.4061416666666667,
+    "cursor speed m/s": 0.09870626972944434
+   }
+  },
+  "Wiener, learning user, QWERTY": {
+   "0.6": {
+    "characters per minute": 24.9,
+    "wrong": 19.875,
+    "selections": 164.0,
+    "visits to the wanted key per press": 2.2394621229447482,
+    "share of time on the wanted key": 0.35473333333333334,
+    "cursor speed m/s": 0.05540690412332623
+   },
+   "0.8": {
+    "characters per minute": 18.375,
+    "wrong": 11.0,
+    "selections": 113.875,
+    "visits to the wanted key per press": 4.65747248953962,
+    "share of time on the wanted key": 0.3829916666666667,
+    "cursor speed m/s": 0.06919496981108061
+   },
+   "1.0": {
+    "characters per minute": 8.45,
+    "wrong": 9.75,
+    "selections": 61.75,
+    "visits to the wanted key per press": 10.77900039901184,
+    "share of time on the wanted key": 0.3607666666666667,
+    "cursor speed m/s": 0.08561423003632351
+   },
+   "1.25": {
+    "characters per minute": 3.875,
+    "wrong": 6.125,
+    "selections": 31.625,
+    "visits to the wanted key per press": 25.18026233637208,
+    "share of time on the wanted key": 0.29755,
+    "cursor speed m/s": 0.10532608305409247
+   },
+   "1.5": {
+    "characters per minute": 1.075,
+    "wrong": 1.75,
+    "selections": 8.875,
+    "visits to the wanted key per press": 150.30689935064936,
+    "share of time on the wanted key": 0.22497499999999998,
+    "cursor speed m/s": 0.12731015821599648
+   }
+  },
+  "Wiener, learning user, OPTI-II": {
+   "0.6": {
+    "characters per minute": 31.925,
+    "wrong": 40.375,
+    "selections": 240.375,
+    "visits to the wanted key per press": 1.0602189602116199,
+    "share of time on the wanted key": 0.36210000000000003,
+    "cursor speed m/s": 0.058162183853626676
+   },
+   "0.8": {
+    "characters per minute": 36.650000000000006,
+    "wrong": 24.125,
+    "selections": 231.5,
+    "visits to the wanted key per press": 1.4538741092888252,
+    "share of time on the wanted key": 0.4010416666666667,
+    "cursor speed m/s": 0.07106391619223422
+   },
+   "1.0": {
+    "characters per minute": 32.975,
+    "wrong": 18.875,
+    "selections": 202.375,
+    "visits to the wanted key per press": 2.087720030155015,
+    "share of time on the wanted key": 0.42415,
+    "cursor speed m/s": 0.085502211332397
+   },
+   "1.25": {
+    "characters per minute": 23.45,
+    "wrong": 16.5,
+    "selections": 150.25,
+    "visits to the wanted key per press": 3.62303653264601,
+    "share of time on the wanted key": 0.43690833333333334,
+    "cursor speed m/s": 0.10441332306550807
+   },
+   "1.5": {
+    "characters per minute": 13.9,
+    "wrong": 12.0,
+    "selections": 93.5,
+    "visits to the wanted key per press": 7.094193491694101,
+    "share of time on the wanted key": 0.41515833333333335,
+    "cursor speed m/s": 0.12644474506787845
+   }
+  }
+ }
+}

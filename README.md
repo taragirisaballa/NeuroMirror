@@ -1996,6 +1996,80 @@ python experiments/fault_strengths.py           # 39 minutes on 5 cores
 python experiments/fault_strengths.py causes    # just the two-unit and noise-burst check, 2 minutes
 ```
 
+## Typing with the cursor (step 41)
+
+Bits per second means nothing to most people. Characters per minute does, so now the simulator can type: a keyboard instead of the grid, a phrase to copy, hold on a key to press it, delete to fix mistakes.
+
+```bash
+neuromirror simulate --typing qwerty
+neuromirror simulate --typing opti-ii --phrase "hello world"
+```
+
+I copied the setup from a well-known typing study, [Pandarinath et al. 2017](https://doi.org/10.7554/eLife.18554) (three people with paralysis, BrainGate): its seven sentences, its keyboards (QWERTY, OPTI-II, which puts common letters in the middle and has two spaces, and ABCDEF), and its score. **Correct characters per minute** = (presses - 2 x deletes) / time, because a wrong letter costs itself and the delete that fixes it. Errors still on the line are shown separately.
+
+The simulated user reads what's typed, and if something's wrong it goes to delete before carrying on. It works in live sessions, races, Drive, rewind, and the twin's predictions and tests.
+
+### How long should a press take?
+
+Too short and the cursor types whatever it crosses, too long and it can't stay put. I tried 21 pairs of hold and repeat times on 6 seeds I didn't use for anything else. Best on average is **0.44 s to press and 1 s to repeat the same key** (17.1 a minute; 0.2 s holds get under 4, 1 s holds about 8). Repeating as fast as pressing costs a third of the speed (11.1), from accidental doubles.
+
+### How fast does it type?
+
+8 seeds, 5 minutes each. "By hand" has no decoder, the simulated user just moves the cursor:
+
+| Correct characters a minute | QWERTY | ABCDEF | OPTI-II | OPTI-II, QWERTY-size keys |
+|---|---|---|---|---|
+| by hand | 55.8 | 56.4 | 61.5 | 61.3 |
+| Wiener | 17.2 | 17.4 | 33.6 | 15.5 |
+| Wiener, hardened | 18.1 | 18.9 | 32.7 | 14.4 |
+| Kalman | 3.3 | 3.4 | 10.2 | 2.7 |
+| ReFIT Kalman | 13.8 | 16.1 | 28.0 | 14.5 |
+| Wiener, learning user | 8.4 | 9.9 | 33.0 | 7.8 |
+| Kalman, learning user | 5.9 | 4.8 | 21.1 | 4.5 |
+
+- **Key size matters more than letter order.** OPTI-II nearly doubles the Wiener decoder's speed on QWERTY, but not because its letters are in better places. Shrink its keys from 20 mm to QWERTY's 12 mm and the gain is gone (15.5 against 17.2). It's faster because 30 keys in 5 rows leaves room for bigger ones.
+- **The learning user types worse on QWERTY** (8.4 against 17.2). It pushes harder, so the cursor is faster, and it flies over the small keys: it visits the key it wants 11 times for every press.
+- **Reaction time barely matters.** Halving it takes Wiener on QWERTY from 17.2 to 17.8. By hand it's 55.8 to 62.8, so the decoder is what's holding the typing back, not the user.
+
+That's step 33's speed cliff from the other side. On the grid, a slow cursor picks squares it's only crossing. On small keys, a fast one can't stop. So the best cursor speed depends on the size of what you're aiming at:
+
+| Cursor speed | 0.6x | 0.8x | 1.0x | 1.25x | 1.5x |
+|---|---|---|---|---|---|
+| Wiener, QWERTY | 20.4 | 21.6 | 17.2 | 8.5 | 3.9 |
+| Wiener, OPTI-II | 19.1 | 28.2 | 33.6 | 29.0 | 21.2 |
+| Wiener, learning user, QWERTY | 24.9 | 18.4 | 8.4 | 3.9 | 1.1 |
+| Wiener, learning user, OPTI-II | 31.9 | 36.7 | 33.0 | 23.4 | 13.9 |
+
+On QWERTY both users type faster with the cursor slowed down (the learning one triples at 0.6x), on OPTI-II they're close to right already, and in step 40 the 30 mm grid wanted it sped up 1.5x.
+
+### Against real people
+
+In the study, T6 typed 23.9 characters a minute on QWERTY and 31.6 on OPTI-II, T5 36.1 and 39.2 (Figure 2). Mine get 17.2 and 33.6. Same range, and OPTI-II wins for both, but don't read more into it: those people used different decoders, and two of them selected with a decoded click. A monkey's neurons and a simulated user landing nearby is reassuring, not proof.
+
+### Does the twin know how fast you'd type?
+
+Same test as step 38, on 100 hidden simulated people with their simulated trackpads:
+
+| | QWERTY | OPTI-II |
+|---|---|---|
+| average person, characters a minute | 4.9 | 9.0 |
+| twin's error (median) | 1.17 | 1.83 |
+| the same person playing again | 1.17 | 1.33 |
+| guessing with the generic user | 10.8 | 21.9 |
+| 90% range holds a real session | 84.3% | 84.7% |
+
+The guesses pass. The ranges just miss: I wanted 85-95%, so they're slightly too narrow for typing. These people are much slower than the user above, because they're drawn from a wide range of abilities, most of them worse than that user's.
+
+### What's missing
+
+There's no decoded click. Two of the study's three people selected by imagining a squeeze, which is faster than waiting. MC_RTT has no click in it, so I'd have to invent the neurons for one, and then any speed it gave would be something I made up.
+
+```bash
+python experiments/typing_speed.py           # 15 minutes
+python experiments/typing_speed.py speeds    # just the cursor speed table
+python experiments/twin_typing.py            # 28 minutes, needs neuromirror twin train first
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
