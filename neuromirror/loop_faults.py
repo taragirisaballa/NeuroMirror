@@ -8,7 +8,14 @@ from neuromirror.network import NetworkFaults
 DT = 0.02
 DRIFT_RAMP_S = 60
 SLOW_RAMP_S = 120
+SPIKE_SHRINK, REPLACED, LOUDNESS, SETTLING_MONTHS = 0.03, 0.3, 0.9, 0.17
 REST = (0.0, 0.0)
+
+
+def aged(months):
+    settled = 1 - np.exp(-months / SETTLING_MONTHS)
+    return {"shrink": float(np.exp(-SPIKE_SHRINK * months)), "replaced": REPLACED * settled,
+            "loudness": LOUDNESS * np.sqrt(settled)}
 
 
 class Fault:
@@ -23,6 +30,9 @@ class Fault:
 
     def turn(self, step):
         return None
+
+    def array(self, step):
+        return {}
 
     def user(self, step):
         return REST
@@ -243,6 +253,24 @@ def ranked_units(model, counts):
     return np.argsort(energy)[::-1]
 
 
+class ImplantAge(Fault):
+    def __init__(self, sources, rng, shrink, replaced, loudness):
+        louder, order, others = rng.standard_normal(sources), rng.random(sources), rng.permutation(sources)
+        self.state = {"shrink": shrink, "loudness": np.exp(loudness * louder - loudness**2 / 2),
+                      "heard": np.where(order < replaced, others, np.arange(sources))}
+
+    def array(self, step):
+        return self.state
+
+
+class SortingMistakes(Fault):
+    def __init__(self, share):
+        self.share = share
+
+    def array(self, step):
+        return {"mistakes": self.share}
+
+
 class FaultSet(Fault):
     name = "fault set"
 
@@ -294,6 +322,12 @@ class FaultSet(Fault):
         turns = [t for t in (fault.turn(step - start) for fault, start in self.active.values()) if t is not None]
         return sum(turns[1:], turns[0]) if turns else None
 
+    def array(self, step):
+        out = {}
+        for fault, start in self.active.values():
+            out.update(fault.array(step - start))
+        return out
+
     def user(self, step):
         states = [s for s in (fault.user(step - start) for fault, start in self.active.values()) if s != REST]
         return tuple(max(part) for part in zip(*states)) if states else REST
@@ -316,6 +350,7 @@ class FaultSpec:
     make: Callable
     ramp_s: float = 0.0
     needs_user: bool = False
+    needs_array: bool = False
 
     @property
     def label(self):
@@ -399,6 +434,12 @@ FAULTS = {
     "cursor-turn": FaultSpec(
         lambda x: f"cursor turned {x:g} degrees", "cursor", "degrees", -180.0, 180.0, 5.0, 30.0,
         lambda src, rng, x: CursorChange(degrees=x)),
+    "implant-age": FaultSpec(
+        lambda x: f"implant {x:g} months older", "implant", "months", 0.0, 24.0, 1.0, 6.0,
+        lambda src, rng, x: ImplantAge(len(src.encoder.channel), rng, **aged(x)), needs_user=True, needs_array=True),
+    "sorting-mistakes": FaultSpec(
+        lambda x: f"{x:.0%} of spikes given to the wrong neuron", "recording", "share", 0.0, 1.0, 0.05, 0.2,
+        lambda src, rng, x: SortingMistakes(x), needs_user=True, needs_array=True),
 }
 FAULT_LABELS = {key: spec.label for key, spec in FAULTS.items()}
 

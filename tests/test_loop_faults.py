@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -152,6 +154,7 @@ def test_faults_do_nothing_before_their_own_start():
 
 class Source:
     n_units = 50
+    encoder = SimpleNamespace(channel=np.arange(50))
 
     def ranking(self):
         return np.arange(50)[::-1]
@@ -206,13 +209,15 @@ def test_every_fault_is_harmless_at_zero_and_works_at_both_ends_of_its_slider():
             for step in range(200):
                 seen = faults.counts(step, counts, rng)
                 assert seen.shape == counts.shape and seen.dtype == np.int64 and (seen >= 0).all()
-                faults.lost(step), faults.turn(step), faults.user(step)
+                faults.lost(step), faults.turn(step), faults.user(step), faults.array(step)
                 assert np.isfinite(faults.motion(step, pushed)).all()
         np.testing.assert_array_equal(seen, counts, err_msg=key)
         assert not any(switched(key, strength).lost(k) for k in range(500))
         assert faults.user(10**5) == (0.0, 0.0) and faults.delay_steps == 0
         np.testing.assert_allclose(faults.motion(10**5, pushed), pushed)
         assert faults.turn(10**5) is None or not faults.turn(10**5).any()
+        rest = {"shrink": 1.0, "loudness": 1.0, "heard": np.arange(50), "mistakes": 0.0}
+        assert all(np.all(value == rest[name]) for name, value in faults.array(10**5).items())
 
 
 def test_bad_strengths_are_refused():
@@ -313,14 +318,14 @@ def test_turning_the_tuning_moves_each_units_preferred_direction():
         rates = []
         for way in ways:
             f = np.array([[speed * np.cos(way), speed * np.sin(way), speed, 0.0, 0.06]])
-            rates.append(encoder.log_rates(f)[0] + (encoder.turned(f, turn) if turn is not None else 0))
+            rates.append(encoder.log_rates(f)[0] + (encoder.turned(f[0], turn) if turn is not None else 0))
         return ways[np.argmax(rates, axis=0)]
 
     moved = np.angle(np.exp(1j * (preferred(angles) - preferred(None))))
     np.testing.assert_allclose(moved, angles, atol=0.02)
     bare = EncodingModel()
     with pytest.raises(ValueError):
-        bare.turned(np.zeros((1, 5)), angles)
+        bare.turned(np.zeros(5), angles)
 
 
 def test_tuning_drift_ramps_up_to_each_units_own_angle():

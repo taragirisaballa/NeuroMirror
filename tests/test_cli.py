@@ -57,3 +57,14 @@ def test_liblsl_logs_are_quiet_unless_asked_for(level, noisy, tmp_path):
     out = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert out.returncode == 0
     assert ("INFO|" in out.stderr + out.stdout) == noisy
+
+
+def test_simulate_refuses_bad_neuron_choices_before_fitting_anything(tmp_path, capsys):
+    data = tmp_path / "mc_rtt.nwb"
+    data.touch()
+    start = ["simulate", "--data", str(data)]
+    for extra, message in ((["--neurons", "crossings", "--replay"], "leave out --replay"),
+                           (["--neurons", "sorted", "--probe"], "leave out --replay and --probe"),
+                           (["--neurons", "crossings", "--array", str(tmp_path / "gone.mat")], "gone.mat not found")):
+        assert main(start + extra) != 0
+        assert message in capsys.readouterr().err

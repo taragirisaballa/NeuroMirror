@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .electrodes import NEURONS, READOUTS, find
 from .keyboard import LAYOUTS, check_typing
 from .recording import RecordingError
 from .replay import ReplayError
@@ -236,15 +237,19 @@ def simulate(args):
     if args.phrase is not None and not args.typing:
         raise ValueError("--phrase needs --typing")
     typing = check_typing({"layout": args.typing, "phrase": args.phrase}) if args.typing else None
+    if args.neurons != "mc-rtt" and (args.replay or args.probe):
+        raise ValueError("--neurons is for the simulator: leave out --replay and --probe")
+    if args.neurons in READOUTS:
+        find(args.array)
     if args.replay and args.probe:
         raise ValueError("choose one of --replay and --probe")
     import uvicorn
 
     print("fitting the encoding model and calibrating the decoders...", flush=True)
-    app = create_app(mc_rtt_calibrations(path), seed=args.seed, grid=args.grid, decoder=args.decoder,
+    app = create_app(mc_rtt_calibrations(path, args.array), seed=args.seed, grid=args.grid, decoder=args.decoder,
                      hardened=args.hardened, paused=args.paused, realtime=True, make_recording=mc_rtt_recording(path),
                      mode="replay" if args.replay else "probe" if args.probe else "simulate", adapting=args.adapting,
-                     typing=typing, make_twin=mc_rtt_twin(path))
+                     typing=typing, make_twin=mc_rtt_twin(path), neurons=args.neurons)
     print(f"serving ws://127.0.0.1:{args.port}/live (Ctrl+C to stop)", flush=True)
     with quiet_gc():
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
@@ -363,6 +368,9 @@ def main(argv=None):
     sim.add_argument("--typing", choices=list(LAYOUTS), metavar="LAYOUT",
                      help=f"type on a keyboard instead of selecting squares: {', '.join(LAYOUTS)}")
     sim.add_argument("--phrase", help="what to type, with --typing (default: the study's seven sentences)")
+    sim.add_argument("--neurons", choices=list(NEURONS), default="mc-rtt", help="which neurons to simulate: "
+                     + "; ".join(f"{key} = {label}" for key, label in NEURONS.items()))
+    sim.add_argument("--array", default=None, help="the electrode recording (default: data/raw/zenodo/3854034/...)")
     sim.add_argument("--probe", action="store_true", help="start with the probe game for a digital twin")
     sim.add_argument("--port", type=int, default=8770)
     tw = commands.add_parser("twin", help="make a digital twin from a probe game session")

@@ -3,6 +3,7 @@ from scipy.special import gammaln
 from sklearn.decomposition import FactorAnalysis
 
 MAX_LOAD = 0.95
+MOVING = ("vx", "vy", "speed")
 
 FEATURE_SETS = {
     "velocity": ("vx", "vy"),
@@ -84,12 +85,16 @@ class DeadTime:
 
 
 class EncodingModel:
-    def __init__(self, factors=0, alpha=1.0, pool=5, min_rate=0.02, dead_bins=0.0, compress=0.0, names=None):
+    def __init__(self, factors=0, alpha=1.0, pool=5, min_rate=0.02, dead_bins=0.0, compress=0.0, names=None,
+                 memory=()):
         if compress and (names is None or "vx" not in names or "vy" not in names):
             raise ValueError("compressing speed needs the feature names, including vx and vy")
+        if memory and (names is None or not set(names) & set(MOVING) or min(memory) <= 0):
+            raise ValueError("a memory needs the feature names, including vx, vy or speed, and time constants above 0")
         self.factors, self.alpha, self.pool, self.min_rate = factors, alpha, pool, min_rate
         self.dead_bins = dead_bins
         self.compress, self.names = compress, names
+        self.memory = tuple(memory)
 
     def transform(self, features):
         if not self.compress:
@@ -105,8 +110,26 @@ class EncodingModel:
             out[:, self.names.index("speed")] = squashed
         return out
 
-    def fit(self, counts, features):
-        X, Y = self.transform(np.vstack(features)), np.vstack(counts)
+    def remember(self, x, state=None):
+        now = x[:, [i for i, name in enumerate(self.names) if name in MOVING]]
+        keep = np.exp(-1 / np.asarray(self.memory, dtype=float))[:, None]
+        state = np.tile(now[0], (len(keep), 1)) if state is None else state
+        past = np.empty((len(x), *state.shape))
+        for t, row in enumerate(now):
+            state = keep * state + (1 - keep) * row
+            past[t] = state
+        return np.hstack([x, past.reshape(len(x), -1)]), state
+
+    def inputs(self, features, state=None):
+        x = self.transform(features)
+        return self.remember(x, state) if self.memory else (x, None)
+
+    def fit(self, counts, features, lead=None):
+        lead = [0] * len(features) if lead is None else lead
+        if [len(c) + n for c, n in zip(counts, lead)] != [len(f) for f in features]:
+            raise ValueError("each run of features needs one row per row of counts, plus its lead")
+        Y = np.vstack(counts)
+        X = np.vstack([self.inputs(f)[0][n:] for f, n in zip(features, lead)])
         self.mean, self.scale = X.mean(axis=0), X.std(axis=0)
         Z = (X - self.mean) / self.scale
         self.weights = np.column_stack([poisson_regression(Z, Y[:, i], self.alpha) for i in range(Y.shape[1])])
@@ -114,13 +137,13 @@ class EncodingModel:
         self.gains = np.zeros((Y.shape[1], self.factors))
         self.persistence = np.zeros(self.factors)
         if self.factors:
-            self._fit_shared(counts, features)
+            self._fit_shared(counts, features, lead)
         return self
 
-    def _fit_shared(self, counts, features):
+    def _fit_shared(self, counts, features, lead):
         residuals, expected, runs = [], [], []
-        for c, f in zip(counts, features):
-            rates = self.rates(f)
+        for c, f, n in zip(counts, features, lead):
+            rates = self.rates(f)[n:]
             residuals.append(pooled(c - rates, self.pool))
             expected.append(pooled(rates, self.pool))
             runs.append(len(residuals[-1]))
@@ -139,17 +162,24 @@ class EncodingModel:
         self.persistence = per_window ** (1.0 / self.pool)
 
     def log_rates(self, features):
-        Z = (self.transform(features) - self.mean) / self.scale
-        return Z @ self.weights[:-1] + self.weights[-1]
+        return self.drive(self.inputs(features)[0])
 
-    def turned(self, features, angles):
+    def drive(self, x):
+        return (x - self.mean) / self.scale @ self.weights[:-1] + self.weights[-1]
+
+    def turned(self, x, angles):
         if self.names is None or "vx" not in self.names or "vy" not in self.names:
             raise ValueError("turning the tuning needs the feature names, including vx and vy")
-        i, j = self.names.index("vx"), self.names.index("vy")
-        x = self.transform(features)[0]
+        moving = [name for name in self.names if name in MOVING]
+        starts = [len(self.names) + k * len(moving) for k in range(len(self.memory))]
+        pairs = [(self.names.index("vx"), self.names.index("vy"))]
+        pairs += [(a + moving.index("vx"), a + moving.index("vy")) for a in starts]
         c, s = np.cos(angles), np.sin(angles)
-        dx, dy = c * x[i] + s * x[j] - x[i], c * x[j] - s * x[i] - x[j]
-        return dx / self.scale[i] * self.weights[i] + dy / self.scale[j] * self.weights[j]
+        change = 0.0
+        for i, j in pairs:
+            dx, dy = c * x[i] + s * x[j] - x[i], c * x[j] - s * x[i] - x[j]
+            change = change + dx / self.scale[i] * self.weights[i] + dy / self.scale[j] * self.weights[j]
+        return change
 
     def rates(self, features):
         return np.exp(self.log_rates(features))
@@ -188,16 +218,22 @@ class LiveEncoder:
         self.z = rng.standard_normal(model.factors) if self.shared else None
         self.correction = 0.5 * (model.gains**2).sum(axis=1)
         self.dead = DeadTime(model.dead_bins, len(model.ceiling), rng) if model.dead_bins else None
+        self.past = None
 
-    def step(self, features, turn=None):
+    def rates(self, features, turn=None):
         m = self.model
         features = np.asarray(features, dtype=float)[None, :]
-        eta = m.log_rates(features)[0]
+        x, self.past = m.inputs(features, self.past)
+        eta = m.drive(x)[0]
         if turn is not None:
-            eta = eta + m.turned(features, turn)
+            eta = eta + m.turned(x[0], turn)
         if self.shared:
             eta = eta + m.gains @ self.z - self.correction
             self.z = m.persistence * self.z + np.sqrt(1 - m.persistence**2) * self.rng.standard_normal(m.factors)
+        return np.exp(eta)
+
+    def step(self, features, turn=None):
+        rates = self.rates(features, turn)
         if self.dead is None:
-            return np.minimum(self.rng.poisson(np.exp(eta)), m.ceiling)
-        return np.minimum(self.dead.step(np.exp(eta), self.rng), m.ceiling)
+            return np.minimum(self.rng.poisson(rates), self.model.ceiling)
+        return np.minimum(self.dead.step(rates, self.rng), self.model.ceiling)

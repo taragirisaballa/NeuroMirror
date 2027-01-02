@@ -1,0 +1,178 @@
+{
+ "closest spikes": {
+  "MC_RTT": {
+   "pairs on one electrode": 61,
+   "one electrode, shortest gap between two neurons ms": 5.8981799999173745,
+   "one electrode, share of spikes within 4 ms of the other neuron": 0.0,
+   "different electrodes, shortest gap between two neurons ms": 0.0,
+   "different electrodes, share of spikes within 4 ms of the other neuron": 0.04169643653456196
+  },
+  "indy_20170131_02": {
+   "pairs on one electrode": 87,
+   "one electrode, shortest gap between two neurons ms": 6.430652433664363,
+   "one electrode, share of spikes within 4 ms of the other neuron": 0.0,
+   "different electrodes, shortest gap between two neurons ms": 0.0,
+   "different electrodes, share of spikes within 4 ms of the other neuron": 0.03628760364483582
+  }
+ },
+ "real sessions": [
+  {
+   "session": "indy_20160407_02",
+   "sorted neurons": 136,
+   "recorder pause ms": 2.5267759839825636,
+   "decoder R2, every crossing": 0.4765889737076733,
+   "decoder R2, sorted neurons": 0.42541314581291334,
+   "share of spikes never sorted": 0.5457907670487121
+  },
+  {
+   "session": "indy_20160419_01",
+   "sorted neurons": 156,
+   "recorder pause ms": 2.6363896438277785,
+   "decoder R2, every crossing": 0.4071769298252402,
+   "decoder R2, sorted neurons": 0.3319452629318147,
+   "share of spikes never sorted": 0.38408842528010523
+  },
+  {
+   "session": "indy_20160624_03",
+   "sorted neurons": 185,
+   "recorder pause ms": 2.416024336985125,
+   "decoder R2, every crossing": 0.5260384105107854,
+   "decoder R2, sorted neurons": 0.44311421666070555,
+   "share of spikes never sorted": 0.5511690292170658
+  },
+  {
+   "session": "indy_20160915_01",
+   "sorted neurons": 152,
+   "recorder pause ms": 7.569715004448262,
+   "decoder R2, every crossing": 0.5032365231521492,
+   "decoder R2, sorted neurons": 0.4610395843004825,
+   "share of spikes never sorted": 0.4133365234957932
+  },
+  {
+   "session": "indy_20160916_01",
+   "sorted neurons": 161,
+   "recorder pause ms": 7.5364874081184166,
+   "decoder R2, every crossing": 0.540788694552715,
+   "decoder R2, sorted neurons": 0.5300170690332511,
+   "share of spikes never sorted": 0.4274552280399188
+  },
+  {
+   "session": "indy_20160921_01",
+   "sorted neurons": 160,
+   "recorder pause ms": 7.492852224211542,
+   "decoder R2, every crossing": 0.5233726689090765,
+   "decoder R2, sorted neurons": 0.4581371259526655,
+   "share of spikes never sorted": 0.40415730526478016
+  },
+  {
+   "session": "indy_20160927_04",
+   "sorted neurons": 162,
+   "recorder pause ms": 7.4232656344259,
+   "decoder R2, every crossing": 0.5068566387210091,
+   "decoder R2, sorted neurons": 0.4800597539505647,
+   "share of spikes never sorted": 0.3772001721427228
+  },
+  {
+   "session": "indy_20161005_06",
+   "sorted neurons": 149,
+   "recorder pause ms": 7.484025679758309,
+   "decoder R2, every crossing": 0.4646555176944217,
+   "decoder R2, sorted neurons": 0.4381051394190919,
+   "share of spikes never sorted": 0.39733400788974843
+  },
+  {
+   "session": "indy_20161006_02",
+   "sorted neurons": 171,
+   "recorder pause ms": 7.500484590036828,
+   "decoder R2, every crossing": 0.4753307756745627,
+   "decoder R2, sorted neurons": 0.46409827078082444,
+   "share of spikes never sorted": 0.3921643126430921
+  },
+  {
+   "session": "indy_20161014_04",
+   "sorted neurons": 177,
+   "recorder pause ms": 7.503880053650126,
+   "decoder R2, every crossing": 0.48852705771941585,
+   "decoder R2, sorted neurons": 0.4553543584655899,
+   "share of spikes never sorted": 0.3858080016166394
+  },
+  {
+   "session": "indy_20161025_04",
+   "sorted neurons": 173,
+   "recorder pause ms": 7.528793418647166,
+   "decoder R2, every crossing": 0.5106850820418949,
+   "decoder R2, sorted neurons": 0.49693781052346536,
+   "share of spikes never sorted": 0.3423337426608849
+  },
+  {
+   "session": "indy_20161206_02",
+   "sorted neurons": 153,
+   "recorder pause ms": 7.521608579088474,
+   "decoder R2, every crossing": 0.4318359814984499,
+   "decoder R2, sorted neurons": 0.41918532673217473,
+   "share of spikes never sorted": 0.40710644142046837
+  },
+  {
+   "session": "indy_20161220_02",
+   "sorted neurons": 142,
+   "recorder pause ms": 7.546016551999201,
+   "decoder R2, every crossing": 0.4356229293047613,
+   "decoder R2, sorted neurons": 0.4196479751858086,
+   "share of spikes never sorted": 0.44239481591018265
+  },
+  {
+   "session": "indy_20170123_02",
+   "sorted neurons": 143,
+   "recorder pause ms": 7.5855100666117785,
+   "decoder R2, every crossing": 0.5280993845902917,
+   "decoder R2, sorted neurons": 0.5418515952362843,
+   "share of spikes never sorted": 0.29206406368105453
+  },
+  {
+   "session": "indy_20170127_03",
+   "sorted neurons": 163,
+   "recorder pause ms": 7.182854017592635,
+   "decoder R2, every crossing": 0.5343272617192262,
+   "decoder R2, sorted neurons": 0.49352204604450445,
+   "share of spikes never sorted": 0.37479759286560166
+  },
+  {
+   "session": "indy_20170131_02",
+   "sorted neurons": 157,
+   "recorder pause ms": 4.80501254514875,
+   "decoder R2, every crossing": 0.5147292452068746,
+   "decoder R2, sorted neurons": 0.493966609628452,
+   "share of spikes never sorted": 0.39820516960836677
+  }
+ ],
+ "simulated against real": {
+  "crossings, no memory": {
+   "fit on real, tested on real": 0.5148621683589523,
+   "fit on real, tested on simulated": 0.3900858026203876,
+   "fit on simulated, tested on simulated": 0.4847006553608656,
+   "fit on simulated, tested on real": 0.40043651295011423,
+   "simulated spikes per real spike": 1.0481337324293736
+  },
+  "sorted, no memory": {
+   "fit on real, tested on real": 0.49410091761985464,
+   "fit on real, tested on simulated": 0.43524182246385934,
+   "fit on simulated, tested on simulated": 0.507410163414528,
+   "fit on simulated, tested on real": 0.40267425719437283,
+   "simulated spikes per real spike": 1.0099454035709017
+  },
+  "crossings, movement memory": {
+   "fit on real, tested on real": 0.5148621683589523,
+   "fit on real, tested on simulated": 0.43934181884160556,
+   "fit on simulated, tested on simulated": 0.5068498031324373,
+   "fit on simulated, tested on real": 0.42137835967971393,
+   "simulated spikes per real spike": 1.0928310787227515
+  },
+  "sorted, movement memory": {
+   "fit on real, tested on real": 0.49410091761985464,
+   "fit on real, tested on simulated": 0.49499006604968276,
+   "fit on simulated, tested on simulated": 0.5459394187669392,
+   "fit on simulated, tested on real": 0.4219586047106965,
+   "simulated spikes per real spike": 1.0742632954022688
+  }
+ }
+}

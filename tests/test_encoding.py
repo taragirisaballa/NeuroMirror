@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from neuromirror import mc_rtt
 from neuromirror.encoding import (EncodingModel, bits_per_spike, dead_time_from_intervals, kinematic_features,
                                   poisson_loglik, poisson_regression, pooled)
 
@@ -194,7 +195,6 @@ def test_intervals_keep_only_gaps_with_both_spikes_in_kept_bins():
 
 
 def test_the_simulator_encoder_has_the_measured_dead_time():
-    from neuromirror import mc_rtt
     if not mc_rtt.PATH.exists():
         pytest.skip("needs the MC_RTT recording")
     encoder = mc_rtt.fit_encoder()
@@ -248,3 +248,80 @@ def test_on_spikes_with_level_off_tuning_the_compressed_fit_wins_and_live_matche
     live = model.live(np.random.default_rng(31), shared=False)
     batch = model.simulate(v[:300], np.random.default_rng(31), shared=False)
     np.testing.assert_array_equal(np.array([live.step(row) for row in v[:300]]), batch)
+
+
+def wandering(rng, n):
+    v = 0.02 * smooth_velocity(n, rng, 0.9)
+    return np.column_stack([v, np.hypot(*v.T), rng.uniform(-0.06, 0.06, n), rng.uniform(0, 0.12, n)])
+
+
+def test_a_memory_is_a_fading_average_of_the_movement_and_nothing_else():
+    model = EncodingModel(names=NAMES, memory=(5, 20))
+    x = wandering(np.random.default_rng(40), 400)
+    out, state = model.inputs(x)
+    assert out.shape == (400, 5 + 2 * 3)
+    np.testing.assert_array_equal(out[:, :5], x)
+    for k, tau in enumerate((5, 20)):
+        keep = np.exp(-1 / tau)
+        expected = x[0, :3]
+        for t in range(400):
+            expected = keep * expected + (1 - keep) * x[t, :3]
+            np.testing.assert_allclose(out[t, 5 + 3 * k : 8 + 3 * k], expected, atol=1e-15)
+    first, halfway = model.inputs(x[:150])
+    np.testing.assert_array_equal(np.vstack([first, model.inputs(x[150:], halfway)[0]]), out)
+    still = np.tile(x[7], (50, 1))
+    np.testing.assert_allclose(model.inputs(still)[0][-1, 5:], np.tile(x[7, :3], 2))
+    for bad in ({"memory": (5,)}, {"memory": (0,), "names": NAMES}, {"memory": (5,), "names": ("px", "py")}):
+        with pytest.raises(ValueError, match="memory"):
+            EncodingModel(**bad)
+
+
+def test_neurons_with_a_memory_are_found_and_play_the_same_live_as_in_a_batch():
+    rng = np.random.default_rng(41)
+    v = wandering(rng, 30000)
+    truth = EncodingModel(names=NAMES, memory=(10,))
+    x = truth.inputs(v)[0]
+    truth.mean, truth.scale = x.mean(axis=0), x.std(axis=0)
+    truth.weights = np.vstack([np.zeros((5, 20)), rng.normal(0, 0.5, (2, 20)), np.zeros((1, 20)), np.full(20, np.log(0.3))])
+    truth.gains, truth.persistence = np.zeros((20, 0)), np.zeros(0)
+    truth.ceiling = np.full(20, 50)
+    counts = truth.simulate(v, rng)
+    train, test = slice(0, 20000), slice(20000, None)
+    null = counts[train].mean(axis=0)
+    score = {m: bits_per_spike(counts[test], EncodingModel(names=NAMES, memory=m).fit([counts[train]], [v[train]])
+                               .rates(v[test]), null) for m in ((), (10,))}
+    assert score[(10,)] > 1.3 * score[()]
+    model = EncodingModel(factors=2, names=NAMES, memory=(3, 10), dead_bins=0.3).fit([counts[train]], [v[train]])
+    live = model.live(np.random.default_rng(42), shared=False)
+    batch = model.simulate(v[:300], np.random.default_rng(42), shared=False)
+    np.testing.assert_array_equal(np.array([live.step(row) for row in v[:300]]), batch)
+
+
+def test_turning_the_tuning_turns_the_memory_too():
+    rng = np.random.default_rng(43)
+    v = wandering(rng, 200)
+    model = EncodingModel(names=NAMES, memory=(4, 15))
+    x = model.inputs(v)[0]
+    model.mean, model.scale, model.weights = x.mean(axis=0), x.std(axis=0), rng.normal(size=(12, 6))
+    angle = 0.7
+    c, s = np.cos(angle), np.sin(angle)
+    spun = np.column_stack([c * v[:, 0] + s * v[:, 1], c * v[:, 1] - s * v[:, 0], v[:, 2:]])
+    np.testing.assert_allclose(model.drive(x)[-1] + model.turned(x[-1], np.full(6, angle)), model.log_rates(spun)[-1])
+
+
+def test_a_run_can_bring_the_movement_from_just_before_it():
+    valid = np.ones(100, dtype=bool)
+    valid[[0, 40]] = False
+    led, lead = mc_rtt.with_lead([slice(1, 5), slice(20, 30), slice(41, 50), slice(60, 70)], valid, bins=15)
+    assert led == [slice(1, 5), slice(5, 30), slice(41, 50), slice(45, 70)] and lead == [0, 15, 0, 15]
+    rng = np.random.default_rng(44)
+    v = wandering(rng, 3000)
+    counts = rng.poisson(0.5, (3000, 4))
+    cuts = [slice(k, k + 30) for k in range(0, 3000, 30)]
+    whole = EncodingModel(factors=1, names=NAMES, memory=(4,)).fit([counts], [v])
+    led, lead = mc_rtt.with_lead(cuts, np.ones(3000, dtype=bool), bins=3000)
+    pieces = EncodingModel(factors=1, names=NAMES, memory=(4,)).fit([counts[r] for r in cuts], [v[r] for r in led], lead)
+    np.testing.assert_allclose(pieces.weights, whole.weights, atol=1e-9)
+    np.testing.assert_allclose(pieces.gains, whole.gains, atol=1e-9)
+    with pytest.raises(ValueError, match="lead"):
+        EncodingModel(names=NAMES, memory=(4,)).fit([counts[:30]], [v[:31]])

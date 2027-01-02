@@ -39,7 +39,8 @@ class ClosedLoop:
         features = kinematic_features(intended[None, :], user.last_estimate[None, :], NAMES)[0]
         t1 = time.perf_counter()
         turn = self.fault.turn(self.steps)
-        raw = self.encoder.step(features) if turn is None else self.encoder.step(features, turn)
+        array = self.fault.array(self.steps)
+        raw = self.encoder.step(features) if turn is None and not array else self.encoder.step(features, turn, **array)
         t2 = time.perf_counter()
         counts = self.fault.counts(self.steps, raw, self.fault_rng)
         lost = self.fault.lost(self.steps)

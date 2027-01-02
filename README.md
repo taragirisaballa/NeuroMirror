@@ -1089,13 +1089,14 @@ The server runs one session in real time and talks to the browser over a WebSock
  "decoders": [{"id": "wiener", "label": "Wiener filter, 200 ms", "hardening": true,
                "offline_r2": {"plain": 0.400, "hardened": 0.400}}, "..."],
  "adapting": false,
+ "neurons": "mc-rtt", "neuron_choices": [{"id": "crossings", "label": "96 electrodes, every threshold crossing"}, "..."],
  "keyboard": null, "layouts": [{"id": "qwerty", "label": "QWERTY"}, "..."],
  "faults": [{"id": "top-units", "label": "top 10 units die", "part": "implant", "unit": "units",
              "low": 0, "high": 60, "step": 1, "default": 10, "ramp_s": 0}, "..."],
  "lanes": [{"commands": [[2100, {"type": "fault", "id": "top-units", "on": true}]]}]}
 ```
 
-Each fault comes with everything its slider needs (step 40). In a typing session `grid` is null and `keyboard` says where every key is (step 41).
+Each fault comes with everything its slider needs (step 40). In a typing session `grid` is null and `keyboard` says where every key is (step 41). `neurons` is which neurons are being simulated (steps 42 and 43); with an electrode array, `units` is the number of electrodes or sorted neurons and `faults` has two more in it.
 
 That's the simulator's; a replay's is a little different (step 30). There's one lane, or two in a race (step 29). Each lane's `commands` is its log so far: each command that changed something, with the step it took effect on. Hand moves are logged too but left out here, since there's one per step while someone drives.
 
@@ -1159,12 +1160,12 @@ That's the simulator's; a replay's is a little different (step 30). There's one 
 | `{"type": "twin", "session": "probe-1", "device": "trackpad"}` | make a twin from a saved game (`device` is `trackpad`, `mouse` or `none` and needs that trained twin); one at a time, and not while a probe game or test is running |
 | `{"type": "history", "first": 2000, "last": 2400}` | frames with those step numbers, inclusive, at most 3000; the live session isn't touched |
 | `{"type": "rewind", "step": 2000}` | go back to step 2000 (every lane) and pause; whatever happens next is a new history |
-| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate`, `replay`, `probe` (step 38) or `test` (step 39, with `condition` and optionally `report`, the probe game whose twin it checks, like `"probe-1"`); `adapting` makes the simulated user learn how the decoder behaves (step 34; every lane; a replay refuses it); `typing` swaps the grid for a keyboard, like `{"layout": "opti-ii", "phrase": "hello there", "hold": 0.44}`, everything in it optional, or `null` for the grid (step 41; simulator only); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
+| `{"type": "reset", "mode": "simulate", "seed": 1, "grid": 6, "decoder": "wiener", "hardened": false, "driver": "simulated", "adapting": false, "source": "recording", "race": {"decoder": "wiener", "hardened": true}}` | start over, every field optional; `mode` is `simulate`, `replay`, `probe` (step 38) or `test` (step 39, with `condition` and optionally `report`, the probe game whose twin it checks, like `"probe-1"`); `adapting` makes the simulated user learn how the decoder behaves (step 34; every lane; a replay refuses it); `typing` swaps the grid for a keyboard, like `{"layout": "opti-ii", "phrase": "hello there", "hold": 0.44}`, everything in it optional, or `null` for the grid (step 41; simulator only); `neurons` is `mc-rtt`, `mc-rtt memory`, `crossings` or `sorted` (steps 42 and 43; only used in `simulate` mode, and the first time each takes a few seconds longer); `race` adds a second lane (`null` takes it away); a new seed or grid needs a new calibration (about 6 s, `loading` is true meanwhile), and so does the first replay |
 
 The first six are the session's commands: they take effect at the start of the next step and go in the log, so a rebuilt session replays them exactly. The rest control the server and aren't part of the session. Every connected browser sees the same session.
 
 ```bash
-neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --adapting, --typing, --phrase, --paused, --replay, --probe, --port
+neuromirror simulate                     # needs the MC_RTT file; --seed, --grid, --decoder, --hardened, --adapting, --typing, --phrase, --neurons, --array, --paused, --replay, --probe, --port
 ```
 
 ### Checks
@@ -1327,7 +1328,7 @@ The encoder without a dead time is caught almost every time. And none of its par
 | 2-5 ms | 0 | 6,864 |
 | 5-10 ms | 9,219 | 10,903 |
 
-Not one unit in the file ever fires twice within 5.9 ms (median shortest gap 7.5 ms). Across all units, gaps are almost absent below 7 ms, half as common as usual at 7.5 ms and back to normal by 8.5 ms. A real neuron's refractory period is more like 1-2 ms, so this is probably how the spikes were detected (something like a lockout after each spike) rather than biology. The file doesn't say. Either way, every unit in this recording has it, so a simulator meant to stream data like this one should too.
+Not one unit in the file ever fires twice within 5.9 ms (median shortest gap 7.5 ms). Across all units, gaps are almost absent below 7 ms, half as common as usual at 7.5 ms and back to normal by 8.5 ms. A real neuron's refractory period is more like 1-2 ms, so this is probably how the spikes were detected (something like a lockout after each spike) rather than biology. The file doesn't say, but step 43 found good evidence that it is the recorder. Either way, every unit in this recording has it, so a simulator meant to stream data like this one should too.
 
 **The fix: a dead time in the encoder.** After each spike the unit can't fire for τ, simulated in continuous time so it carries across bin edges, with the rate scaled up while it can fire so the mean stays the same. τ comes from the spike gaps, not from the classifier: the dead time that removes as many short gaps as the data are missing, 7.65 ms (the same from every fold's training blocks, 7.65-7.67). With it, 2+ spike bins match (about 0.4% of unit-bins in both), and detection drops from 0.99 to 0.80.
 
@@ -1387,6 +1388,8 @@ What changed:
 - the simulated user in the Drive check scores higher: 1.69 to 2.21 bits/s with the Wiener filter, 0.98 to 1.24 with Kalman (the same check run on the old and new code). The 0.00 the README used to show for Kalman came from an earlier version of that check that I couldn't rebuild exactly, so don't compare against it
 
 What held: offline R² still gets the rough order right (rank correlation 0.86 both times) and still misses the big differences; ReFIT helps the Kalman filter and hurts the Wiener filter; the correction does most of ReFIT's work; nothing rescues the small grids; losing the top 10 units still stops the plain decoder; the visual delay sweep looks the same. Offline R² went up for the two main decoders (Wiener 0.361 to 0.374, Kalman 0.161 to 0.196 on 4x4). My guess is that spikes with a dead time are more regular, so there's less noise to decode through; the jitter while holding still didn't change (3.4 to 3.5 cm/s for Wiener on 8x8).
+
+Added later: step 43 shows this pause belongs to the electrode, not the neuron. Two different neurons on the same electrode never fire close together either. Here every neuron gets its own pause, which is right for one neuron's spikes but misses that neighbours on an electrode share it. The electrode array in step 43 does it properly.
 
 The dead time costs about 20 µs per step (31 vs 10 µs for the encoder) and about 1 s of startup (fitting the encoder now takes 2.0 s, was 0.9 s, since it reads every spike time to measure the gaps). The live engine still reproduces the experiments exactly (step 26), and the server still keeps time (steps 27-30).
 
@@ -2070,6 +2073,167 @@ python experiments/typing_speed.py speeds    # just the cursor speed table
 python experiments/twin_typing.py            # 28 minutes, needs neuromirror twin train first
 ```
 
+## Neurons with a memory of the movement (step 42)
+
+Real motor cortex doesn't just follow the hand moment by moment. Churchland et al. (2012) lined up monkeys' neurons on the start of each reach and found the whole population turning like a slow wheel. My neurons are tuning curves: each one only looks at the movement at one instant (120 ms ahead). So do they turn too, and if not, what's missing?
+
+### What I tried
+
+**First guess: the missing part is in the shared noise.** I replaced the 8 independent shared factors with ones that push each other around (a latent linear dynamical system), which could turn. On held-out data it barely helps (log-likelihood per 100 ms -133.71 to -133.67 with 8 factors), and a version that isn't allowed to turn does as well (-133.67). So whatever turns, it isn't the noise.
+
+**What worked: a memory.** Each neuron also gets slow averages of the recent movement (velocity and speed, fading over 50, 150 and 500 ms). That's all. It's still one Poisson regression per neuron.
+
+| | Tuning only | With memory | Real |
+|---|---|---|---|
+| held-out fit, bits/spike | 0.118 | **0.141** | |
+| rotation R² on 530 reaches | 0.18 (0.15-0.21 over 10 fakes) | **0.28** (0.26-0.31) | 0.30 |
+| share of the real average response explained | 51% | 59% | |
+| real or fake, spikes only (AUC) | 0.767 | 0.741 | 0.5 would be perfect |
+| real or fake, given the movement | 0.788 | 0.767 | |
+| a decoder fit on real spikes, R² | 0.39 | 0.43 | 0.40 |
+
+Rotation R² is how much of the population's change from moment to moment a pure turn explains, in the top 6 dimensions after taking out what all reach directions share (the same idea as their jPCA). With the reach directions shuffled, the real neurons drop to 0.06, so it isn't built into the method. Resampling the same reaches for both, real minus tuning only is 0.12 (0.07 to 0.18), and real minus memory is 0.04 (-0.004 to 0.09): with a memory the gap is small, and I can't rule out that it's zero.
+
+So most of the turning comes from the movement itself. A reach speeds up and slows down, neurons that remember different amounts of it peak at different times, and a population peaking in sequence looks like it's turning. That doesn't say real cortex works this way, only that you don't need more than this to get the picture in this recording.
+
+### What it still gets wrong
+
+- The classifier still tells them apart (0.74).
+- A decoder fit on real spikes does slightly *better* on the memory neurons than on real ones, so they're a little too clean.
+- The best settings on the training data were 140 ms with four memories (40, 100, 250 and 600 ms), at 0.1604 bits/spike. I kept 120 ms with three (0.1589), which loses 1% and changes one thing at a time.
+
+One trap: the train chunks are about 0.6 s long, and starting each neuron's memory from nothing at every cut made the fit worse (0.152 instead of 0.159). The memory now starts from the 2.5 s of movement before each chunk. Only the movement is read from there, never the spikes.
+
+```bash
+python experiments/neural_dynamics.py    # 7 minutes
+neuromirror simulate --neurons "mc-rtt memory"
+```
+
+## An electrode array that gets old (step 43)
+
+Every simulated neuron so far came neatly sorted, one clean neuron per channel. A real implant is a grid of electrodes. Each one hears a few neurons plus a murmur of distant ones, a spike counts when the voltage crosses a threshold, and over weeks the electrodes stop hearing the same neurons. Many BCIs skip the sorting and decode raw threshold crossings. So I built that: `neuromirror/electrodes.py`.
+
+It's fit on one real session from the same monkey as MC_RTT (`indy_20170131_02`, from the Zenodo dataset MC_RTT was cut from, two days earlier). Each of the 96 electrodes gets its real neurons, its real unsorted spikes, and its real spike sizes. All the neurons on an electrode share one detector. You can read it two ways: `crossings` (96 channels, every spike) or `sorted` (157 neurons).
+
+### The 7.6 ms pause was the recorder
+
+Step 32 gave every neuron a 7.64 ms dead time, and step 31 guessed it came from how spikes were detected. It did:
+
+- In MC_RTT, 61 pairs of neurons share an electrode, and no two of their spikes are ever closer than 5.9 ms. For pairs on different electrodes, 4% of spikes have one from the other neuron within 4 ms. Two neurons can't know to wait for each other. A detector that goes deaf after each spike explains it.
+- Across 16 sessions of this monkey the pause is about 2.5 ms up to June 2016, about 7.5 ms from September, and 4.8 ms in the very last one. Neurons don't do that. My read is that somebody changed a setting.
+
+### Do you even need to sort?
+
+On real data, no. A Wiener filter on raw crossings beats one on sorted neurons in 15 of 16 sessions (R² 0.49 vs 0.46 on average). About 40% of the spikes never got sorted, and throwing them away costs more than mixing neurons together. Chestek et al. (2011) also found threshold crossings good enough to hold performance for years.
+
+My array gets this backwards: sorted does better there (0.55 vs 0.51). My guess is that its sorting is perfect and the real one isn't, which is why there's a sorting mistakes fault.
+
+Against the real session (fit on the first 75%, tested on the rest):
+
+| R², velocity | Crossings | Sorted |
+|---|---|---|
+| fit on real, tested on real | 0.52 | 0.49 |
+| fit on real, tested on simulated | 0.44 | 0.50 |
+| the same without step 42's memory | 0.39 | 0.44 |
+| fit on simulated, tested on real | 0.42 | 0.42 |
+
+### How an implant ages
+
+I compared every pair of the 16 sessions, April 2016 to January 2017. For anything about firing rates I only used the 69 pairs recorded with the same pause, or the settings change would pass for aging.
+
+- **Most of the change comes in the first week or two, then it levels off.** How loud each channel is (spread of its log rate between two days) changes by 0.66 within 15 days and 0.72-0.80 after that. Within one session it's 0.11.
+- **Channels that stay tuned keep their direction**: 8-11 degrees of change (median), against 6 within one session.
+- **Spikes shrink about 3% a month**, but that's shaky: resampling the days gives 0.3% to 4.3%, and with the spring sessions included it's under 1%. Chestek et al. (2011) measured 2.4% a month in three monkeys.
+
+So the `implant-age` fault does three things: shrinks the spikes, so fewer cross the threshold; changes how loud each neuron is; and swaps some neurons for others. I picked the last two from a grid, to match real sessions at least 45 days apart: 30% swapped and a loudness spread of 0.9, with most of it inside about 5 days.
+
+| | Real, under 15 days | Simulated, 1 week | Real, 2-4 months | Simulated, 3 months |
+|---|---|---|---|---|
+| log rate change, spread | 0.66 | 0.72 | 0.80 | 0.80 |
+| tuning strength, correlation | 0.59 | 0.65 | 0.44 | 0.56 |
+| old decoder, R² | 0.20 | 0.15 | 0.12 | 0.04 |
+| old decoder with rates rescaled, R² | 0.36 | 0.35 | 0.25 | 0.25 |
+| fresh decoder, R² | 0.50 | 0.50 | 0.44 | 0.48 |
+
+One monkey and one array, so this is how one implant aged, not how implants age.
+
+### In the loop
+
+A decoder fit on day one and used a week later is finished. Nearly every setup scores 0.00 (the best is 0.13), plain or hardened, with or without the learning user.
+
+Offline it looks weak but alive (Wiener R² 0.12 on crossings after a week, from 0.49). The reason is a steady push. The channels that got louder or quieter no longer cancel out, so the decoder reads 4-7 cm/s in some direction while the user isn't asking for anything. In the loop the cursor slides to the edge of the screen and gets stuck: 42-69% of the time for the plain decoders, against 1-11% on day one. Hardening follows slow changes in the rates, so it sticks less (14-18%), but it doesn't bring control back.
+
+The implant itself is fine. Refit the decoder on the aged implant and it works, even at 6 months:
+
+| Crossings, 4x4 grid, bits/s | Day one | 1 week, old decoder | 1 week, refit | 6 months, refit |
+|---|---|---|---|---|
+| Wiener | 0.46 | 0.00 | 0.18 | 0.20 |
+| Wiener, cursor 1.5x faster | 1.60 | 0.00 | 1.42 | 1.23 |
+| Kalman | 1.37 | 0.00 | 0.81 | 0.88 |
+
+So this implant doesn't need a tougher decoder, it needs a fresh calibration at least every week. Decoders that recalibrate themselves are the obvious thing to test next. (Why Wiener wants the faster cursor is step 44.)
+
+Sorting mistakes: giving 20% of spikes to a neighbour on the same electrode takes Wiener from 0.62 to 0.16 and Kalman from 1.47 to 1.08. At 40% both are close to zero (0.00 and 0.08).
+
+### Not in it
+
+Electrical noise that crosses the threshold by itself is only there as the real session's unsorted spikes, it doesn't grow with age. Electrodes don't die outright (`random-units` does that). And the sizes come from one session, so an aged electrode never hears a brand new *kind* of neuron, just another one from the same array.
+
+```bash
+python experiments/electrode_array.py    # 3 minutes, needs the Zenodo sessions
+python experiments/implant_aging.py      # 4 minutes, same
+neuromirror simulate --neurons crossings    # then switch on "implant 6 months older"
+```
+
+## Do the conclusions depend on the neurons? (step 44)
+
+Steps 23-41 all used the same simulated neurons. Now there are four kinds, so I reran the main comparisons on all of them: 2,376 sessions, 6 seeds each, 5 minutes scored after 2 to settle.
+
+| 4x4 grid, bits/s | MC_RTT (the default) | MC_RTT + memory | Crossings | Sorted |
+|---|---|---|---|---|
+| Wiener | 1.75 | 0.72 | 0.46 | 0.62 |
+| Wiener, hardened | 1.24 | 0.19 | 0.39 | 0.34 |
+| Kalman | 1.38 | 1.16 | 1.37 | 1.47 |
+| ReFIT Kalman | 1.74 | 1.11 | 0.86 | 1.12 |
+| Wiener, learning user | 2.49 | 1.47 | 0.78 | 1.30 |
+| Kalman, learning user | 2.35 | 1.83 | 2.09 | 2.31 |
+| *offline R², Wiener / Kalman* | 0.39 / 0.10 | 0.40 / 0.12 | 0.49 / 0.29 | 0.47 / 0.30 |
+
+**One big conclusion flips: with more realistic neurons, Kalman beats Wiener on the 4x4 grid.** Offline, Wiener still looks much better everywhere. That's the main point of this project showing up again, offline R² picking the wrong decoder.
+
+**It's the speed cliff (step 23).** On this grid a cursor slower than 6.8 cm/s selects squares it's only crossing. With these neurons Wiener's cursor slows from 7.9 cm/s to 6.8-7.4, right onto that line, and 39-43% of its picks are wrong (23% with the default neurons). Speed the cursor up and it comes back:
+
+| Cursor speed | MC_RTT | + memory | Crossings | Sorted |
+|---|---|---|---|---|
+| Wiener, 1x | 1.75 | 0.72 | 0.46 | 0.62 |
+| Wiener, 1.5x | 2.29 | 1.73 | 1.60 | 1.81 |
+| Wiener, 2x | 1.56 | 1.33 | 1.63 | 1.47 |
+| Kalman, 1x | 1.38 | 1.16 | 1.37 | 1.47 |
+| Kalman, 1.5x | 0.87 | 0.63 | 1.30 | 1.10 |
+
+With each decoder at its best speed (I tried 1x to 3x) Wiener wins on all four. So neither decoder is simply better: an untuned Wiener is fragile, and one number, the cursor speed, matters more than which decoder you pick.
+
+**What held on all four:**
+- the learning user beats the plain one with both decoders on the 4x4 grid
+- OPTI-II types faster than QWERTY with every decoder
+- Wiener beats Kalman on the 8x8 grid (1.17-2.06 vs 0.00-0.39) and on QWERTY
+- losing the 10 busiest units stops everything, and so does 10% of units stuck on
+- on the grids, hardening costs Wiener something when nothing is wrong. At 1.5x speed that cost is mostly gone
+
+**What didn't:**
+- on the 4x4 grid, ReFIT helps Kalman with the default neurons (1.38 to 1.74) and hurts it with the other three. On both keyboards it still helps on all four
+- hardening saves Wiener from 20% dead units with the default neurons (0.44 to 0.76) and barely does with the others (0.14 at best)
+- Wiener with realistic neurons survives almost no fault at 1x speed. It starts on the edge of the cliff, so anything pushes it off
+
+Ranking all 81 conditions the way the default neurons do, the others agree at 0.89 (memory), 0.76 (crossings) and 0.82 (sorted). The broad picture is the same, and single comparisons can flip.
+
+The default is still the plain MC_RTT neurons, so every number before step 42 still describes what you get. The twin (steps 35-39) was trained and checked on those too.
+
+```bash
+python experiments/which_neurons.py           # 45 minutes
+python experiments/which_neurons.py causes    # 20 minutes: cursor speeds, old and refit decoders
+```
+
 ## Getting started
 
 Needs Python 3.10 or newer.
@@ -2101,6 +2265,13 @@ neuromirror replay data/physionet/MNE-eegbci-data/files/eegmmidb/1.0.0/S001/S001
 neuromirror monitor
 ```
 
+The electrode array (step 43) needs one real session from Zenodo (209 MB):
+
+```bash
+mkdir -p data/raw/zenodo/3854034
+curl -L -o data/raw/zenodo/3854034/indy_20170131_02.mat "https://zenodo.org/records/3854034/files/indy_20170131_02.mat?download=1"
+```
+
 To see a decoder live, run the view, then the decoder, then a replay of the part it wasn't fit on:
 
 ```bash
@@ -2114,6 +2285,7 @@ The closed-loop simulator (steps 26-30) is its own server, for the browser:
 ```bash
 neuromirror simulate             # simulated user on the grid
 neuromirror simulate --typing qwerty --phrase "hello there"    # typing (step 41); leave out --phrase for the study's sentences
+neuromirror simulate --neurons crossings    # 96 electrodes that age (step 43); needs the Indy recording below
 neuromirror simulate --replay    # the real MC_RTT recording's last third instead
 neuromirror simulate --probe     # the probe game for a digital twin; each finished game goes in data/twin/sessions/
 ```
@@ -2193,12 +2365,13 @@ neuromirror/
   view.py           live view server: finds streams, keeps the last 30 s, serves view.html
   spike_scenarios.py reproducible spike stress scenarios (dropout, sorting errors, drift, jitter)
   spike_benchmark.py the live benchmark for spike decoders: tasks, conditions, bootstrap CIs, live checks
-  encoding.py       encoding model for the simulator: Poisson tuning (speed on a log curve) plus shared slow factors and a dead time, fit and simulate
+  encoding.py       encoding model for the simulator: Poisson tuning (speed on a log curve) plus shared slow factors, a dead time and an optional memory of the movement, fit and simulate
   user.py           simulated BCI user: delayed vision, forward model, feedback control, reaction time, aim error, noise, and optionally learning the decoder it drives
   tasks.py          target and grid selection tasks with a hold, achieved bitrate, reach measurements
   closed_loop.py    the loop: simulated user -> encoding model -> decoder -> cursor -> task, every 20 ms
   refit.py          ReFIT: retrain a decoder on closed-loop data with intentions pointed at the target
-  loop_faults.py    19 faults with adjustable strengths, in the implant, the recording, the link, the user and the cursor
+  loop_faults.py    21 faults with adjustable strengths, in the implant, the recording, the link, the user and the cursor (2 need an electrode array)
+  electrodes.py     a 96-electrode array: several neurons per electrode, one detector each, threshold crossings or sorted neurons, aging
   keyboard.py       on-screen keyboards (QWERTY, OPTI-II, ABCDEF) and the copy-typing task
   mc_rtt.py         MC_RTT loading and the fitted encoding model the simulator uses
   simulator.py      live sessions: calibration, commands at any step, snapshots, rewind and replay
@@ -2238,6 +2411,12 @@ The P300 decoder follows Blankertz, B., Lemm, S., Treder, M., Haufe, S., Müller
 Area2_Bump (DANDI 000127, CC-BY-4.0): Chowdhury, R.H., Glaser, J.I., Miller, L.E. (2020). Area 2 of primary somatosensory cortex encodes kinematics of the whole arm. *eLife*, 9, e48198. Packaged by the Neural Latents Benchmark: Pei, F., et al. (2021). Neural Latents Benchmark '21. arXiv:2109.04463.
 
 MC_RTT (DANDI 000129, CC-BY-4.0): O'Doherty, J.E., Cardoso, M.M.B., Makin, J.G., Sabes, P.N. (2017). Nonhuman primate reaching with multichannel sensorimotor cortex electrophysiology. Zenodo. doi:10.5281/zenodo.3854034. Makin, J.G., O'Doherty, J.E., Cardoso, M.M.B., Sabes, P.N. (2018). Superior arm-movement decoding from cortex with a new, unsupervised-learning algorithm. *Journal of Neural Engineering*, 15(2), 026010. Packaged by the Neural Latents Benchmark (Pei et al. 2021, above).
+
+The electrode array (step 43) is fit on session `indy_20170131_02` of the same Zenodo dataset (doi:10.5281/zenodo.3854034, CC-BY-4.0), and its aging on 16 sessions of the same monkey, April 2016 to January 2017.
+
+The rotation measure in step 42 follows Churchland, M.M., Cunningham, J.P., Kaufman, M.T., Foster, J.D., Nuyujukian, P., Ryu, S.I., Shenoy, K.V. (2012). Neural population dynamics during reaching. *Nature*, 487(7405), 51-56.
+
+The aging comparison in step 43 is with Chestek, C.A., et al. (2011). Long-term stability of neural prosthetic control signals from silicon cortical arrays in rhesus macaque motor cortex. *Journal of Neural Engineering*, 8(4), 045005.
 
 ReFIT is from Gilja, V., Nuyujukian, P., Chestek, C.A., Cunningham, J.P., Yu, B.M., Fan, J.M., Churchland, M.M., Kaufman, M.T., Kao, J.C., Ryu, S.I., Shenoy, K.V. (2012). A high-performance neural prosthesis enabled by control algorithm design. *Nature Neuroscience*, 15(12), 1752-1757.
 

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from neuromirror.electrodes import NEURONS, make_neurons
 from neuromirror.keyboard import LAYOUT_LABELS, check_typing
 from neuromirror.loop_faults import DT, FAULT_LABELS, FAULTS
 from neuromirror.playback import GRID, REPLAY_DECODERS, SOURCES, ReplaySession
@@ -149,7 +150,8 @@ def describe(lanes):
             "grid": describe_grid(session), "keyboard": describe_keyboard(session),
             "layouts": [{"id": key, "label": label} for key, label in LAYOUT_LABELS.items()],
             "units": cal.n_units, "decoders": decoders, "adapting": session.adapting,
-            "faults": [spec.describe(key) for key, spec in FAULTS.items()],
+            "neurons": cal.neurons, "neuron_choices": [{"id": key, "label": label} for key, label in NEURONS.items()],
+            "faults": [spec.describe(key) for key, spec in FAULTS.items() if cal.has_array or not spec.needs_array],
             "lanes": lane_commands(lanes)}
 
 
@@ -176,7 +178,7 @@ class Live:
     def __init__(self, make_calibration, seed=0, grid=4, decoder="wiener", hardened=False, speed=1.0, paused=False,
                  realtime=False, clock=time.monotonic, make_recording=None, mode="simulate", adapting=False, typing=None,
                  sessions=SESSIONS, probe_trials=None, training=TRAINING, make_twin=None, condition="wiener",
-                 test_seconds=twin.SESSION_S):
+                 test_seconds=twin.SESSION_S, neurons="mc-rtt"):
         self.make_calibration, self.make_recording, self.sessions = make_calibration, make_recording, Path(sessions)
         self.probe_trials, self.training, self.make_twin = probe_trials, Path(training), make_twin
         self.test_seconds = test_seconds
@@ -185,7 +187,7 @@ class Live:
         self.config = {"mode": mode, "seed": seed, "grid": grid, "decoder": decoder, "hardened": hardened,
                        "driver": "simulated", "source": "recording", "race": None, "adapting": adapting,
                        "typing": None if typing is None else check_typing(typing),
-                       "condition": condition, "prediction": None}
+                       "condition": condition, "prediction": None, "neurons": neurons}
         self.fitting, self.fit_task, self.cancel = None, None, threading.Event()
         self.calibrations, self.recording, self.scored = {}, None, set()
         self.lanes = []
@@ -212,13 +214,13 @@ class Live:
             except asyncio.CancelledError:
                 pass
 
-    async def calibration(self, seed, grid):
-        key = (seed, grid)
+    async def calibration(self, seed, grid, neurons="mc-rtt"):
+        key = (seed, grid, neurons)
         if key not in self.calibrations:
             self.loading = True
             self.broadcast(self.state())
             try:
-                self.calibrations[key] = await asyncio.to_thread(self.make_calibration, seed, grid)
+                self.calibrations[key] = await asyncio.to_thread(self.make_calibration, seed, grid, neurons)
             finally:
                 self.loading = False
         return self.calibrations[key]
@@ -251,7 +253,8 @@ class Live:
             self.pacer.reset(self.clock(), 1.0)
             self.changed.set()
             return
-        cal = await self.calibration(config["seed"], config["grid"])
+        cal = await self.calibration(config["seed"], config["grid"],
+                                     config["neurons"] if config["mode"] == "simulate" else "mc-rtt")
         race = [config["race"]] if config["race"] else []
         if config["mode"] == "replay":
             rec = await self.load_recording(cal)
@@ -421,7 +424,8 @@ class Live:
                 self.start_fit(message)
             elif kind == "reset":
                 config = dict(self.config)
-                for key, choices in (("mode", MODES), ("source", SOURCES), ("condition", twin.SETUPS)):
+                for key, choices in (("mode", MODES), ("source", SOURCES), ("condition", twin.SETUPS),
+                                     ("neurons", NEURONS)):
                     if key in message:
                         if not isinstance(message[key], str) or message[key] not in choices:
                             raise RequestError(f"{key} must be one of {list(choices)}")
@@ -664,13 +668,15 @@ def mc_rtt_twin(path=None, workers=None):
     return make
 
 
-def mc_rtt_calibrations(path=None):
+def mc_rtt_calibrations(path=None, array_path=None):
     from neuromirror import mc_rtt
 
-    encoder = mc_rtt.fit_encoder(path or mc_rtt.PATH)
+    encoders = {"mc-rtt": mc_rtt.fit_encoder(path or mc_rtt.PATH)}
 
-    def make(seed, grid):
-        cal = Calibration(encoder, seed=seed, grid=grid)
+    def make(seed, grid, neurons="mc-rtt"):
+        if neurons not in encoders:
+            encoders[neurons] = make_neurons(neurons, path, array_path)
+        cal = Calibration(encoders[neurons], seed=seed, grid=grid, neurons=neurons)
         cal.prepare()
         return cal
 

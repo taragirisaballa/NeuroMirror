@@ -12,6 +12,8 @@ POOL = 5
 LAG_BINS = 6
 SPEED_SCALE = 0.001
 FACTORS = 8
+MEMORY_MS = (50, 150, 500)
+LEAD_BINS = 125
 
 
 def bin_means(x, width):
@@ -43,14 +45,22 @@ def runs(split, valid, which):
     return [slice(a, b) for a, b in zip(edges[::2], edges[1::2])]
 
 
+def with_lead(chosen, valid, bins=LEAD_BINS):
+    gaps = np.concatenate([[-1], np.flatnonzero(~valid)])
+    starts = [max(r.start - bins, int(gaps[np.searchsorted(gaps, r.start) - 1]) + 1) for r in chosen]
+    return [slice(s, r.stop) for s, r in zip(starts, chosen)], [r.start - s for s, r in zip(starts, chosen)]
+
+
 def design(velocity, position, names, lag):
     features = kinematic_features(shifted(velocity, lag), shifted(position, lag), names)
     return features, np.isfinite(features).all(axis=1) & np.isfinite(velocity).all(axis=1)
 
 
-def fit_model(counts, features, train, factors=0, names=None, compress=0.0):
-    model = EncodingModel(factors=factors, pool=POOL, compress=compress, names=names)
-    return model.fit([counts[r] for r in train], [features[r] for r in train])
+def fit_model(counts, features, train, factors=0, names=None, compress=0.0, memory_ms=(), valid=None):
+    model = EncodingModel(factors=factors, pool=POOL, compress=compress, names=names,
+                          memory=tuple(ms / WIDTH_MS for ms in memory_ms))
+    led, lead = with_lead(train, valid) if memory_ms else (train, None)
+    return model.fit([counts[r] for r in train], [features[r] for r in led], lead)
 
 
 def intervals(ticks, units, n_units, per_bin, keep, resolution):
@@ -72,10 +82,10 @@ def dead_time(path, keep):
     return dead_time_from_intervals(intervals(ticks, units, n_units, per_bin, keep, resolution))
 
 
-def fit_encoder(path=PATH, lag=LAG_BINS, factors=FACTORS):
+def fit_encoder(path=PATH, lag=LAG_BINS, factors=FACTORS, memory_ms=()):
     counts, velocity, position, split = load(path)
     names = FEATURE_SETS["velocity + speed + position"]
     features, valid = design(velocity, position, names, lag)
-    model = fit_model(counts, features, runs(split, valid, "train"), factors, names, SPEED_SCALE)
+    model = fit_model(counts, features, runs(split, valid, "train"), factors, names, SPEED_SCALE, memory_ms, valid)
     model.dead_bins = dead_time(path, split == "train") / (WIDTH_MS / 1000)
     return model

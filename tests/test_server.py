@@ -7,21 +7,24 @@ import pytest
 from fastapi.testclient import TestClient
 
 from neuromirror import probe, twin
+from neuromirror.electrodes import NEURONS
 from neuromirror.loop_faults import FAULTS
 from neuromirror.playback import Recording, ReplaySession
 from neuromirror.server import Pacer, create_app
 from neuromirror.simulator import DECODERS, Calibration, Session
 from test_closed_loop import tuned_encoder
+from test_electrodes import array
 
 CALIBRATIONS = {}
 
 
-def make_calibration(seed, grid):
-    if (seed, grid) not in CALIBRATIONS:
-        cal = Calibration(tuned_encoder(), seed=seed, grid=grid, seconds=60, held_out=20)
+def make_calibration(seed, grid, neurons="mc-rtt"):
+    if (seed, grid, neurons) not in CALIBRATIONS:
+        encoder = tuned_encoder() if neurons == "mc-rtt" else array(neurons)
+        cal = Calibration(encoder, seed=seed, grid=grid, seconds=60, held_out=20, neurons=neurons)
         cal.prepare()
-        CALIBRATIONS[seed, grid] = cal
-    return CALIBRATIONS[seed, grid]
+        CALIBRATIONS[seed, grid, neurons] = cal
+    return CALIBRATIONS[seed, grid, neurons]
 
 
 @pytest.fixture
@@ -53,7 +56,7 @@ def test_a_new_connection_gets_the_session_and_the_state(server):
     assert [d["id"] for d in session["decoders"]] == list(DECODERS)
     assert [d["hardening"] for d in session["decoders"]] == [True, True, False]
     assert session["decoders"][2]["offline_r2"]["hardened"] is None
-    assert [f["id"] for f in session["faults"]] == list(FAULTS)
+    assert [f["id"] for f in session["faults"]] == [k for k, spec in FAULTS.items() if not spec.needs_array]
     assert session["units"] == 60 and session["lanes"] == [{"commands": []}]
     assert state == {"type": "state", "step": 0, "paused": True, "speed": 1.0, "loading": False, "done": False,
                      "fitting": None}
@@ -220,7 +223,7 @@ def test_the_pacer_runs_steps_on_schedule_and_resyncs_after_a_long_stall():
 
 
 def test_a_failed_calibration_tells_everyone_loading_stopped():
-    def broken(seed, grid):
+    def broken(seed, grid, neurons):
         if seed == 9:
             raise RuntimeError("no data")
         return make_calibration(seed, grid)
@@ -960,3 +963,28 @@ def test_the_server_makes_a_real_twin_from_a_saved_game(tmp_path):
     assert done["path"] == str(tmp_path / "probe-1-twin.json")
     assert json.loads((tmp_path / "probe-1-twin.json").read_text())["predictions"] == done["report"]["predictions"]
     assert set(done["report"]["settings"]) == set(twin.NAMES) and done["report"]["training"]["players"] == 40
+
+
+def test_reset_can_swap_the_neurons_for_an_electrode_array_and_back(server):
+    client, ws, (hello, _) = server
+    assert hello["neurons"] == "mc-rtt" and {c["id"] for c in hello["neuron_choices"]} == set(NEURONS)
+    assert not {"implant-age", "sorting-mistakes"} & {f["id"] for f in hello["faults"]}
+    ws.send_json({"type": "fault", "id": "implant-age", "on": True})
+    assert "electrode array" in ws.receive_json()["message"]
+    ws.send_json({"type": "reset", "neurons": "crossings"})
+    session = next(m for m in iter(ws.receive_json, None) if m["type"] == "session")
+    assert session["neurons"] == "crossings" and session["units"] == 20
+    assert {"implant-age", "sorting-mistakes"} <= {f["id"] for f in session["faults"]}
+    assert ws.receive_json()["type"] == "state"
+    ws.send_json({"type": "fault", "id": "implant-age", "on": True, "strength": 12})
+    ws.send_json({"type": "step"})
+    frame = next(m for m in iter(ws.receive_json, None) if m["type"] == "frame")
+    engine = Session(make_calibration(0, 4, "crossings"))
+    engine.command({"type": "fault", "id": "implant-age", "on": True, "strength": 12})
+    assert plain(frame) == json.loads(json.dumps(engine.step())) and len(frame["counts"]) == 20
+    for bad in ("utah", None, ["sorted"]):
+        ws.send_json({"type": "reset", "neurons": bad})
+        assert "neurons must be one of" in next(m for m in iter(ws.receive_json, None) if m["type"] == "error")["message"]
+    ws.send_json({"type": "reset", "neurons": "mc-rtt"})
+    session = next(m for m in iter(ws.receive_json, None) if m["type"] == "session")
+    assert session["neurons"] == "mc-rtt" and session["units"] == 60

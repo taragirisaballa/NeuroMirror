@@ -588,6 +588,17 @@ def test_a_typing_test_plays_on_the_twins_keyboard_and_is_scored_in_characters(t
     assert twin.library(tmp_path)["tests"][0]["score"]["characters per minute"] >= 0
 
 
+def test_typing_sessions_use_the_hold_and_the_repeat_they_are_given():
+    def score(**timing):
+        player = twin.make_player(twin.draw(np.random.default_rng(5), 1)[0], 5)
+        cal = Calibration(tuned_encoder(), seed=0, grid=4, seconds=60, held_out=20)
+        return twin.run_session(player, cal, "wiener", 5, 60, typing={"layout": "opti-ii", **timing})
+
+    usual = score()
+    assert usual["selections"] > 0
+    assert score(hold=0.2)["selections"] != usual["selections"] != score(repeat=0.1)["selections"]
+
+
 def test_the_twin_predicts_typing_with_the_same_keyboard_the_test_uses():
     twin.use_calibrations({4: calibration()})
     person = {n: (twin.PRIOR[n][0] + twin.PRIOR[n][1]) / 2 for n in twin.NAMES}

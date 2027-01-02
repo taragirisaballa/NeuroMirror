@@ -8,6 +8,7 @@ from neuromirror import mc_rtt
 from neuromirror.loop_faults import FAULT_LABELS, FAULTS
 from neuromirror.simulator import Calibration, Session, Timeline, advance, rebuild
 from test_closed_loop import tuned_encoder
+from test_electrodes import array
 
 COMMANDS = {
     40: {"type": "fault", "id": "random-units", "on": True},
@@ -23,6 +24,17 @@ COMMANDS = {
 @pytest.fixture(scope="module")
 def calibration():
     return Calibration(tuned_encoder(), seed=0, grid=4, seconds=60, held_out=20)
+
+
+@pytest.fixture(scope="module", params=["neurons", "array"])
+def either(request, calibration):
+    if request.param == "neurons":
+        return calibration
+    return Calibration(array(), seed=0, grid=4, seconds=60, held_out=20, neurons="crossings")
+
+
+def faults_for(calibration):
+    return {key: spec for key, spec in FAULTS.items() if calibration.has_array or not spec.needs_array}
 
 
 def drive(calibration, steps=400, commands=COMMANDS, **config):
@@ -202,44 +214,45 @@ def test_the_live_engine_reproduces_the_published_closed_loop_results():
         assert frame["score"]["bits_per_second"] == published["bits per second by seed"][0]
 
 
-def test_every_fault_is_named_with_its_strength(calibration):
+def test_every_fault_is_named_with_its_strength(either):
     assert list(FAULT_LABELS) == list(FAULTS)
-    session = Session(calibration)
-    for key in FAULTS:
+    session = Session(either)
+    for key in faults_for(either):
         session.command({"type": "fault", "id": key, "on": True})
     session.step()
-    assert {key: fault.name for key, (fault, _) in session.faults.active.items()} == FAULT_LABELS
+    assert {key: fault.name for key, (fault, _) in session.faults.active.items()} == {
+        key: FAULT_LABELS[key] for key in faults_for(either)}
     assert FAULT_LABELS["missed-spikes"] == "30% missed spikes" and FAULT_LABELS["delay"] == "100 ms added delay"
     session.command({"type": "fault", "id": "missed-spikes", "on": True, "strength": 0.65})
     session.step()
     assert session.faults.active["missed-spikes"][0].name == "65% missed spikes"
 
 
-def test_leaving_the_strength_out_is_the_same_as_giving_the_default(calibration):
-    for key, spec in FAULTS.items():
+def test_leaving_the_strength_out_is_the_same_as_giving_the_default(either):
+    for key, spec in faults_for(either).items():
         bare = {"type": "fault", "id": key, "on": True}
-        _, a = drive(calibration, steps=120, commands={10: bare})
-        _, b = drive(calibration, steps=120, commands={10: {**bare, "strength": spec.default}})
+        _, a = drive(either, steps=120, commands={10: bare})
+        _, b = drive(either, steps=120, commands={10: {**bare, "strength": spec.default}})
         drop = lambda frames: [{k: v for k, v in f.items() if k != "commands"} for f in frames]
         assert drop(a) == drop(b), key
 
 
-def test_moving_sliders_mid_session_rebuilds_and_rewinds_exactly(calibration):
+def test_moving_sliders_mid_session_rebuilds_and_rewinds_exactly(either):
     commands, step = {}, 10
-    for key, spec in FAULTS.items():
+    for key, spec in faults_for(either).items():
         whole = spec.unit in ("units", "pairs")
         other = spec.low + 0.7 * (spec.high - spec.low)
         for command in ({"on": True}, {"on": True, "strength": round(other) if whole else other}):
             commands[step] = {"type": "fault", "id": key, **command}
             step += 8
-    for key in list(FAULTS)[::2]:
+    for key in list(faults_for(either))[::2]:
         commands[step] = {"type": "fault", "id": key, "on": False}
         step += 5
-    original, frames = drive(calibration, steps=450, commands=commands)
+    original, frames = drive(either, steps=450, commands=commands)
     assert [s for s, _ in original.commands] == sorted(commands)
-    _, again = drive(calibration, steps=450, commands=dict(original.commands))
+    _, again = drive(either, steps=450, commands=dict(original.commands))
     assert again == frames
-    timeline = Timeline(Session(calibration), every=60)
+    timeline = Timeline(Session(either), every=60)
     for k in range(450):
         if k in commands:
             timeline.command(commands[k])

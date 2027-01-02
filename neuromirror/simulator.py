@@ -10,7 +10,7 @@ from neuromirror.closed_loop import ClosedLoop
 from neuromirror.keyboard import DELETE, TypingTask, characters_per_minute, check_typing, phrase_order
 from neuromirror.kinematics import Chain, KalmanFilter, RunningNormalizer, SilenceGuard, WienerFilter, r2
 from neuromirror.live_decoder import HALFLIFE
-from neuromirror.loop_faults import DT, FaultSet, check_fault, ranked_units
+from neuromirror.loop_faults import DT, FAULTS, FaultSet, check_fault, ranked_units
 from neuromirror.refit import refit
 from neuromirror.tasks import GridTask, bitrate, grid_sequence
 from neuromirror.user import SimulatedUser
@@ -49,8 +49,9 @@ def hand_session(encoder, seed, grid, seconds, params, decoder=None):
 
 
 class Calibration:
-    def __init__(self, encoder, seed=0, grid=4, params=None, seconds=CALIBRATION_S, held_out=HELD_OUT_S):
-        self.encoder, self.seed, self.grid = encoder, seed, grid
+    def __init__(self, encoder, seed=0, grid=4, params=None, seconds=CALIBRATION_S, held_out=HELD_OUT_S,
+                 neurons="mc-rtt"):
+        self.encoder, self.seed, self.grid, self.neurons = encoder, seed, grid, neurons
         self.params = params if params is not None else user_params()
         self.log = hand_session(encoder, 100 + seed, grid, seconds, self.params)
         self.held = hand_session(encoder, 200 + seed, grid, held_out, self.params)
@@ -94,12 +95,16 @@ class Calibration:
     def ceiling(self):
         return self.log["counts"].max(axis=0)
 
+    @property
+    def has_array(self):
+        return hasattr(self.encoder, "channel")
+
     def prepare(self):
         return {f"{name}{', hardened' if hardened else ''}": self.offline_r2(name, hardened)
                 for name, hardened in VARIANTS}
 
     def fitted(self):
-        parts = [self, self.encoder, *self._models.values()]
+        parts = [self, self.encoder, getattr(self.encoder, "model", None), *self._models.values()]
         for chain in self._chains.values():
             parts += [chain, chain.model, chain.normalizer, chain.guard]
         return [p for p in parts if p is not None]
@@ -203,6 +208,8 @@ class Session:
 
     def command(self, command):
         command = check(command)
+        if command["type"] == "fault" and FAULTS[command["id"]].needs_array and not self.calibration.has_array:
+            raise ValueError(f"{command['id']} needs an electrode array: reset with other neurons")
         decoder, hardened = self.decoder, self.hardened
         for c in self.queue + [command]:
             decoder = c["name"] if c["type"] == "decoder" else decoder
